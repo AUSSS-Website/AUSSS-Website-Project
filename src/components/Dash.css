@@ -144,6 +144,20 @@
   opacity: 1;
   transition: opacity 150ms ease-out;
 }
+/* A line about a page on the site: the bubble is a link to it. It is the
+   only part of the bubble that takes clicks, and it says so with an arrow
+   and, under a mouse, an underline. */
+.dash-bubble[data-open='true'][data-link='true'] {
+  pointer-events: auto;
+  cursor: pointer;
+}
+.dash-bubble[data-link='true'] > span:first-child::after {
+  content: ' →';
+}
+.dash-bubble[data-link='true']:hover > span:first-child {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
 .dash-tail {
   position: absolute;
   top: calc(100% + 3px);

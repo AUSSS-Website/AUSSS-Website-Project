@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react'
+import { useNavigate } from 'react-router-dom'
 import './Dash.css'
 import { DASH_SHEET } from '../lib/dashSheet.js'
 import {
@@ -42,37 +43,45 @@ import { setDashHidden } from '../lib/dash.js'
 // to the elements directly, so React renders this once. The choices (where to
 // go, which row to play, where the bubble fits) are in src/lib/dashBrain.js.
 
-// What he says on his own, every AMBIENT_EVERY_S seconds or so.
+// What he says. A line about something on the site names its page in `to`:
+// a click on the bubble then goes there. A line without one is only said.
+
+// On his own, every AMBIENT_EVERY_S seconds or so.
 const RANDOM_PROMPTS = [
-  'Not sure which committee fits you? The sorting quiz knows.',
-  'SCOPE sends students on four-week clerkships abroad. I would pack snacks.',
-  'SCORE does research exchanges. I mostly research naps.',
-  'SCOPH is out building healthier communities. I am supervising.',
-  'SCOME is shaping medical education. I am shaping this page.',
-  'SCORP stands up for human rights and peace. Very brave, very calm.',
-  'SCORA runs peer education on sexual and reproductive health and rights.',
-  'Have you read the AUSSS magazine? I nibbled the corner of one. Sorry.',
-  'Tiny legs, big plans.',
-  'I am not lost. I am exploring.',
-  'Is it snack time? It feels like snack time.',
+  { text: 'Not sure which committee fits you? The sorting quiz knows.', to: '/sorting' },
+  { text: 'SCOPE sends students on four-week clerkships abroad. I would pack snacks.', to: '/committees/scope' },
+  { text: 'SCORE does research exchanges. I mostly research naps.', to: '/committees/score' },
+  { text: 'SCOPH is out building healthier communities. I am supervising.', to: '/committees/scoph' },
+  { text: 'SCOME is shaping medical education. I am shaping this page.', to: '/committees/scome' },
+  { text: 'SCORP stands up for human rights and peace. Very brave, very calm.', to: '/committees/scorp' },
+  { text: 'SCORA runs peer education on sexual and reproductive health and rights.', to: '/committees/scora' },
+  { text: 'Have you read the AUSSS magazine? I nibbled the corner of one. Sorry.', to: '/magazine' },
+  { text: 'Tiny legs, big plans.' },
+  { text: 'I am not lost. I am exploring.' },
+  { text: 'Is it snack time? It feels like snack time.' },
 ]
 
-// What he says when he is clicked. Never the same line twice running.
+// When he is clicked. Never the same line twice running.
 const CLICK_PROMPTS = [
-  'Hi! I am Dash, the AUSSS alligator.',
-  'That tickles!',
-  'Careful, I bite. Only snacks, though.',
-  'Boop received.',
-  'Want to join AUSSS? The Join page is waiting for you.',
-  'Thinking of going abroad? Ask SCOPE or SCORE.',
-  'Six standing committees and four support divisions. I visit them all.',
-  'AUSSS is part of IFMSA-Egypt, so I am basically international.',
-  'Already a member? Check it from the foot of the page.',
-  'Five more minutes of walking, then a nap.',
+  { text: 'Hi! I am Dash, the AUSSS alligator.' },
+  { text: 'That tickles!' },
+  { text: 'Careful, I bite. Only snacks, though.' },
+  { text: 'Boop received.' },
+  { text: 'Want to join AUSSS? The Join page is waiting for you.', to: '/join' },
+  { text: 'Thinking of going abroad? Ask SCOPE or SCORE.', to: '/exchange' },
+  { text: 'Six standing committees and four support divisions. I visit them all.', to: '/#officials' },
+  { text: 'AUSSS is part of IFMSA-Egypt, so I am basically international.', to: '/ifmsa' },
+  { text: 'Already a member? Check it here.', to: '/members' },
+  { text: 'Five more minutes of walking, then a nap.' },
 ]
 
-// What he may say as the page starts to scroll under him (one time in RUN_TALKS).
-const RUN_PROMPTS = ['Wait for me!', 'Zoom!', 'Tiny legs, full speed.', 'Where are we going?']
+// As the page starts to scroll under him (one time in RUN_TALKS).
+const RUN_PROMPTS = [
+  { text: 'Wait for me!' },
+  { text: 'Zoom!' },
+  { text: 'Tiny legs, full speed.' },
+  { text: 'Where are we going?' },
+]
 const RUN_TALKS = 4
 
 const AMBIENT_EVERY_S = [20, 40]
@@ -108,6 +117,9 @@ const CLICKABLE =
   'a[href],button,input,select,textarea,label,summary,iframe,[role="button"],[role="link"],[role="tab"],[role="switch"],[role="checkbox"]'
 
 export default function Dash() {
+  const navigate = useNavigate()
+  const navigateRef = useRef(navigate)
+  navigateRef.current = navigate
   const layerRef = useRef(null)
   const moverRef = useRef(null)
   const hopRef = useRef(null)
@@ -142,7 +154,9 @@ export default function Dash() {
     let nextAmbient = 0
     let bubbleUntil = 0
     let bubbleSize = null
-    let lastLine = ''
+    let lastLine = null
+    let link = ''
+    let onBubble = false
     let heading = { x: 1, y: 0 }
     let lastStep = -1
     let runPhase = 0
@@ -276,10 +290,20 @@ export default function Dash() {
 
     function say(list, now) {
       lastLine = pickPrompt(list, lastLine)
-      text.textContent = lastLine
+      text.textContent = lastLine.text
+      link = lastLine.to || ''
+      bubble.dataset.link = link ? 'true' : 'false'
+      bubble.title = link ? 'Go there' : ''
       bubble.dataset.open = 'true'
       bubbleSize = { w: bubble.offsetWidth, h: bubble.offsetHeight }
       bubbleUntil = now + BUBBLE_SHOWS_MS
+      // A line with a link is something to click: he stands still while it
+      // shows, so it does not walk away from the pointer.
+      if (link && state.name === 'walk') {
+        setState({ name: 'paused', until: bubbleUntil, resume: state.target })
+      } else if (link && state.name === 'paused') {
+        state.until = Math.max(state.until, bubbleUntil)
+      }
       placeTheBubble()
     }
 
@@ -293,7 +317,26 @@ export default function Dash() {
 
     function hush() {
       bubble.dataset.open = 'false'
+      bubble.dataset.link = 'false'
       bubbleSize = null
+      link = ''
+      onBubble = false
+    }
+
+    // A bubble with a link stays while the pointer is on it, and a click on
+    // it goes to the page the line is about.
+    function onBubbleEnter() {
+      onBubble = true
+    }
+    function onBubbleLeave() {
+      onBubble = false
+      bubbleUntil = Math.max(bubbleUntil, performance.now() + 1500)
+    }
+    function onBubbleClick() {
+      if (!link) return
+      const to = link
+      hush()
+      navigateRef.current(to)
     }
 
     // --- Pawprints -----------------------------------------------------------
@@ -359,6 +402,7 @@ export default function Dash() {
         }
       } else if (state.name === 'paused') {
         if (!hovered && state.until === Infinity) state.until = now + 300
+        if (onBubble) state.until = Math.max(state.until, now + 300)
         if (now >= state.until) walkTo(state.resume)
       } else if (state.name === 'idle') {
         if (now >= state.until && !hovered) {
@@ -407,7 +451,7 @@ export default function Dash() {
         if (state.name !== 'sleep' && !yielding && !bubbleSize) say(RANDOM_PROMPTS, now)
       }
       if (bubbleSize) {
-        if (now >= bubbleUntil) hush()
+        if (now >= bubbleUntil && !onBubble) hush()
         else placeTheBubble()
       }
     }
@@ -539,6 +583,9 @@ export default function Dash() {
     mover.addEventListener('pointerleave', onLeave)
     sprite.addEventListener('click', onClick)
     hop.addEventListener('animationend', onHopEnd)
+    bubble.addEventListener('pointerenter', onBubbleEnter)
+    bubble.addEventListener('pointerleave', onBubbleLeave)
+    bubble.addEventListener('click', onBubbleClick)
 
     return () => {
       gone = true
@@ -551,6 +598,9 @@ export default function Dash() {
       mover.removeEventListener('pointerleave', onLeave)
       sprite.removeEventListener('click', onClick)
       hop.removeEventListener('animationend', onHopEnd)
+      bubble.removeEventListener('pointerenter', onBubbleEnter)
+      bubble.removeEventListener('pointerleave', onBubbleLeave)
+      bubble.removeEventListener('click', onBubbleClick)
     }
   }, [])
 
@@ -573,7 +623,7 @@ export default function Dash() {
           </svg>
         </button>
       </div>
-      <div ref={bubbleRef} className="dash-bubble" data-open="false" data-below="false">
+      <div ref={bubbleRef} className="dash-bubble" data-open="false" data-below="false" data-link="false">
         <span ref={textRef} />
         <span ref={tailRef} className="dash-tail" />
       </div>

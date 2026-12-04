@@ -60,7 +60,7 @@ export function pickPrompt(list, last, roll = Math.random) {
 // Where the speech bubble goes: above him, or below when there is no room
 // above, and slid sideways so it stays `margin` inside the screen. `tailX` is
 // where on the bubble's own width its tail points down (or up) at him.
-export function placeBubble(dash, bubble, view, { gap = 16, margin = 8, top = 0 } = {}) {
+export function placeBubble(dash, bubble, view, { gap = 20, margin = 8, top = 0 } = {}) {
   const centre = dash.x + dash.w / 2
   const below = dash.y - gap - bubble.h < top + margin
   const left = Math.min(Math.max(centre - bubble.w / 2, margin), Math.max(margin, view.w - bubble.w - margin))
