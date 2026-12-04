@@ -78,6 +78,16 @@ export function napsNext(roll = Math.random) {
 export const idleFor = (roll) => between(2000, 5000, roll)
 export const napFor = (roll) => between(8000, 15000, roll)
 
+// While the page scrolls he runs on the spot, the page going by under him:
+// how many poses a second his legs go through for a scroll of `speed` CSS
+// pixels a second, so that a full stride (four poses) covers STRIDE drawn
+// pixels of page. Kept between a trot and a blur.
+const STRIDE = 28
+export function runRate(speed, scale) {
+  const rate = (Math.abs(speed) / (STRIDE * scale)) * 4
+  return Math.min(16, Math.max(6, rate))
+}
+
 // The size he is drawn at: one drawn pixel to `want` CSS pixels, nudged so it
 // is a whole number of the screen's own pixels and stays sharp.
 export function crispScale(want, dpr = 1) {

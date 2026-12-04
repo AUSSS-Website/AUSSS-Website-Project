@@ -11,13 +11,17 @@ import {
   pickWaypoint,
   placeBubble,
   rowFor,
+  runRate,
   between,
 } from '../lib/dashBrain.js'
 import { setDashHidden } from '../lib/dash.js'
 
 // Dash, the society's alligator, roaming the public pages. He walks to a spot
 // on the screen, stands and blinks, now and then curls up for a nap, and sets
-// off again, leaving pawprints that fade behind him. Every so often he says
+// off again, leaving pawprints that fade behind him. While the page scrolls he
+// runs on the spot, down the page or up it, his legs keeping pace with the
+// scroll; his pawprints stay on the page and stream away behind him at its
+// speed. When the scrolling stops he goes back to what he was doing. Every so often he says
 // something in a speech bubble; a click makes him hop and say something else.
 //
 // He keeps off what the reader clicks. Each walk goes to a spot, along a way,
@@ -67,6 +71,10 @@ const CLICK_PROMPTS = [
   'Five more minutes of walking, then a nap.',
 ]
 
+// What he may say as the page starts to scroll under him (one time in RUN_TALKS).
+const RUN_PROMPTS = ['Wait for me!', 'Zoom!', 'Tiny legs, full speed.', 'Where are we going?']
+const RUN_TALKS = 4
+
 const AMBIENT_EVERY_S = [20, 40]
 const BUBBLE_SHOWS_MS = 4000
 
@@ -89,7 +97,12 @@ const CHECK_MS = 200
 
 // Pawprints: one where each foot touches the ground (the sprite script
 // records where that is in every walking pose), no more than MAX_PAWS at once.
-const MAX_PAWS = 40
+const MAX_PAWS = 60
+
+// He runs while the page has scrolled in the last RUN_HOLD_MS at more than
+// RUN_MIN CSS pixels a second.
+const RUN_HOLD_MS = 180
+const RUN_MIN = 40
 
 const CLICKABLE =
   'a[href],button,input,select,textarea,label,summary,iframe,[role="button"],[role="link"],[role="tab"],[role="switch"],[role="checkbox"]'
@@ -132,6 +145,16 @@ export default function Dash() {
     let lastLine = ''
     let heading = { x: 1, y: 0 }
     let lastStep = -1
+    let runPhase = 0
+    // The scroll: how fast (CSS pixels a second, smoothed; down is positive)
+    // and where it was, and where it was when the pawprints were last cleared.
+    // The prints sit on the page: their layer is moved by however far the
+    // page has scrolled since then.
+    let scrollV = 0
+    let lastScrollY = window.scrollY
+    let lastScrollT = 0
+    let pawBase = window.scrollY
+    let shifted = 0
     let drawn = ''
 
     // --- Measuring the page ------------------------------------------------
@@ -283,7 +306,8 @@ export default function Dash() {
       for (const at of feetOnScreen(points, pos, s, state.flip, cellW)) {
         const paw = document.createElement('span')
         paw.className = 'dash-paw'
-        paw.style.transform = `translate3d(${at.x.toFixed(1)}px, ${at.y.toFixed(1)}px, 0) rotate(${deg}deg)`
+        const y = at.y + window.scrollY - pawBase
+        paw.style.transform = `translate3d(${at.x.toFixed(1)}px, ${y.toFixed(1)}px, 0) rotate(${deg}deg)`
         paw.style.animationDuration = `${Math.round(between(2500, 3500))}ms`
         paw.addEventListener('animationend', () => paw.remove(), { once: true })
         paws.appendChild(paw)
@@ -300,6 +324,22 @@ export default function Dash() {
       const dt = Math.min(100, now - last)
       last = now
       frame += dt / 1000
+
+      // The page scrolling under him: he runs on the spot until it stops, then
+      // picks up where he left off (a nap is over, though).
+      const scrolling = !still.matches && now - scrolledAt < RUN_HOLD_MS && Math.abs(scrollV) > RUN_MIN
+      if (scrolling && state.name !== 'run' && state.name !== 'parked') {
+        const before = state
+        setState({ name: 'run', before, row: 'walkDown', flip: false })
+        runPhase = 0
+        if (!bubbleSize && Math.random() * RUN_TALKS < 1) say(RUN_PROMPTS, now)
+      } else if (!scrolling && state.name === 'run') {
+        const before = state.before
+        scrollV = 0
+        if (before.name === 'walk') walkTo(before.target)
+        else if (before.name === 'paused') walkTo(before.resume)
+        else stand(now)
+      }
 
       if (state.name === 'walk') {
         if (hovered) {
@@ -329,7 +369,17 @@ export default function Dash() {
         if (now >= state.until) stand(now)
       }
 
-      if (state.name === 'walk') {
+      if (state.name === 'run') {
+        state.row = scrollV > 0 ? 'walkDown' : 'walkUp'
+        heading = { x: 0, y: scrollV > 0 ? 1 : -1 }
+        runPhase += (dt / 1000) * runRate(scrollV, s)
+        const step = Math.floor(runPhase) % cols
+        draw(ROW[state.row], step, false, step % 2 ? `translateY(${-s}px)` : '')
+        if (step !== lastStep) {
+          lastStep = step
+          dropPrints(step)
+        }
+      } else if (state.name === 'walk') {
         const step = Math.floor(frame * WALK_FPS) % cols
         // His body rises a pixel as each pair of legs passes under it.
         const wobble = step % 2 ? `translateY(${-s}px)` : ''
@@ -344,6 +394,12 @@ export default function Dash() {
         draw(ROW.idle, 1, false, '')
       } else {
         draw(ROW.idle, IDLE_STEPS[Math.floor(frame * IDLE_FPS) % IDLE_STEPS.length], false, '')
+      }
+
+      const pageShift = pawBase - window.scrollY
+      if (pageShift !== shifted) {
+        shifted = pageShift
+        paws.style.transform = `translate3d(0, ${pageShift}px, 0)`
       }
 
       if (now >= nextAmbient) {
@@ -391,6 +447,9 @@ export default function Dash() {
     function begin() {
       setScale()
       paws.replaceChildren()
+      pawBase = window.scrollY
+      shifted = 0
+      paws.style.transform = ''
       hush()
       const now = performance.now()
       nextAmbient = now + between(6, 12) * 1000
@@ -416,7 +475,18 @@ export default function Dash() {
     }
 
     function onScroll() {
-      scrolledAt = performance.now()
+      const now = performance.now()
+      const y = window.scrollY
+      const gap = now - lastScrollT
+      // A first event after a pause says only where the page is, not how fast
+      // it goes; after that each one is averaged in.
+      if (gap > 0 && gap < 150) {
+        const speed = ((y - lastScrollY) / gap) * 1000
+        scrollV = scrollV * 0.6 + speed * 0.4
+      }
+      lastScrollY = y
+      lastScrollT = now
+      scrolledAt = now
     }
 
     // A mouse over him stops him, so the cross can be reached. A finger

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { DASH_SHEET } from './dashSheet.js'
-import { crispScale, feetOnScreen, napsNext, pickPrompt, pickWaypoint, placeBubble, rowFor } from './dashBrain.js'
+import { crispScale, feetOnScreen, napsNext, pickPrompt, pickWaypoint, placeBubble, rowFor, runRate } from './dashBrain.js'
 
 // A dice that gives the same numbers every time.
 function dice(seed = 1) {
@@ -153,6 +153,19 @@ describe('napsNext', () => {
     for (let i = 0; i < 1000; i++) if (napsNext(roll)) naps++
     expect(naps).toBeGreaterThan(120)
     expect(naps).toBeLessThan(320)
+  })
+})
+
+describe('runRate', () => {
+  it('steps faster the faster the page scrolls, within limits', () => {
+    expect(runRate(100, 1)).toBeLessThan(runRate(300, 1))
+    expect(runRate(-300, 1)).toBe(runRate(300, 1))
+    expect(runRate(5, 1)).toBe(6)
+    expect(runRate(50000, 1)).toBe(16)
+  })
+
+  it('takes his size into account', () => {
+    expect(runRate(200, 2)).toBeLessThan(runRate(200, 1))
   })
 })
 
