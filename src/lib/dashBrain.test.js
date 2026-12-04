@@ -22,7 +22,7 @@ describe('the sheet', () => {
   })
 
   it('has every row the component plays', () => {
-    for (const row of ['walkDown', 'walkUp', 'walkRight', 'walkDownRight', 'walkUpRight', 'idle', 'sleep']) {
+    for (const row of ['walkDown', 'walkUp', 'walkRight', 'walkDownRight', 'walkUpRight', 'idle', 'blink', 'sleep']) {
       expect(DASH_SHEET.rows).toContain(row)
     }
   })

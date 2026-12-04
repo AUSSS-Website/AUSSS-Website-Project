@@ -5,8 +5,8 @@ export const DASH_SHEET = {
   src: '/assets/mascot/dash-sprites.png',
   // Poses in each row (standing and sleeping have fewer than walking).
   cols: 8,
-  poses: {"walkDown":8,"walkUp":8,"walkRight":8,"idle":4,"sleep":4,"walkDownRight":8,"walkUpRight":8},
-  rows: ["walkDown","walkUp","walkRight","idle","sleep","walkDownRight","walkUpRight"],
+  poses: {"walkDown":8,"walkUp":8,"walkRight":8,"idle":8,"sleep":4,"blink":4,"walkDownRight":8,"walkUpRight":8},
+  rows: ["walkDown","walkUp","walkRight","idle","sleep","blink","walkDownRight","walkUpRight"],
   cellW: 92,
   cellH: 74,
   // Per walking row, per pose: where each foot that touches down in that pose

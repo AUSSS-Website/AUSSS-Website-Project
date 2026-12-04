@@ -103,6 +103,7 @@ const ROW = Object.fromEntries(rows.map((name, i) => [name, i]))
 const WALK_FPS = 14 // eight poses a stride, so a stride a little over half a second
 const IDLE_STEPS = [...Array(18).fill(1), 2, 3, 3, 2]
 const IDLE_FPS = 8
+const WAG_FPS = 14 // standing, his tail wags at the pace it does as he walks
 const SLEEP_FPS = 1.5
 
 // Speed in drawn pixels a second; the click pause; how long the page must be
@@ -500,9 +501,13 @@ export default function Dash() {
       } else if (state.name === 'sleep') {
         draw(ROW.sleep, Math.floor(frame * SLEEP_FPS) % poses.sleep, false, '')
       } else if (state.name === 'parked') {
-        draw(ROW.idle, 1, false, '')
+        draw(ROW.idle, 0, false, '') // the tail at rest
       } else {
-        draw(ROW.idle, IDLE_STEPS[Math.floor(frame * IDLE_FPS) % IDLE_STEPS.length], false, '')
+        // Standing: the tail wags, and now and then he blinks (the blink row,
+        // the drawing's own poses, the tail still for that moment).
+        const blink = IDLE_STEPS[Math.floor(frame * IDLE_FPS) % IDLE_STEPS.length]
+        if (blink !== 1) draw(ROW.blink, blink, false, '')
+        else draw(ROW.idle, Math.floor(frame * WAG_FPS) % poses.idle, false, '')
       }
 
       const pageShift = pawBase - window.scrollY
