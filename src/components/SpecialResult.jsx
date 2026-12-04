@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react'
 import { Link } from 'react-router-dom'
 import { readableAccent, rgba } from '../lib/color.js'
 import { initials } from '../lib/text.js'
+import { resolveTeamEntry, usePeople } from '../lib/people.js'
 
 /* ── Heba "Grandma" garden generator ───────────────────────────────────
    One main vine emerges from behind the photo and spirals around it.
@@ -865,12 +866,16 @@ function Heba({ onReveal }) {
 }
 
 /* ── Officer / Director / EB: warm recognition ──────────────────────── */
-function TeamMember({ entry, onReveal, otherPositions }) {
+function TeamMember({ entry: fileEntry, onReveal, otherPositions }) {
+  // Whoever holds the position this term, with the name and photo they chose
+  // in the portal; the file's entry stands in for a position nobody has
+  // claimed.
+  const entry = resolveTeamEntry(fileEntry, usePeople())
   const isCommittee = entry.kind === 'committee'
   const color = isCommittee ? entry.color : '#5B8DB8'
   const accent = readableAccent(color)
-  // Always show the canonical name + photo from the data, never the typed
-  // input, so it's stable and correct whether looked up by name or email.
+  // Always show the holder's name + photo, never the typed input, so it's
+  // stable and correct whether looked up by name or email.
   const displayName = entry.holderName || entry.roleLabel || 'AUSSS Official'
   const showPhoto = Boolean(entry.holderPhoto)
 
