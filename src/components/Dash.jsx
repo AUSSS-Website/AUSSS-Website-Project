@@ -179,6 +179,11 @@ export default function Dash() {
     // A walk someone sent him on: the legs still to go after this one, and
     // whether he is on such a walk (it then goes over buttons if it must).
     let route = []
+    // How much of the spot he is heading for (or standing on) was on
+    // something to click when he chose it. Where the whole screen is links
+    // (cards on a phone), the best spot is still on one: he only looks again
+    // if it has got worse since, or he would turn to a new spot every check.
+    let chosenHits = 0
     let sent = false
     let press = null // where a press on him began, until it ends
     let dragging = false
@@ -305,6 +310,7 @@ export default function Dash() {
         size: { w, h },
         blocked: (to, from) => boxHits(to) * 3 + pathHits(from, to),
       })
+      chosenHits = boxHits(target)
       walkTo(target)
     }
 
@@ -539,10 +545,10 @@ export default function Dash() {
       // Asleep, he stays where he is: the click goes through him anyway, and
       // getting up would wake him while nobody is there.
       if (state.name === 'idle') {
-        setOff()
+        if (boxHits(pos) > chosenHits) setOff()
       } else if (state.name === 'parked') {
         park()
-      } else if (state.name === 'walk' && boxHits(state.target) > 0) {
+      } else if (state.name === 'walk' && !route.length && boxHits(state.target) > chosenHits) {
         setOff()
       }
     }
