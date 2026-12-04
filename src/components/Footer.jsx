@@ -3,6 +3,7 @@ import { Link, useLocation } from 'react-router-dom'
 import { useContentBlock } from '../lib/content.js'
 import siteContact from '../content/schemas/siteContact.js'
 import { FindUs, SocialIconLinks } from './ContactDetails.jsx'
+import { DashToggle } from './DashSlot.jsx'
 
 // The aurora pulls in `ogl` (a full WebGL renderer, ~90 KB). It only ever
 // shows on /magazine, so load it lazily instead of in every page's bundle.
@@ -74,6 +75,7 @@ export default function Footer() {
               Members portal
             </Link>
             <Link to="/privacy" className={linkCls}>Privacy</Link>
+            <DashToggle className={linkCls} />
           </nav>
         </div>
 

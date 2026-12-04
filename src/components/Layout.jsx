@@ -5,6 +5,7 @@ import BackToTop from './BackToTop.jsx'
 import BackButton from './BackButton.jsx'
 import ScrollManager from './ScrollManager.jsx'
 import CartDrawer from './CartDrawer.jsx'
+import DashSlot from './DashSlot.jsx'
 import { useCartDrawerOpen, closeCartDrawer } from '../lib/cart.js'
 
 export default function Layout() {
@@ -26,6 +27,7 @@ export default function Layout() {
       </main>
       <Footer />
       <BackToTop />
+      <DashSlot />
       <CartDrawer open={cartOpen} onClose={closeCartDrawer} />
     </div>
   )

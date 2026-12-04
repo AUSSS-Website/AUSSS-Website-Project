@@ -1,0 +1,189 @@
+/* Dash, the society's alligator, roaming the public pages (Dash.jsx).
+
+   One layer covers the screen and takes no clicks, so the page under it works
+   as if it were not there; only Dash himself does. It sits under the header,
+   the Back to top button and every drawer and dialog (z-40 and up). Dash, his
+   pawprints and his bubble are each moved by a transform from the layer's
+   top-left corner. */
+.dash-layer {
+  --dash-ink: rgb(var(--c-ink));
+  --dash-paper: rgb(var(--c-page));
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  overflow: hidden;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 300ms ease-out;
+}
+.dash-layer[data-ready='true'] {
+  opacity: 1;
+}
+
+.dash-mover {
+  position: absolute;
+  left: 0;
+  top: 0;
+  will-change: transform;
+}
+
+.dash-sprite {
+  display: block;
+  background-repeat: no-repeat;
+  image-rendering: pixelated;
+  pointer-events: auto;
+  cursor: pointer;
+  /* A tap on a phone should not flash or open the image menu. */
+  -webkit-tap-highlight-color: transparent;
+  -webkit-touch-callout: none;
+  user-select: none;
+}
+/* Standing over a link or button, he lets its clicks through. */
+.dash-layer[data-yield='true'] .dash-sprite {
+  pointer-events: none;
+}
+
+/* The hop on a click: squashed, up and stretched, squashed on landing. It
+   moves an inner wrapper, so it does not fight the walk's transform. */
+.dash-hop {
+  transform-origin: 50% 85%;
+}
+.dash-hop.is-hopping {
+  animation: dash-hop 420ms cubic-bezier(0.3, 0.7, 0.4, 1);
+}
+@keyframes dash-hop {
+  0% {
+    transform: none;
+  }
+  18% {
+    transform: scale(1.12, 0.86);
+  }
+  45% {
+    transform: translateY(-22%) scale(0.92, 1.1);
+  }
+  75% {
+    transform: translateY(0) scale(1.08, 0.92);
+  }
+  100% {
+    transform: none;
+  }
+}
+
+/* The cross that sends him away, over his shoulder. It shows while a mouse is
+   on him, and he stands still for as long as it is. */
+.dash-hide {
+  position: absolute;
+  right: 0;
+  top: 0;
+  opacity: 0;
+  transition: opacity 150ms ease-out;
+}
+@media (hover: hover) and (pointer: fine) {
+  .dash-layer[data-yield='false'] .dash-mover:hover .dash-hide {
+    pointer-events: auto;
+    opacity: 1;
+  }
+}
+
+/* A pawprint, the size of his foot: three toes and a pad, in the page's ink,
+   fading out. */
+.dash-paws {
+  position: absolute;
+  inset: 0;
+}
+.dash-paw {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: calc(var(--dash-s, 1) * 6px);
+  height: calc(var(--dash-s, 1) * 6px);
+  margin: calc(var(--dash-s, 1) * -3px) 0 0 calc(var(--dash-s, 1) * -3px);
+  background: var(--dash-ink);
+  opacity: 0;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 5 5' shape-rendering='crispEdges'%3E%3Cpath d='M0 1h1v1H0zM2 0h1v1H2zM4 1h1v1H4zM1 3h3v2H1z'/%3E%3C/svg%3E")
+    center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 5 5' shape-rendering='crispEdges'%3E%3Cpath d='M0 1h1v1H0zM2 0h1v1H2zM4 1h1v1H4zM1 3h3v2H1z'/%3E%3C/svg%3E")
+    center / contain no-repeat;
+  animation-name: dash-paw;
+  animation-timing-function: ease-in;
+  animation-fill-mode: forwards;
+}
+@keyframes dash-paw {
+  from {
+    opacity: 0.35;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+/* The speech bubble: square corners cut out of a three-pixel ink border, and
+   a stepped tail pointing at him. */
+.dash-bubble {
+  position: absolute;
+  left: 0;
+  top: 0;
+  max-width: min(15rem, calc(100vw - 2rem));
+  padding: 0.4rem 0.6rem;
+  background: var(--dash-paper);
+  color: var(--dash-ink);
+  box-shadow:
+    0 -3px 0 0 var(--dash-ink),
+    0 3px 0 0 var(--dash-ink),
+    -3px 0 0 0 var(--dash-ink),
+    3px 0 0 0 var(--dash-ink);
+  font: 700 0.75rem / 1.4 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  visibility: hidden;
+  opacity: 0;
+  transition:
+    opacity 150ms ease-out,
+    visibility 0s linear 150ms;
+}
+.dash-bubble[data-open='true'] {
+  visibility: visible;
+  opacity: 1;
+  transition: opacity 150ms ease-out;
+}
+/* A line about a page on the site: the bubble is a link to it. It is the
+   only part of the bubble that takes clicks, and it says so with an arrow
+   and, under a mouse, an underline. */
+.dash-bubble[data-open='true'][data-link='true'] {
+  pointer-events: auto;
+  cursor: pointer;
+}
+.dash-bubble[data-link='true'] > span:first-child::after {
+  content: ' →';
+}
+.dash-bubble[data-link='true']:hover > span:first-child {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.dash-tail {
+  position: absolute;
+  top: calc(100% + 3px);
+  width: 9px;
+  height: 3px;
+  background: var(--dash-ink);
+}
+.dash-tail::after {
+  content: '';
+  position: absolute;
+  left: 3px;
+  top: 3px;
+  width: 3px;
+  height: 3px;
+  background: var(--dash-ink);
+}
+.dash-bubble[data-below='true'] .dash-tail {
+  top: auto;
+  bottom: calc(100% + 3px);
+}
+.dash-bubble[data-below='true'] .dash-tail::after {
+  top: -3px;
+}
+
+@media print {
+  .dash-layer {
+    display: none;
+  }
+}

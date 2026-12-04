@@ -1,0 +1,196 @@
+import { describe, expect, it } from 'vitest'
+import { DASH_SHEET } from './dashSheet.js'
+import { crispScale, dozesOff, feetOnScreen, pickPrompt, pickWaypoint, placeBubble, rowFor, runRate } from './dashBrain.js'
+
+// A dice that gives the same numbers every time.
+function dice(seed = 1) {
+  let s = seed
+  return () => {
+    s = (s * 16807) % 2147483647
+    return (s - 1) / 2147483646
+  }
+}
+
+const bounds = { minX: 8, maxX: 1300, minY: 90, maxY: 800 }
+const size = { w: 138, h: 111 }
+
+describe('the sheet', () => {
+  it('has every row the component plays', () => {
+    for (const row of ['walkDown', 'walkUp', 'walkRight', 'walkDownRight', 'walkUpRight', 'idle', 'sleep']) {
+      expect(DASH_SHEET.rows).toContain(row)
+    }
+  })
+})
+
+describe('rowFor', () => {
+  it('walks the nearest of eight directions', () => {
+    expect(rowFor(10, 2)).toEqual({ row: 'walkRight', flip: false })
+    expect(rowFor(-10, 2)).toEqual({ row: 'walkRight', flip: true })
+    expect(rowFor(2, 10)).toEqual({ row: 'walkDown', flip: false })
+    expect(rowFor(2, -10)).toEqual({ row: 'walkUp', flip: false })
+    expect(rowFor(10, 9)).toEqual({ row: 'walkDownRight', flip: false })
+    expect(rowFor(-10, 9)).toEqual({ row: 'walkDownRight', flip: true })
+    expect(rowFor(10, -9)).toEqual({ row: 'walkUpRight', flip: false })
+    expect(rowFor(-10, -9)).toEqual({ row: 'walkUpRight', flip: true })
+  })
+
+  it('only plays rows that are on the sheet, with footfalls for each', () => {
+    for (let a = 0; a < 360; a += 5) {
+      const { row } = rowFor(Math.cos((a * Math.PI) / 180), Math.sin((a * Math.PI) / 180))
+      expect(DASH_SHEET.rows).toContain(row)
+      expect(DASH_SHEET.footfalls[row]).toHaveLength(DASH_SHEET.cols)
+    }
+  })
+})
+
+describe('feetOnScreen', () => {
+  it('places the feet with him and mirrors them with him', () => {
+    expect(feetOnScreen([[10, 20]], { x: 100, y: 50 }, 2, false, 92)).toEqual([{ x: 120, y: 90 }])
+    expect(feetOnScreen([[10, 20]], { x: 100, y: 50 }, 2, true, 92)).toEqual([{ x: 264, y: 90 }])
+  })
+
+  it('has every walking foot inside its cell', () => {
+    for (const poses of Object.values(DASH_SHEET.footfalls)) {
+      for (const list of poses) {
+        for (const [x, y] of list) {
+          expect(x).toBeGreaterThanOrEqual(0)
+          expect(x).toBeLessThanOrEqual(DASH_SHEET.cellW)
+          expect(y).toBeGreaterThanOrEqual(0)
+          expect(y).toBeLessThanOrEqual(DASH_SHEET.cellH)
+        }
+      }
+    }
+  })
+})
+
+describe('pickWaypoint', () => {
+  it('stays inside the bounds and goes a fair way', () => {
+    const roll = dice(5)
+    for (let i = 0; i < 200; i++) {
+      const from = { x: 8 + roll() * 1292, y: 90 + roll() * 710 }
+      const to = pickWaypoint({ from, bounds, size, roll })
+      expect(to.x).toBeGreaterThanOrEqual(bounds.minX)
+      expect(to.x).toBeLessThanOrEqual(bounds.maxX)
+      expect(to.y).toBeGreaterThanOrEqual(bounds.minY)
+      expect(to.y).toBeLessThanOrEqual(bounds.maxY)
+      expect(Math.hypot(to.x - from.x, to.y - from.y)).toBeGreaterThanOrEqual(size.w * 1.5)
+    }
+  })
+
+  it('keeps off what can be clicked when it can', () => {
+    // A band of buttons across the left half of the screen.
+    const blocked = (to) => (to.x < 650 ? 1 : 0)
+    const roll = dice(9)
+    for (let i = 0; i < 100; i++) {
+      const to = pickWaypoint({ from: { x: 1200, y: 400 }, bounds, size, blocked, roll })
+      expect(to.x).toBeGreaterThanOrEqual(650)
+    }
+  })
+
+  it('takes the least blocked spot when nowhere is clear', () => {
+    const blocked = (to) => 1 + Math.floor(to.y / 100)
+    const to = pickWaypoint({ from: { x: 600, y: 800 }, bounds, size, blocked, roll: dice(3) })
+    expect(to.y).toBeLessThan(300)
+  })
+
+  it('only goes along one of the eight ways he has poses for', () => {
+    const roll = dice(21)
+    for (let i = 0; i < 300; i++) {
+      const from = { x: 8 + roll() * 1292, y: 90 + roll() * 710 }
+      const to = pickWaypoint({ from, bounds, size, roll })
+      const degrees = (Math.atan2(to.y - from.y, to.x - from.x) * 180) / Math.PI
+      const off = Math.abs(degrees / 45 - Math.round(degrees / 45))
+      expect(off).toBeLessThan(1e-6)
+      // ...and so the row he plays is the way he moves.
+      expect(rowFor(to.x - from.x, to.y - from.y)).toBeTruthy()
+    }
+  })
+
+  it('walks in from beyond the edge of the screen', () => {
+    const to = pickWaypoint({ from: { x: -138, y: 400 }, bounds, size, roll: dice(2) })
+    expect(to.x).toBeGreaterThanOrEqual(bounds.minX)
+    expect(to.x).toBeLessThanOrEqual(bounds.maxX)
+  })
+
+  it('copes with a screen smaller than he is', () => {
+    const tight = { minX: 8, maxX: 4, minY: 90, maxY: 60 }
+    const to = pickWaypoint({ from: { x: 8, y: 90 }, bounds: tight, size, roll: dice() })
+    expect(to).toEqual({ x: 8, y: 90 })
+  })
+})
+
+describe('pickPrompt', () => {
+  it('never says the same line twice running', () => {
+    const lines = ['a', 'b', 'c']
+    const roll = dice(4)
+    let last = ''
+    for (let i = 0; i < 200; i++) {
+      const next = pickPrompt(lines, last, roll)
+      expect(next).not.toBe(last)
+      last = next
+    }
+  })
+
+  it('repeats a list of one', () => {
+    expect(pickPrompt(['only'], 'only')).toBe('only')
+    expect(pickPrompt([], 'x')).toBe('')
+  })
+})
+
+describe('placeBubble', () => {
+  const view = { w: 375, h: 740 }
+  const bubble = { w: 200, h: 60 }
+
+  it('sits above him and points at him', () => {
+    const at = placeBubble({ x: 100, y: 400, w: 90, h: 70 }, bubble, view)
+    expect(at.below).toBe(false)
+    expect(at.y + bubble.h).toBeLessThanOrEqual(400)
+    expect(at.x + at.tailX).toBeCloseTo(145)
+  })
+
+  it('goes below him near the top', () => {
+    const at = placeBubble({ x: 100, y: 70, w: 90, h: 70 }, bubble, view, { top: 56 })
+    expect(at.below).toBe(true)
+    expect(at.y).toBeGreaterThanOrEqual(140)
+  })
+
+  it('stays on the screen at either edge', () => {
+    for (const x of [0, 300]) {
+      const at = placeBubble({ x, y: 400, w: 90, h: 70 }, bubble, view)
+      expect(at.x).toBeGreaterThanOrEqual(8)
+      expect(at.x + bubble.w).toBeLessThanOrEqual(view.w - 8)
+      expect(at.tailX).toBeGreaterThanOrEqual(14)
+      expect(at.tailX).toBeLessThanOrEqual(bubble.w - 14)
+    }
+  })
+})
+
+describe('dozesOff', () => {
+  it('sleeps once the page has been left alone for half a minute', () => {
+    expect(dozesOff(0)).toBe(false)
+    expect(dozesOff(29_999)).toBe(false)
+    expect(dozesOff(30_000)).toBe(true)
+  })
+})
+
+describe('runRate', () => {
+  it('steps faster the faster the page scrolls, within limits', () => {
+    expect(runRate(100, 1)).toBeLessThan(runRate(300, 1))
+    expect(runRate(-300, 1)).toBe(runRate(300, 1))
+    expect(runRate(5, 1)).toBe(6)
+    expect(runRate(50000, 1)).toBe(16)
+  })
+
+  it('takes his size into account', () => {
+    expect(runRate(200, 2)).toBeLessThan(runRate(200, 1))
+  })
+})
+
+describe('crispScale', () => {
+  it('lands on whole screen pixels', () => {
+    expect(crispScale(1.5, 2)).toBe(1.5)
+    expect(crispScale(1.5, 1)).toBe(2)
+    expect(crispScale(1.5, 3)).toBeCloseTo(1.6667, 3)
+    expect(crispScale(0.2, 1)).toBe(1)
+  })
+})
