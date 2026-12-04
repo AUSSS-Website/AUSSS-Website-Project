@@ -68,6 +68,13 @@ const KNOWN = [
     fallback: false,
     askBeforeOn: 'Click the switch again to turn this on. Mail bounces unless forwarding is set up.',
   },
+  {
+    key: 'dashRoams',
+    label: 'Let Dash walk along the public site',
+    hint: 'Dash, the society’s alligator, strolls along the bottom of every public page. When off, nobody sees him. Each visitor can also hide him for themselves from the foot of the page.',
+    type: 'boolean',
+    fallback: true,
+  },
 ]
 
 // Switches for the portal itself, in a panel of their own below the public

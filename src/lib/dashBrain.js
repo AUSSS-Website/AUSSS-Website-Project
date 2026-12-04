@@ -1,0 +1,165 @@
+// What Dash does and where he goes, with no DOM in here: the component
+// (src/components/Dash.jsx) measures the page and plays what these functions
+// hand back, and the tests (dashBrain.test.js) check them with a fixed dice.
+
+// Between two numbers, by a dice roll in [0, 1).
+export const between = (min, max, roll = Math.random) => min + (max - min) * roll()
+
+// Which row of the sheet a walk plays: the nearest of eight directions. The
+// rows facing left are the ones facing right, mirrored.
+const COMPASS = [
+  { row: 'walkRight', flip: false }, // east
+  { row: 'walkDownRight', flip: false },
+  { row: 'walkDown', flip: false },
+  { row: 'walkDownRight', flip: true },
+  { row: 'walkRight', flip: true }, // west
+  { row: 'walkUpRight', flip: true },
+  { row: 'walkUp', flip: false },
+  { row: 'walkUpRight', flip: false },
+]
+export function rowFor(dx, dy) {
+  const eighth = Math.round(Math.atan2(dy, dx) / (Math.PI / 4))
+  return { ...COMPASS[(eighth + 8) % 8] }
+}
+
+// Where on the screen the feet that touch down in a pose land: `points` are
+// in the cell's own pixels (DASH_SHEET.footfalls), mirrored with him.
+export function feetOnScreen(points, pos, scale, flip, cellW) {
+  return points.map(([x, y]) => ({ x: pos.x + (flip ? cellW - x : x) * scale, y: pos.y + y * scale }))
+}
+
+// The eight ways he can face, as unit steps.
+const DIAG = Math.SQRT1_2
+const EIGHT_WAYS = [
+  { x: 1, y: 0 },
+  { x: DIAG, y: DIAG },
+  { x: 0, y: 1 },
+  { x: -DIAG, y: DIAG },
+  { x: -1, y: 0 },
+  { x: -DIAG, y: -DIAG },
+  { x: 0, y: -1 },
+  { x: DIAG, y: -DIAG },
+]
+
+// How far along `dir` from `from` lies inside the box: [nearest, furthest],
+// or null when that way never enters it.
+function alongInside(from, dir, box) {
+  let lo = 0
+  let hi = Infinity
+  for (const [p, d, min, max] of [
+    [from.x, dir.x, box.minX, box.maxX],
+    [from.y, dir.y, box.minY, box.maxY],
+  ]) {
+    if (Math.abs(d) < 1e-9) {
+      if (p < min || p > max) return null
+      continue
+    }
+    const a = (min - p) / d
+    const b = (max - p) / d
+    lo = Math.max(lo, Math.min(a, b))
+    hi = Math.min(hi, Math.max(a, b))
+  }
+  return lo <= hi ? [lo, hi] : null
+}
+
+// Where he walks to next: a spot inside `bounds` (the furthest his top-left
+// corner may go each way), a fair distance away along one of the eight ways
+// he has poses for, so the pose he walks in is the way he goes. `blocked`
+// says how much of the spot, or of the way there, lies on something the
+// reader clicks (0 for none): a clear spot on a clear way is taken at once,
+// and failing that the least blocked of the tries.
+export function pickWaypoint({ from, bounds, size, blocked = () => 0, roll = Math.random, tries = 24 }) {
+  const box = {
+    minX: bounds.minX,
+    maxX: Math.max(bounds.minX, bounds.maxX),
+    minY: bounds.minY,
+    maxY: Math.max(bounds.minY, bounds.maxY),
+  }
+  const reach = Math.hypot(box.maxX - box.minX, box.maxY - box.minY)
+  const least = Math.min(Math.max(size.w, size.h) * 1.5, reach / 3)
+  let best = null
+  for (let i = 0; i < tries; i++) {
+    const dir = EIGHT_WAYS[Math.floor(roll() * 8) % 8]
+    const span = alongInside(from, dir, box)
+    if (!span) continue
+    const near = Math.max(span[0], least)
+    if (near > span[1]) continue
+    const far = near + roll() * (span[1] - near)
+    const to = { x: from.x + dir.x * far, y: from.y + dir.y * far }
+    const score = blocked(to, from)
+    if (score === 0) return to
+    if (!best || score < best.score) best = { ...to, score }
+  }
+  if (best) return { x: best.x, y: best.y }
+  // Nowhere far enough: the furthest he can go any way, or stay put.
+  let out = null
+  for (const dir of EIGHT_WAYS) {
+    const span = alongInside(from, dir, box)
+    if (span && span[1] > 0.5 && (!out || span[1] > out.far)) out = { far: span[1], dir }
+  }
+  if (out) return { x: from.x + out.dir.x * out.far, y: from.y + out.dir.y * out.far }
+  return {
+    x: Math.min(Math.max(from.x, box.minX), box.maxX),
+    y: Math.min(Math.max(from.y, box.minY), box.maxY),
+  }
+}
+
+// The way to a spot someone chose for him, in legs he has poses for: on the
+// slant first, as far as the nearer of the two distances, then straight on.
+// Legs too short to see are left out.
+export function eightWayLegs(from, to) {
+  const dx = to.x - from.x
+  const dy = to.y - from.y
+  const d = Math.min(Math.abs(dx), Math.abs(dy))
+  const bend = { x: from.x + Math.sign(dx) * d, y: from.y + Math.sign(dy) * d }
+  const legs = []
+  if (d >= 1) legs.push(bend)
+  if (Math.hypot(to.x - bend.x, to.y - bend.y) >= 1 || !legs.length) legs.push({ x: to.x, y: to.y })
+  return legs
+}
+
+// A line from `list`, never the one he said last when there is another.
+export function pickPrompt(list, last, roll = Math.random) {
+  if (!list.length) return ''
+  const pool = list.length > 1 ? list.filter((line) => line !== last) : list
+  return pool[Math.floor(roll() * pool.length)]
+}
+
+// Where the speech bubble goes: above him, or below when there is no room
+// above, and slid sideways so it stays `margin` inside the screen. `tailX` is
+// where on the bubble's own width its tail points down (or up) at him.
+export function placeBubble(dash, bubble, view, { gap = 20, margin = 8, top = 0 } = {}) {
+  const centre = dash.x + dash.w / 2
+  const below = dash.y - gap - bubble.h < top + margin
+  const left = Math.min(Math.max(centre - bubble.w / 2, margin), Math.max(margin, view.w - bubble.w - margin))
+  const y = below ? dash.y + dash.h + gap : dash.y - gap - bubble.h
+  const tailX = Math.min(Math.max(centre - left, 14), Math.max(14, bubble.w - 14))
+  return { x: left, y, below, tailX }
+}
+
+// He falls asleep once nobody has touched the page (moved the pointer,
+// scrolled, typed, tapped) for SLEEP_AFTER_MS, and wakes when someone does.
+export const SLEEP_AFTER_MS = 30 * 1000
+export function dozesOff(quietMs) {
+  return quietMs >= SLEEP_AFTER_MS
+}
+
+// How long he stands between walks, in milliseconds.
+export const idleFor = (roll) => between(2000, 5000, roll)
+
+// While the page scrolls he runs on the spot, the page going by under him:
+// how many poses a second his legs go through for a scroll of `speed` CSS
+// pixels a second, so that a full stride (`poses` poses) covers STRIDE drawn
+// pixels of page. Kept between a trot and a blur.
+const STRIDE = 28
+export function runRate(speed, scale, poses = 4) {
+  const rate = (Math.abs(speed) / (STRIDE * scale)) * poses
+  return Math.min(4 * poses, Math.max(1.5 * poses, rate))
+}
+
+// The size he is drawn at: one drawn pixel to `want` CSS pixels, nudged so it
+// is a whole number of the screen's own pixels and stays sharp.
+export function crispScale(want, dpr = 1) {
+  const ratio = dpr > 0 ? dpr : 1
+  return Math.max(1, Math.round(want * ratio)) / ratio
+}

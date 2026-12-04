@@ -8,6 +8,7 @@
 // the currently-known holder in society.js.
 
 import { executiveBoard, committees, slugFor } from '../data/society.js'
+import { BOARD_KEYS } from './people.js'
 import { normalize as norm, splitPositions } from './text.js'
 
 const compact = (v) => norm(v).replace(/[^a-z0-9]/g, '')
@@ -64,7 +65,7 @@ for (const c of committees) {
   const people =
     Array.isArray(c.officers) && c.officers.length > 0
       ? c.officers
-      : [{ name: c.holder, abbr: c.officerAbbr, photo: c.photo }]
+      : [{ name: c.holder, abbr: c.officerAbbr, photo: c.photo, alias: c.alias }]
 
   for (const p of people) {
     const roleLabel = p.abbr
@@ -75,6 +76,9 @@ for (const c of committees) {
       roleLabel,
       holderName: p.name || '',
       holderPhoto: p.photo || '',
+      // The position in the database, so the card can show who holds it
+      // this term (src/lib/people.js, resolveTeamEntry).
+      personKey: p.alias ? `${slugFor(c)}.${p.alias}` : '',
     }
     if (p.abbr) addAlias(p.abbr, entry)
   }
@@ -93,6 +97,9 @@ for (const c of committees) {
           : '',
     holderPhoto:
       !Array.isArray(c.officers) && c.photo ? c.photo : '',
+    // Only a committee with one officer has one person behind its title.
+    personKey:
+      people.length === 1 && people[0].alias ? `${slugFor(c)}.${people[0].alias}` : '',
   }
   if (/division/i.test(c.group || '')) {
     if (c.officerAbbr) {
@@ -119,6 +126,7 @@ for (const m of executiveBoard) {
     roleLabel: m.role,
     holderName: m.name || '',
     holderPhoto: m.photo || '',
+    personKey: BOARD_KEYS[m.alias] || '',
   }
   addAlias(m.role, entry)
   const r = norm(m.role)

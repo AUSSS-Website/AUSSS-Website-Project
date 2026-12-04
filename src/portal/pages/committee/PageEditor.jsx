@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import CommitteePreview from '../../../components/CommitteePreview.jsx'
+import ProfilePhoto from '../../ProfilePhoto.jsx'
 import useLeaveWarning from '../../../hooks/useLeaveWarning.js'
 import { errorText } from '../../../lib/errorText.js'
 import { driveImg } from '../../../lib/img.js'
@@ -58,7 +59,6 @@ function seed(override, staticCommittee) {
       : s.description
         ? [s.description]
         : []
-  const leadPhoto = (Array.isArray(s.officers) && s.officers[0]?.photo) || s.photo || ''
   return {
     tagline: o.tagline || s.tagline || '',
     aboutText: (o.about?.length ? o.about : committeeAbout).join('\n\n'),
@@ -66,7 +66,10 @@ function seed(override, staticCommittee) {
     // is opt-in and off by default.
     whatWeDoText: (o.whatWeDo?.length ? o.whatWeDo : s.whatWeDo || []).join('\n'),
     whatWeDoEnabled: Boolean(o.whatWeDoEnabled),
-    photo: o.photo || leadPhoto || '',
+    // Only a photo this page already stores. The officers' photos are their
+    // profile photos now; copying the file's photo in here would put a
+    // predecessor's face over a new holder who has not chosen one yet.
+    photo: o.photo || '',
     membersEnabled: Boolean(o.membersEnabled),
     members: Array.isArray(o.members)
       ? o.members.map((m) => ({
@@ -137,12 +140,16 @@ export default function PageEditor({ committee, staticCommittee }) {
   const [err, setErr] = useState('')
   // Which of the two writes is running, for the wording on its button.
   const [action, setAction] = useState('') // 'save' | 'reset'
-  // Which photo button is mid-upload: 'officer' or 'member-<id>'. One at a
+  // Which member photo button is mid-upload: 'member-<id>'. One at a
   // time is enough; the buttons are disabled while it runs.
   const [uploading, setUploading] = useState('')
   // { at: hint, message } so the error renders beside the button that failed.
   const [photoErr, setPhotoErr] = useState(null)
   const photoErrAt = (hint) => (photoErr && photoErr.at === hint ? photoErr.message : '')
+  // Counts the editor's photo changes. The preview reads who holds each
+  // position once, when it mounts; a new key mounts it again, so it shows the
+  // photo just chosen.
+  const [peopleRev, setPeopleRev] = useState(0)
   // The last member taken off the list, for one Undo: { member, index }.
   const [removed, setRemoved] = useState(null)
 
@@ -286,42 +293,34 @@ export default function PageEditor({ committee, staticCommittee }) {
     <div className="pb-28">
       <div className="grid gap-10 lg:grid-cols-[minmax(0,1fr)_22rem] lg:items-start">
         <div className="space-y-8">
-          {/* Officer photo */}
-          <Group label="Your photo">
-            <div className="flex items-center gap-5">
-              <div className="grid h-24 w-24 shrink-0 place-items-center overflow-hidden rounded-full bg-card ring-2 ring-line/10">
-                {photo ? (
-                  <img
-                    src={driveImg(photo)}
-                    alt=""
-                    referrerPolicy="no-referrer"
-                    className="h-full w-full object-cover"
-                  />
-                ) : (
-                  <span className="text-xs text-soft/40">No photo</span>
-                )}
-              </div>
-              <div className="flex flex-col items-start gap-2 [@media(pointer:coarse)]:gap-0">
-                <FileButton
-                  label={photo ? 'Replace photo' : 'Upload photo'}
-                  busy={uploading === 'officer'}
-                  disabled={Boolean(uploading)}
-                  onFile={(f) => pickPhoto(f, 'officer', (url) => patch({ photo: url }))}
+          {/* Officer photo: the editor's own profile photo, so it is the same
+              picture on every page that names them. A photo set on this page
+              before that change still shows on the lead officer's card until
+              the holder chooses one; it can only be taken away from here. */}
+          <Group
+            label="Your photo"
+            hint="This is your profile photo. Changing it here changes it on your profile and on every page of the website that shows you."
+          >
+            <ProfilePhoto onChange={() => setPeopleRev((n) => n + 1)} />
+            {photo && (
+              <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl bg-card px-4 py-3">
+                <img
+                  src={driveImg(photo)}
+                  alt=""
+                  referrerPolicy="no-referrer"
+                  className="h-10 w-10 shrink-0 rounded-full object-cover"
                 />
-                {photo && (
-                  <button
-                    type="button"
-                    onClick={() => patch({ photo: '' })}
-                    className={`${textActionCls} text-soft/55 hover:text-ink`}
-                  >
-                    Remove photo
-                  </button>
-                )}
-              </div>
-            </div>
-            {photoErrAt('officer') && (
-              <div className="mt-3">
-                <ErrorText>{photoErrAt('officer')}</ErrorText>
+                <p className="min-w-[12rem] flex-1 text-xs text-soft/60">
+                  An older photo saved on this page. It shows on the first officer’s card only
+                  while they have no profile photo.
+                </p>
+                <button
+                  type="button"
+                  onClick={() => patch({ photo: '' })}
+                  className={`${textActionCls} text-soft/55 hover:text-ink`}
+                >
+                  Remove it
+                </button>
               </div>
             )}
           </Group>
@@ -496,6 +495,7 @@ export default function PageEditor({ committee, staticCommittee }) {
 
         <aside className="lg:sticky lg:top-24">
           <CommitteePreview
+            key={peopleRev}
             committee={staticCommittee}
             tagline={tagline}
             about={aboutParas}

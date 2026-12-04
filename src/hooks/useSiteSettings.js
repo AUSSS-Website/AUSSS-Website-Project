@@ -19,6 +19,9 @@ import { publicEmail } from '../data/emailConfig.js'
 //   emailDigestLive          the portal's daily email; the database sends to
 //                            nobody while it is off, and the profile page
 //                            leaves out the choice about it (RUNBOOK section 13)
+//   dashRoams                Dash, the mascot, walking along the bottom of the
+//                            public pages (src/components/DashSlot.jsx); each
+//                            visitor can also hide him for themselves
 //
 // Same loading order as the content blocks (src/lib/content.js): what the build
 // baked in, else what this browser saw last, else the defaults; the live answer
@@ -32,6 +35,7 @@ export const SETTING_DEFAULTS = {
   magazineCountersVisible: false,
   domainEmailsLive: false,
   emailDigestLive: false,
+  dashRoams: true,
 }
 
 const CACHE_KEY = 'ausss-site-settings'

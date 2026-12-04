@@ -1,0 +1,791 @@
+import { useEffect, useRef } from 'react'
+import { useLocation, useNavigate } from 'react-router-dom'
+import './Dash.css'
+import { DASH_SHEET } from '../lib/dashSheet.js'
+import {
+  crispScale,
+  dozesOff,
+  eightWayLegs,
+  idleFor,
+  feetOnScreen,
+  pickPrompt,
+  pickWaypoint,
+  placeBubble,
+  rowFor,
+  runRate,
+  between,
+} from '../lib/dashBrain.js'
+import { setDashHidden } from '../lib/dash.js'
+
+// Dash, the society's alligator, roaming the public pages. He walks to a spot
+// on the screen, stands and blinks, and sets off again, always along one of
+// the eight ways he has poses for. When nobody has used the page for half a
+// minute he curls up and sleeps where he is, until someone does. He goes on, leaving pawprints that fade behind him. While the page scrolls he
+// runs on the spot, down the page or up it, his legs keeping pace with the
+// scroll; his pawprints stay on the page and stream away behind him at its
+// speed. When the scrolling stops he goes back to what he was doing. Every so often he says
+// something in a speech bubble; a click makes him hop and say something else.
+//
+// He keeps off what the reader clicks. Each walk goes to a spot, along a way,
+// that has no link, button or field under it when one can be found, and while
+// he does stand over one (the page scrolled under him, or nowhere was clear)
+// clicks pass through him to it, and he moves off once the scrolling stops.
+//
+// He is a picture, not a control: the whole layer is hidden from screen
+// readers and nothing in it takes the keyboard. The way to send him away that
+// everyone can reach is the footer's link (DashSlot.jsx); the cross over him
+// is a shortcut for a mouse. The Executive Board can turn him off for everyone
+// in Site settings.
+//
+// A reader who asked for less motion gets him sitting still in a corner, with
+// no pawprints and no hop. He still talks.
+//
+// One loop moves him, changes his pose and keeps the bubble on him, writing
+// to the elements directly, so React renders this once. The choices (where to
+// go, which row to play, where the bubble fits) are in src/lib/dashBrain.js.
+
+// What he says. A line about something on the site names its page in `to`:
+// a click on the bubble then goes there. A line without one is only said.
+
+// On his own, every AMBIENT_EVERY_S seconds or so.
+const RANDOM_PROMPTS = [
+  { text: 'Not sure which committee fits you? The sorting quiz knows.', to: '/sorting' },
+  { text: 'SCOPE sends students on four-week clerkships abroad. I would pack snacks.', to: '/committees/scope' },
+  { text: 'SCORE does research exchanges. I mostly research naps.', to: '/committees/score' },
+  { text: 'SCOPH is out building healthier communities. I am supervising.', to: '/committees/scoph' },
+  { text: 'SCOME is shaping medical education. I am shaping this page.', to: '/committees/scome' },
+  { text: 'SCORP stands up for human rights and peace. Very brave, very calm.', to: '/committees/scorp' },
+  { text: 'SCORA runs peer education on sexual and reproductive health and rights.', to: '/committees/scora' },
+  { text: 'Have you read the AUSSS magazine? I nibbled the corner of one. Sorry.', to: '/magazine' },
+  { text: 'Tiny legs, big plans.' },
+  { text: 'I am not lost. I am exploring.' },
+  { text: 'Is it snack time? It feels like snack time.' },
+]
+
+// When he is clicked. Never the same line twice running.
+const CLICK_PROMPTS = [
+  { text: 'Hi! I am Dash, the AUSSS alligator.' },
+  { text: 'That tickles!' },
+  { text: 'Careful, I bite. Only snacks, though.' },
+  { text: 'Boop received.' },
+  { text: 'Want to join AUSSS? The Join page is waiting for you.', to: '/join' },
+  { text: 'Thinking of going abroad? Ask SCOPE or SCORE.', to: '/exchange' },
+  { text: 'Six standing committees and four support divisions. I visit them all.', to: '/#officials' },
+  { text: 'AUSSS is part of IFMSA-Egypt, so I am basically international.', to: '/ifmsa' },
+  { text: 'Already a member? Check it here.', to: '/members' },
+  { text: 'Five more minutes of walking, then a nap.' },
+]
+
+// As the page starts to scroll under him (one time in RUN_TALKS).
+const RUN_PROMPTS = [
+  { text: 'Wait for me!' },
+  { text: 'Zoom!' },
+  { text: 'Tiny legs, full speed.' },
+  { text: 'Where are we going?' },
+]
+const RUN_TALKS = 4
+
+// When someone drags out a spot for him to walk to.
+const SENT_PROMPTS = [{ text: 'On my way!' }, { text: 'There? Okay.' }, { text: 'Coming!' }, { text: 'Tiny legs, big journey.' }]
+// How far the pointer moves (CSS pixels) before a press on him is a drag,
+// and how long he stays on a spot he was sent to.
+const DRAG_FROM = 6
+const SENT_STAYS_MS = 6000
+
+const AMBIENT_EVERY_S = [20, 40]
+const BUBBLE_SHOWS_MS = 4000
+
+const { src, cols, poses, rows, cellW, cellH } = DASH_SHEET
+const ROW = Object.fromEntries(rows.map((name, i) => [name, i]))
+
+// Poses, as columns of a row, and how many a second. The first idle pose is
+// left out: it lost the tip of its tail in the drawing.
+const WALK_FPS = 14 // eight poses a stride, so a stride a little over half a second
+const IDLE_STEPS = [...Array(18).fill(1), 2, 3, 3, 2]
+const IDLE_FPS = 8
+const SLEEP_FPS = 1.5
+
+// Speed in drawn pixels a second; the click pause; how long the page must be
+// still before he leaves a link he is standing on.
+const SPEED = 42
+const PAUSE_MS = 1200
+const SETTLED_MS = 450
+const CHECK_MS = 200
+
+// Pawprints: one where each foot touches the ground (the sprite script
+// records where that is in every walking pose), no more than MAX_PAWS at once.
+const MAX_PAWS = 60
+
+// He runs while the page has scrolled in the last RUN_HOLD_MS at more than
+// RUN_MIN CSS pixels a second.
+const RUN_HOLD_MS = 180
+const RUN_MIN = 40
+
+const CLICKABLE =
+  'a[href],button,input,select,textarea,label,summary,iframe,[role="button"],[role="link"],[role="tab"],[role="switch"],[role="checkbox"]'
+
+export default function Dash() {
+  const navigate = useNavigate()
+  const navigateRef = useRef(navigate)
+  navigateRef.current = navigate
+  const layerRef = useRef(null)
+  const moverRef = useRef(null)
+  const hopRef = useRef(null)
+  const spriteRef = useRef(null)
+  const pawsRef = useRef(null)
+  const bubbleRef = useRef(null)
+  const textRef = useRef(null)
+  const tailRef = useRef(null)
+  const markRef = useRef(null)
+  // Set by the effect below: brings him in afresh from a side of the screen.
+  const enterRef = useRef(null)
+  const { pathname } = useLocation()
+  const shownPath = useRef(pathname)
+
+  useEffect(() => {
+    const layer = layerRef.current
+    const mover = moverRef.current
+    const hop = hopRef.current
+    const sprite = spriteRef.current
+    const paws = pawsRef.current
+    const bubble = bubbleRef.current
+    const text = textRef.current
+    const tail = tailRef.current
+    const mark = markRef.current
+    const still = window.matchMedia('(prefers-reduced-motion: reduce)')
+
+    let s = 1 // CSS pixels to one drawn pixel
+    let w = cellW
+    let h = cellH
+    let pos = { x: 0, y: 0 }
+    let state = { name: 'idle' }
+    let frame = 0
+    let raf = 0
+    let last = 0
+    let hovered = false
+    let yielding = false
+    let scrolledAt = 0
+    let nextAmbient = 0
+    let bubbleUntil = 0
+    let bubbleSize = null
+    let lastLine = null
+    let link = ''
+    let onBubble = false
+    let heading = { x: 1, y: 0 }
+    let lastStep = -1
+    let runPhase = 0
+    let activeAt = performance.now()
+    // A walk someone sent him on: the legs still to go after this one, and
+    // whether he is on such a walk (it then goes over buttons if it must).
+    let route = []
+    let sent = false
+    let press = null // where a press on him began, until it ends
+    let dragging = false
+    let dragged = false
+    // The scroll: how fast (CSS pixels a second, smoothed; down is positive)
+    // and where it was, and where it was when the pawprints were last cleared.
+    // The prints sit on the page: their layer is moved by however far the
+    // page has scrolled since then.
+    let scrollV = 0
+    let lastScrollY = window.scrollY
+    let lastScrollT = 0
+    let pawBase = window.scrollY
+    let shifted = 0
+    let drawn = ''
+
+    // --- Measuring the page ------------------------------------------------
+
+    const viewW = () => document.documentElement.clientWidth
+    const viewH = () => window.innerHeight
+
+    // The header covers the top of the screen; he walks below it.
+    function headerBottom() {
+      const header = document.querySelector('header')
+      if (!header) return 0
+      const r = header.getBoundingClientRect()
+      return r.bottom > 0 && r.top <= 0 ? r.bottom : 0
+    }
+
+    function bounds() {
+      const top = headerBottom() + 8
+      return { minX: 8, maxX: viewW() - w - 8, minY: top, maxY: viewH() - h - 8 }
+    }
+
+    function clamp(p) {
+      const b = bounds()
+      return {
+        x: Math.max(b.minX, Math.min(p.x, Math.max(b.minX, b.maxX))),
+        y: Math.max(b.minY, Math.min(p.y, Math.max(b.minY, b.maxY))),
+      }
+    }
+
+    // Is there something to click under this point of the screen? The
+    // topmost element there that is not part of Dash decides.
+    function clickableAt(x, y) {
+      if (x < 0 || y < 0 || x >= viewW() || y >= viewH()) return false
+      for (const el of document.elementsFromPoint(x, y)) {
+        if (layer.contains(el)) continue
+        return Boolean(el.closest(CLICKABLE))
+      }
+      return false
+    }
+
+    // How many of nine points across his body, standing at `p`, are on
+    // something to click.
+    function boxHits(p) {
+      let hits = 0
+      for (const fy of [0.25, 0.5, 0.75]) {
+        for (const fx of [0.2, 0.5, 0.8]) {
+          if (clickableAt(p.x + w * fx, p.y + h * fy)) hits++
+        }
+      }
+      return hits
+    }
+
+    // How many points along the way from `a` to `b` are on something to
+    // click, a step of half his size apart.
+    function pathHits(a, b) {
+      const far = Math.hypot(b.x - a.x, b.y - a.y)
+      const steps = Math.max(1, Math.floor(far / (Math.max(w, h) / 2)))
+      let hits = 0
+      for (let i = 1; i < steps; i++) {
+        const t = i / steps
+        if (clickableAt(a.x + (b.x - a.x) * t + w / 2, a.y + (b.y - a.y) * t + h / 2)) hits++
+      }
+      return hits
+    }
+
+    // --- Drawing -------------------------------------------------------------
+
+    function setScale() {
+      const want = viewW() < 768 ? 1 : 1.5
+      s = crispScale(want, window.devicePixelRatio || 1)
+      w = cellW * s
+      h = cellH * s
+      sprite.style.width = `${w}px`
+      sprite.style.height = `${h}px`
+      sprite.style.backgroundSize = `${cols * cellW * s}px ${rows.length * cellH * s}px`
+      layer.style.setProperty('--dash-s', String(s))
+      drawn = ''
+    }
+
+    function draw(row, col, flip, wobble) {
+      const key = `${row},${col},${flip},${wobble},${pos.x.toFixed(1)},${pos.y.toFixed(1)}`
+      if (key === drawn) return
+      drawn = key
+      sprite.style.backgroundPosition = `${-col * cellW * s}px ${-row * cellH * s}px`
+      sprite.style.transform = `${flip ? 'scaleX(-1) ' : ''}${wobble}`
+      mover.style.transform = `translate3d(${pos.x.toFixed(1)}px, ${pos.y.toFixed(1)}px, 0)`
+      layer.dataset.row = rows[row]
+    }
+
+    function setState(next) {
+      state = next
+      frame = 0
+      lastStep = -1
+      layer.dataset.state = next.name
+    }
+
+    // --- Walking, standing, napping -----------------------------------------
+
+    function walkTo(target) {
+      const dx = target.x - pos.x
+      const dy = target.y - pos.y
+      setState({ name: 'walk', target, ...rowFor(dx, dy) })
+    }
+
+    function setOff() {
+      route = []
+      sent = false
+      hideMark()
+      const target = pickWaypoint({
+        from: pos,
+        bounds: bounds(),
+        size: { w, h },
+        blocked: (to, from) => boxHits(to) * 3 + pathHits(from, to),
+      })
+      walkTo(target)
+    }
+
+    function stand(now) {
+      setState({ name: 'idle', until: now + idleFor() })
+    }
+
+    // Off to a spot someone dragged out: his middle ends on it.
+    function sendTo(x, y, now) {
+      const spot = clamp({ x: x - w / 2, y: y - h / 2 })
+      if (still.matches) {
+        pos = spot
+        drawn = ''
+        hideMark()
+        return
+      }
+      const legs = eightWayLegs(pos, spot)
+      route = legs.slice(1)
+      sent = true
+      walkTo(legs[0])
+      say(SENT_PROMPTS, now)
+    }
+
+    // The marker where he is being sent: it follows the pointer while it drags
+    // and stays on the spot until he gets there.
+    function showMark(x, y) {
+      mark.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0)`
+      mark.dataset.open = 'true'
+    }
+    function hideMark() {
+      mark.dataset.open = 'false'
+    }
+
+    // --- The bubble ----------------------------------------------------------
+
+    function say(list, now) {
+      lastLine = pickPrompt(list, lastLine)
+      text.textContent = lastLine.text
+      link = lastLine.to || ''
+      bubble.dataset.link = link ? 'true' : 'false'
+      bubble.title = link ? 'Go there' : ''
+      bubble.dataset.open = 'true'
+      bubbleSize = { w: bubble.offsetWidth, h: bubble.offsetHeight }
+      bubbleUntil = now + BUBBLE_SHOWS_MS
+      // A line with a link is something to click: he stands still while it
+      // shows, so it does not walk away from the pointer.
+      if (link && state.name === 'walk') {
+        setState({ name: 'paused', until: bubbleUntil, resume: state.target })
+      } else if (link && state.name === 'paused') {
+        state.until = Math.max(state.until, bubbleUntil)
+      }
+      placeTheBubble()
+    }
+
+    function placeTheBubble() {
+      if (!bubbleSize) return
+      const at = placeBubble({ x: pos.x, y: pos.y, w, h }, bubbleSize, { w: viewW(), h: viewH() }, { top: headerBottom() })
+      bubble.style.transform = `translate3d(${at.x.toFixed(1)}px, ${at.y.toFixed(1)}px, 0)`
+      bubble.dataset.below = at.below ? 'true' : 'false'
+      tail.style.left = `${Math.round(at.tailX - 4.5)}px`
+    }
+
+    function hush() {
+      bubble.dataset.open = 'false'
+      bubble.dataset.link = 'false'
+      bubbleSize = null
+      link = ''
+      onBubble = false
+    }
+
+    // A bubble with a link stays while the pointer is on it, and a click on
+    // it goes to the page the line is about.
+    function onBubbleEnter() {
+      onBubble = true
+    }
+    function onBubbleLeave() {
+      onBubble = false
+      bubbleUntil = Math.max(bubbleUntil, performance.now() + 1500)
+    }
+    function onBubbleClick() {
+      if (!link) return
+      const to = link
+      hush()
+      navigateRef.current(to)
+    }
+
+    // --- Pawprints -----------------------------------------------------------
+
+    // A print under each foot that comes down in this pose, toes pointing
+    // the way he is going.
+    function dropPrints(step) {
+      const points = DASH_SHEET.footfalls[state.row]?.[step] || []
+      const deg = ((Math.atan2(heading.y, heading.x) * 180) / Math.PI + 90).toFixed(0)
+      for (const at of feetOnScreen(points, pos, s, state.flip, cellW)) {
+        const paw = document.createElement('span')
+        paw.className = 'dash-paw'
+        const y = at.y + window.scrollY - pawBase
+        paw.style.transform = `translate3d(${at.x.toFixed(1)}px, ${y.toFixed(1)}px, 0) rotate(${deg}deg)`
+        paw.style.animationDuration = `${Math.round(between(2500, 3500))}ms`
+        paw.addEventListener('animationend', () => paw.remove(), { once: true })
+        paws.appendChild(paw)
+      }
+      while (paws.childElementCount > MAX_PAWS) paws.firstElementChild.remove()
+    }
+
+    // --- The loop ------------------------------------------------------------
+
+    function tick(now) {
+      raf = requestAnimationFrame(tick)
+      // A tab left in the background comes back with one long gap: it counts
+      // as a tenth of a second, so he does not leap across the screen.
+      const dt = Math.min(100, now - last)
+      last = now
+      frame += dt / 1000
+
+      // Nobody about: he lies down where he is, until the page is used again.
+      if (
+        !still.matches &&
+        !hovered &&
+        dozesOff(now - activeAt) &&
+        (state.name === 'idle' || state.name === 'walk' || state.name === 'paused')
+      ) {
+        setState({ name: 'sleep', until: Infinity })
+      }
+
+      // The page scrolling under him: he runs on the spot until it stops, then
+      // picks up where he left off (a nap is over, though).
+      const scrolling = !still.matches && now - scrolledAt < RUN_HOLD_MS && Math.abs(scrollV) > RUN_MIN
+      if (scrolling && state.name !== 'run' && state.name !== 'parked') {
+        const before = state
+        setState({ name: 'run', before, row: 'walkDown', flip: false })
+        runPhase = 0
+        if (!bubbleSize && Math.random() * RUN_TALKS < 1) say(RUN_PROMPTS, now)
+      } else if (!scrolling && state.name === 'run') {
+        const before = state.before
+        scrollV = 0
+        if (before.name === 'walk') walkTo(before.target)
+        else if (before.name === 'paused') walkTo(before.resume)
+        else stand(now)
+      }
+
+      if (state.name === 'walk') {
+        if (hovered) {
+          setState({ name: 'paused', until: Infinity, resume: state.target })
+        } else {
+          const dx = state.target.x - pos.x
+          const dy = state.target.y - pos.y
+          const far = Math.hypot(dx, dy)
+          const move = SPEED * s * (dt / 1000)
+          if (far <= move) {
+            pos = { ...state.target }
+            if (route.length) {
+              walkTo(route.shift())
+            } else if (sent) {
+              hideMark()
+              setState({ name: 'idle', until: now + SENT_STAYS_MS })
+            } else {
+              stand(now)
+            }
+          } else {
+            heading = { x: dx / far, y: dy / far }
+            pos = { x: pos.x + heading.x * move, y: pos.y + heading.y * move }
+          }
+        }
+      } else if (state.name === 'paused') {
+        if (!hovered && state.until === Infinity) state.until = now + 300
+        if (onBubble) state.until = Math.max(state.until, now + 300)
+        if (now >= state.until) walkTo(state.resume)
+      } else if (state.name === 'idle') {
+        if (now >= state.until && !hovered && !dragging) setOff()
+      } else if (state.name === 'sleep') {
+        if (now >= state.until) stand(now)
+      }
+
+      if (state.name === 'run') {
+        state.row = scrollV > 0 ? 'walkDown' : 'walkUp'
+        heading = { x: 0, y: scrollV > 0 ? 1 : -1 }
+        runPhase += (dt / 1000) * runRate(scrollV, s, poses[state.row])
+        const step = Math.floor(runPhase) % poses[state.row]
+        draw(ROW[state.row], step, false, step % 2 ? `translateY(${-s}px)` : '')
+        if (step !== lastStep) {
+          lastStep = step
+          dropPrints(step)
+        }
+      } else if (state.name === 'walk') {
+        const step = Math.floor(frame * WALK_FPS) % poses[state.row]
+        // His body rises a pixel as each pair of legs passes under it.
+        const wobble = step % 2 ? `translateY(${-s}px)` : ''
+        draw(ROW[state.row], step, state.flip, wobble)
+        if (step !== lastStep) {
+          lastStep = step
+          dropPrints(step)
+        }
+      } else if (state.name === 'sleep') {
+        draw(ROW.sleep, Math.floor(frame * SLEEP_FPS) % poses.sleep, false, '')
+      } else if (state.name === 'parked') {
+        draw(ROW.idle, 1, false, '')
+      } else {
+        draw(ROW.idle, IDLE_STEPS[Math.floor(frame * IDLE_FPS) % IDLE_STEPS.length], false, '')
+      }
+
+      const pageShift = pawBase - window.scrollY
+      if (pageShift !== shifted) {
+        shifted = pageShift
+        paws.style.transform = `translate3d(0, ${pageShift}px, 0)`
+      }
+
+      if (now >= nextAmbient) {
+        nextAmbient = now + between(AMBIENT_EVERY_S[0], AMBIENT_EVERY_S[1]) * 1000
+        if (state.name !== 'sleep' && !yielding && !bubbleSize) say(RANDOM_PROMPTS, now)
+      }
+      if (bubbleSize) {
+        if (now >= bubbleUntil && !onBubble) hush()
+        else placeTheBubble()
+      }
+    }
+
+    // Every CHECK_MS: is he standing on something to click? Then clicks go
+    // through him, and once the page has stopped scrolling he moves off it.
+    function check() {
+      const over = boxHits(pos) > 0
+      if (over !== yielding) {
+        yielding = over
+        layer.dataset.yield = over ? 'true' : 'false'
+      }
+      // Where someone sent him, he goes and stays a while, buttons or not.
+      if (!over || sent || dragging || performance.now() - scrolledAt < SETTLED_MS) return
+      // Asleep, he stays where he is: the click goes through him anyway, and
+      // getting up would wake him while nobody is there.
+      if (state.name === 'idle') {
+        setOff()
+      } else if (state.name === 'parked') {
+        park()
+      } else if (state.name === 'walk' && boxHits(state.target) > 0) {
+        setOff()
+      }
+    }
+
+    // --- Starting, and the reader's settings ----------------------------------
+
+    // Sitting still in the clearer of the two bottom corners.
+    function park() {
+      const b = bounds()
+      const corners = [
+        { x: b.minX, y: Math.max(b.minY, b.maxY) },
+        { x: Math.max(b.minX, b.maxX), y: Math.max(b.minY, b.maxY) },
+      ]
+      pos = boxHits(corners[0]) <= boxHits(corners[1]) ? corners[0] : corners[1]
+      setState({ name: 'parked' })
+      drawn = ''
+    }
+
+    function begin() {
+      setScale()
+      paws.replaceChildren()
+      pawBase = window.scrollY
+      shifted = 0
+      paws.style.transform = ''
+      hush()
+      const now = performance.now()
+      nextAmbient = now + between(6, 12) * 1000
+      if (still.matches) {
+        park()
+      } else {
+        walkIn(false)
+      }
+      last = now
+      cancelAnimationFrame(raf)
+      raf = requestAnimationFrame(tick)
+    }
+
+    // He walks in from beyond the left edge, or, on `either`, whichever edge
+    // a coin toss picks, at a height anywhere he can walk.
+    function walkIn(either) {
+      const b = bounds()
+      const right = either && Math.random() < 0.5
+      pos = { x: right ? viewW() : -w, y: b.minY + Math.random() * Math.max(0, b.maxY - b.minY) }
+      setOff()
+    }
+
+    // A new page: the old trail, bubble and marker go, and he comes in again
+    // from a side. Mid-drag, he is left in the hand.
+    enterRef.current = () => {
+      if (layer.dataset.ready !== 'true' || dragging) return
+      paws.replaceChildren()
+      pawBase = window.scrollY
+      shifted = 0
+      paws.style.transform = ''
+      hush()
+      hovered = false
+      if (still.matches) park()
+      else walkIn(true)
+      drawn = ''
+    }
+
+    function onResize() {
+      setScale()
+      if (state.name === 'parked') return park()
+      pos = clamp(pos)
+      if (state.name === 'walk') walkTo(clamp(state.target))
+      if (state.name === 'paused') state.resume = clamp(state.resume)
+      route = route.map(clamp)
+    }
+
+    // Someone is using the page: if he is asleep, he wakes.
+    function onActive() {
+      activeAt = performance.now()
+      if (state.name === 'sleep') stand(activeAt)
+    }
+
+    function onScroll() {
+      onActive()
+      const now = performance.now()
+      const y = window.scrollY
+      const gap = now - lastScrollT
+      // A first event after a pause says only where the page is, not how fast
+      // it goes; after that each one is averaged in.
+      if (gap > 0 && gap < 150) {
+        const speed = ((y - lastScrollY) / gap) * 1000
+        scrollV = scrollV * 0.6 + speed * 0.4
+      }
+      lastScrollY = y
+      lastScrollT = now
+      scrolledAt = now
+    }
+
+    // A mouse over him stops him, so the cross can be reached. A finger
+    // passes over him too, but does not stay.
+    function onEnter(e) {
+      if (e.pointerType === 'mouse') hovered = true
+    }
+    function onLeave() {
+      hovered = false
+    }
+
+    // Press on him and drag: a marker follows the pointer, and where it is
+    // let go he walks to. A press that hardly moves is a click.
+    function onPressDown(e) {
+      if (e.button !== 0) return
+      press = { x: e.clientX, y: e.clientY, id: e.pointerId }
+      dragged = false
+    }
+    function onPressMove(e) {
+      if (!press || e.pointerId !== press.id) return
+      if (!dragging) {
+        if (Math.hypot(e.clientX - press.x, e.clientY - press.y) < DRAG_FROM) return
+        dragging = true
+        sprite.setPointerCapture(e.pointerId)
+        layer.dataset.drag = 'true'
+        const now = performance.now()
+        if (state.name === 'walk') setState({ name: 'paused', until: Infinity, resume: state.target })
+        else if (state.name !== 'paused' && state.name !== 'parked') setState({ name: 'idle', until: Infinity })
+        if (bubbleSize) hush()
+        activeAt = now
+      }
+      showMark(e.clientX, e.clientY)
+    }
+    function onPressEnd(e) {
+      if (!press || e.pointerId !== press.id) return
+      press = null
+      if (!dragging) return
+      dragging = false
+      dragged = true
+      hovered = false
+      delete layer.dataset.drag
+      if (e.type === 'pointercancel') {
+        hideMark()
+        stand(performance.now())
+        return
+      }
+      sendTo(e.clientX, e.clientY, performance.now())
+    }
+
+    function onClick() {
+      // The click that ends a drag is not a click on him.
+      if (dragged) {
+        dragged = false
+        return
+      }
+      const now = performance.now()
+      if (state.name === 'sleep') {
+        stand(now)
+      } else if (state.name === 'walk') {
+        setState({ name: 'paused', until: now + PAUSE_MS, resume: state.target })
+      } else if (state.name === 'paused') {
+        state.until = Math.max(state.until, now + PAUSE_MS)
+      }
+      if (!still.matches) {
+        hop.classList.remove('is-hopping')
+        void hop.offsetWidth // start the hop again if he is mid-hop
+        hop.classList.add('is-hopping')
+      }
+      say(CLICK_PROMPTS, now)
+    }
+    function onHopEnd() {
+      hop.classList.remove('is-hopping')
+    }
+
+    // The sheet is fetched only now, once the page itself is up, and he shows
+    // when it has arrived.
+    let gone = false
+    let timer = 0
+    const sheet = new Image()
+    sheet.onload = () => {
+      if (gone) return
+      sprite.style.backgroundImage = `url(${src})`
+      layer.dataset.ready = 'true'
+      begin()
+      timer = window.setInterval(check, CHECK_MS)
+    }
+    sheet.src = src
+
+    window.addEventListener('scroll', onScroll, { passive: true })
+    const activity = ['pointermove', 'pointerdown', 'keydown', 'wheel', 'touchstart']
+    for (const name of activity) window.addEventListener(name, onActive, { passive: true })
+    window.addEventListener('resize', onResize)
+    still.addEventListener('change', begin)
+    mover.addEventListener('pointerenter', onEnter)
+    mover.addEventListener('pointerleave', onLeave)
+    sprite.addEventListener('click', onClick)
+    sprite.addEventListener('pointerdown', onPressDown)
+    sprite.addEventListener('pointermove', onPressMove)
+    sprite.addEventListener('pointerup', onPressEnd)
+    sprite.addEventListener('pointercancel', onPressEnd)
+    hop.addEventListener('animationend', onHopEnd)
+    bubble.addEventListener('pointerenter', onBubbleEnter)
+    bubble.addEventListener('pointerleave', onBubbleLeave)
+    bubble.addEventListener('click', onBubbleClick)
+
+    return () => {
+      gone = true
+      cancelAnimationFrame(raf)
+      window.clearInterval(timer)
+      window.removeEventListener('scroll', onScroll)
+      for (const name of activity) window.removeEventListener(name, onActive)
+      window.removeEventListener('resize', onResize)
+      still.removeEventListener('change', begin)
+      mover.removeEventListener('pointerenter', onEnter)
+      mover.removeEventListener('pointerleave', onLeave)
+      sprite.removeEventListener('click', onClick)
+      sprite.removeEventListener('pointerdown', onPressDown)
+      sprite.removeEventListener('pointermove', onPressMove)
+      sprite.removeEventListener('pointerup', onPressEnd)
+      sprite.removeEventListener('pointercancel', onPressEnd)
+      hop.removeEventListener('animationend', onHopEnd)
+      bubble.removeEventListener('pointerenter', onBubbleEnter)
+      bubble.removeEventListener('pointerleave', onBubbleLeave)
+      bubble.removeEventListener('click', onBubbleClick)
+    }
+  }, [])
+
+  // On every move to another page (not the first one) he walks in again.
+  useEffect(() => {
+    if (shownPath.current === pathname) return
+    shownPath.current = pathname
+    enterRef.current?.()
+  }, [pathname])
+
+  return (
+    <div ref={layerRef} className="dash-layer" aria-hidden="true" data-ready="false" data-yield="false">
+      <div ref={pawsRef} className="dash-paws" />
+      <div ref={markRef} className="dash-mark" data-open="false" />
+      <div ref={moverRef} className="dash-mover">
+        <div ref={hopRef} className="dash-hop">
+          <div ref={spriteRef} className="dash-sprite" />
+        </div>
+        <button
+          type="button"
+          tabIndex={-1}
+          title="Hide Dash"
+          onClick={() => setDashHidden(true)}
+          className="dash-hide grid h-6 w-6 place-items-center rounded-full border border-line/20 bg-page text-ink shadow-md hover:bg-sunk"
+        >
+          <svg viewBox="0 0 24 24" className="h-3 w-3" fill="none" stroke="currentColor" strokeWidth="2.5">
+            <path d="M6 6l12 12M18 6 6 18" strokeLinecap="round" />
+          </svg>
+        </button>
+      </div>
+      <div ref={bubbleRef} className="dash-bubble" data-open="false" data-below="false" data-link="false">
+        <span ref={textRef} />
+        <span ref={tailRef} className="dash-tail" />
+      </div>
+    </div>
+  )
+}

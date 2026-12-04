@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react'
 import { Link } from 'react-router-dom'
 import { readableAccent, rgba } from '../lib/color.js'
 import { initials } from '../lib/text.js'
+import { resolveTeamEntry, useBoard, usePeople } from '../lib/people.js'
 
 /* ── Heba "Grandma" garden generator ───────────────────────────────────
    One main vine emerges from behind the photo and spirals around it.
@@ -264,16 +265,21 @@ function AlsoServingAs({ positions, accent }) {
 
 /* ── President: dry, sarcastic ───────────────────────────────────────── */
 function President({ onReveal, otherPositions }) {
+  // This term's President, with the name and photo they chose in the portal.
+  const president = useBoard().find((m) => m.tier === 'lead') || {}
+  const name = president.name || 'The President'
   return (
     <div className="relative overflow-hidden rounded-3xl border border-[#C9A33B]/30 bg-gradient-to-br from-card to-page p-10 text-center sm:p-14">
       <span className="absolute -right-20 -top-20 h-56 w-56 rounded-full bg-[#C9A33B]/10 blur-3xl" />
       <div className="relative mx-auto h-32 w-32 sm:h-36 sm:w-36">
         <div className="h-full w-full overflow-hidden rounded-full bg-gradient-to-br from-[#C9A33B]/25 to-amber-300/10 ring-2 ring-[#E7C763]/45">
-          <img
-            src="/assets/team/amr-hesham.jpg"
-            alt="Amr Hesham"
-            className="h-full w-full object-cover"
-          />
+          {president.photo ? (
+            <img src={president.photo} alt={name} className="h-full w-full object-cover" />
+          ) : (
+            <span className="grid h-full w-full place-items-center text-3xl font-semibold text-soft">
+              {initials(name)}
+            </span>
+          )}
         </div>
         {/* Crown perched on his head, slight tilt for personality */}
         <svg
@@ -289,7 +295,7 @@ function President({ onReveal, otherPositions }) {
         </svg>
       </div>
       <p className="heading-serif relative mt-4 text-2xl text-ink sm:text-3xl">
-        Amr Hesham Shaker
+        {name}
       </p>
       <p className="relative mt-4 text-xs font-semibold uppercase tracking-[0.28em] text-[#7A5C0E] dark:text-[#E7C763]">
         AUSSS · Office of the President
@@ -865,12 +871,16 @@ function Heba({ onReveal }) {
 }
 
 /* ── Officer / Director / EB: warm recognition ──────────────────────── */
-function TeamMember({ entry, onReveal, otherPositions }) {
+function TeamMember({ entry: fileEntry, onReveal, otherPositions }) {
+  // Whoever holds the position this term, with the name and photo they chose
+  // in the portal; the file's entry stands in for a position nobody has
+  // claimed.
+  const entry = resolveTeamEntry(fileEntry, usePeople())
   const isCommittee = entry.kind === 'committee'
   const color = isCommittee ? entry.color : '#5B8DB8'
   const accent = readableAccent(color)
-  // Always show the canonical name + photo from the data, never the typed
-  // input, so it's stable and correct whether looked up by name or email.
+  // Always show the holder's name + photo, never the typed input, so it's
+  // stable and correct whether looked up by name or email.
   const displayName = entry.holderName || entry.roleLabel || 'AUSSS Official'
   const showPhoto = Boolean(entry.holderPhoto)
 

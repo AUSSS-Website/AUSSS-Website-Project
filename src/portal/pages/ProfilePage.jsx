@@ -2,13 +2,11 @@ import { useEffect, useRef, useState } from 'react'
 import usePageTitle from '../../hooks/usePageTitle.js'
 import { useSiteSettings } from '../../hooks/useSiteSettings.js'
 import { useAuth } from '../../auth/AuthProvider.jsx'
-import { useLoadedProfile, useProfilePhoto, useUpdateProfile } from '../queries.js'
-import { resizeImageToBlob } from '../officerQueries.js'
-import { Avatar } from '../Avatar.jsx'
+import { useLoadedProfile, useUpdateProfile } from '../queries.js'
+import ProfilePhoto from '../ProfilePhoto.jsx'
 import { FACULTY_YEARS } from '../constants.js'
 import {
   CheckField,
-  ConfirmButton,
   ErrorText,
   Field,
   PageHeader,
@@ -68,126 +66,22 @@ export default function ProfilePage() {
   return <ProfileForm key={profile.id} user={user} profile={profile} />
 }
 
-// The photo is saved on its own, the moment it is chosen: it is a file, not a
-// field of the form below.
-function PhotoPanel({ user, profile }) {
-  const photo = useProfilePhoto(user.id)
-  const inputRef = useRef(null)
-  const chooseRef = useRef(null)
-  const [error, setError] = useState('')
-  // What the last change did, said under the buttons until the next one starts.
-  const [done, setDone] = useState('')
-  // From the moment a file is chosen: the picture is made smaller before it is
-  // sent, and on a slow phone that takes a moment of its own.
-  const [saving, setSaving] = useState(false)
-  const busy = saving || photo.clear.isPending
-
-  // Remove takes itself away once it has worked, and the keyboard's place with
-  // it. The focus goes to the button left beside it, once that button is live
-  // again, and only if nothing else has taken the focus meanwhile.
-  const refocus = useRef(false)
-  const hasPhoto = Boolean(profile.photo_path)
-  useEffect(() => {
-    if (!refocus.current || hasPhoto || busy) return
-    refocus.current = false
-    if (document.activeElement === document.body) chooseRef.current?.focus()
-  }, [hasPhoto, busy])
-
-  const pick = async (e) => {
-    const file = e.target.files?.[0]
-    e.target.value = ''
-    if (!file) return
-    setError('')
-    setDone('')
-    if (!/^image\/(jpeg|png|webp)$/.test(file.type)) {
-      setError('Choose a JPEG, PNG or WebP image.')
-      return
-    }
-    setSaving(true)
-    try {
-      // A file the browser cannot open as a picture fails here, before
-      // anything is sent.
-      const blob = await resizeImageToBlob(file, 512, 0.85).catch(() => null)
-      if (!blob) {
-        setError('That image could not be read. Choose another one.')
-        return
-      }
-      await photo.set.mutateAsync({ blob, previousPath: profile.photo_path })
-      setDone('Photo saved.')
-    } catch (err) {
-      setError(errorText(err, 'Could not save the photo.'))
-    } finally {
-      setSaving(false)
-    }
-  }
-
-  const remove = async () => {
-    setError('')
-    setDone('')
-    refocus.current = true
-    try {
-      await photo.clear.mutateAsync({
-        previousPath: profile.photo_path,
-        fallbackUrl: user.user_metadata?.avatar_url || user.user_metadata?.picture || null,
-      })
-      setDone('Photo removed.')
-    } catch (err) {
-      refocus.current = false
-      setError(errorText(err, 'Could not remove the photo.'))
-    }
-  }
-
+// The photo is its own control (src/portal/ProfilePhoto.jsx), shared with the
+// committee page editor: one photo per person, wherever it is changed.
+function PhotoPanel() {
   return (
     <Panel className="mb-6 max-w-2xl">
-      <div className="flex flex-wrap items-center gap-5">
-        <Avatar name={profile.full_name} src={profile.avatar_url} size="lg" />
-        {/* Never narrower than 12rem: on a small phone the words and the
-            buttons go under the photo, where they have the panel's width. */}
-        <div className="min-w-[12rem] flex-1">
-          <p className="text-sm font-medium text-ink">Your photo</p>
-          <p className="mt-1 max-w-md text-xs text-soft/55">
-            Shown beside your name in the portal and in the members directory. If you hold an
-            officer or board position, it is also your photo on the public website.
-          </p>
-          <div className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-5">
-            <input
-              ref={inputRef}
-              type="file"
-              accept="image/jpeg,image/png,image/webp"
-              onChange={pick}
-              className="sr-only"
-              tabIndex={-1}
-              aria-label="Choose a photo"
-            />
-            <button
-              ref={chooseRef}
-              type="button"
-              disabled={busy}
-              onClick={() => inputRef.current?.click()}
-              className={`${outlineBtnCls} ${tapCls}`}
-            >
-              {saving ? 'Saving…' : profile.photo_path ? 'Change photo' : 'Choose a photo'}
-            </button>
-            {/* Removing deletes the stored file, so it asks twice, like every
-                other remove in the portal. */}
-            {profile.photo_path && (
-              <ConfirmButton
-                label="Remove"
-                busyLabel="Removing…"
-                busy={photo.clear.isPending}
-                disabled={busy}
-                onConfirm={remove}
-                className={`${outlineBtnCls} ${tapCls}`}
-                keepWidth
-              />
-            )}
-          </div>
-          <div className="mt-2">
-            <SaveStatus saved={done} />
-            <ErrorText>{error}</ErrorText>
-          </div>
-        </div>
-      </div>
+      <ProfilePhoto
+        hint={
+          <>
+            <p className="text-sm font-medium text-ink">Your photo</p>
+            <p className="mt-1 max-w-md text-xs text-soft/55">
+              Shown beside your name in the portal and in the members directory. If you hold an
+              officer or board position, it is also your photo everywhere on the public website.
+            </p>
+          </>
+        }
+      />
     </Panel>
   )
 }
@@ -263,7 +157,7 @@ function ProfileForm({ user, profile: given }) {
         title="Your profile"
         subtitle="What officers and the EB see about you. Your name, photo and positions also show in the members directory."
       />
-      <PhotoPanel user={user} profile={profile} />
+      <PhotoPanel />
       <form onSubmit={submit} className="max-w-2xl">
         <Panel className="space-y-6">
           <Field label="Full name" htmlFor="pf-name">

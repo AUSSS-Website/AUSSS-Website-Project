@@ -24,7 +24,7 @@ const CACHE_KEY = 'ausss-people-snapshot'
 const GLOBAL_KEY = '__AUSSS_PEOPLE__'
 const AVATARS_BASE = `${(import.meta.env.VITE_SUPABASE_URL || '').replace(/\/$/, '')}/storage/v1/object/public/avatars/`
 
-const BOARD_KEYS = {
+export const BOARD_KEYS = {
   president: 'eb.president',
   vpi: 'eb.vp-internal',
   vpe: 'eb.vp-external',
@@ -144,6 +144,18 @@ export function committeeOfficers(c, people = [], overridePhoto = '') {
     }
     return resolved
   })
+}
+
+// A card of the membership lookup (src/lib/teamIndex.js names its position in
+// `personKey`) with this term's holder laid over it, by the same rule as the
+// pages: their name, their chosen photo, the file's photo only while it is
+// still the same person.
+export function resolveTeamEntry(entry, people = []) {
+  if (!entry || !entry.personKey) return entry
+  const holder = firstHolder(people, entry.personKey)
+  if (!holder) return entry
+  const { name, photo } = withHolder({ name: entry.holderName, photo: entry.holderPhoto }, holder)
+  return { ...entry, holderName: name, holderPhoto: photo }
 }
 
 export function useBoard() {
