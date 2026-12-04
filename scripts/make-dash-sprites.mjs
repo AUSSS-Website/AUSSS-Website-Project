@@ -24,8 +24,17 @@
 // kept but has lost the tip of its tail under the row's name; the component
 // plays the other three.
 //
+// Two rows are made here rather than cut out: the diagonal walks. Seen from
+// above, walking down-right is walking down turned 45 degrees, so those rows
+// are the walk down and the walk up, legs and all, turned (the left-hand
+// diagonals are the same, mirrored, as walking left is).
+//
+// The script also records where each foot touches the ground in every
+// walking pose, so his pawprints fall where his paws are.
+//
 // Output: public/assets/mascot/dash-sprites.png, and src/lib/dashSheet.js with
-// the sheet's measures for the component (src/components/Dash.jsx).
+// the sheet's measures and the footfalls for the component
+// (src/components/Dash.jsx).
 import fs from 'node:fs/promises'
 import path from 'node:path'
 import { createCanvas, loadImage } from '@napi-rs/canvas'
@@ -197,7 +206,13 @@ for (const p of kept) {
 const cellW = (halfW + PAD) * 2
 const cellH = (halfH + PAD) * 2
 
-const sheet = createCanvas(cellW * COLS, cellH * KEPT.length)
+const DIAGONALS = [
+  // [new row, the row it is turned from, degrees clockwise]
+  ['walkDownRight', 'walkDown', -45],
+  ['walkUpRight', 'walkUp', 45],
+]
+const SHEET_ROWS = [...KEPT, ...DIAGONALS.map(([name]) => name)]
+const sheet = createCanvas(cellW * COLS, cellH * SHEET_ROWS.length)
 const sctx = sheet.getContext('2d')
 const out = sctx.createImageData(sheet.width, sheet.height)
 for (const [r, name] of KEPT.entries()) {
@@ -262,7 +277,9 @@ function walkCell(row, col, mode, headSign) {
   const x0 = col * cellW
   const y0 = row * cellH
   const solid = (x, y) => out.data[at(x0 + x, y0 + y) + 3] > 0
-  const legs = [] // { pixels: [[x, y, rgba]], pair: 0 | 1 }
+  const legs = [] // { pixels: [[x, y, rgba]], pair: 0 | 1, side }
+  const plants = [] // [x, y] of each foot that touches down in this pose
+  const planted = (pair) => (pair === 0 && col === 0) || (pair === 1 && col === 2)
   const centre = { x: 0, y: 0, n: 0 }
   for (let y = 0; y < cellH; y++) {
     for (let x = 0; x < cellW; x++) {
@@ -275,7 +292,7 @@ function walkCell(row, col, mode, headSign) {
   centre.x /= centre.n
   centre.y /= centre.n
 
-  const take = (inLeg, pair) => {
+  const take = (inLeg, pair, side) => {
     const pixels = []
     for (let y = 0; y < cellH; y++) {
       for (let x = 0; x < cellW; x++) {
@@ -284,7 +301,7 @@ function walkCell(row, col, mode, headSign) {
         pixels.push([x, y, out.data.slice(o, o + 4)])
       }
     }
-    if (pixels.length) legs.push({ pixels, pair })
+    if (pixels.length) legs.push({ pixels, pair, side })
   }
 
   if (mode === 'top') {
@@ -300,7 +317,7 @@ function walkCell(row, col, mode, headSign) {
       for (const [from, to] of segments) {
         const front = ((from + to) / 2 - centre.y) * headSign > 0
         const pair = (side < 0) === front ? 0 : 1
-        take((x, y) => y >= from && y <= to && base[y] !== null && side * x > base[y], pair)
+        take((x, y) => y >= from && y <= to && base[y] !== null && side * x > base[y], pair, side)
       }
     }
   } else {
@@ -353,8 +370,14 @@ function walkCell(row, col, mode, headSign) {
           out.data.set(rgba, at(x0 + nx, y0 + ny))
         })
       })
+      if (planted(leg.pair)) {
+        // The middle of the sole: the lowest row of the leg, moved a full step.
+        const sole = leg.rows[leg.rows.length - 1]
+        const xs = sole.map((rgba, j) => (rgba[3] ? leg.x1 + j + shift : null)).filter((x) => x !== null)
+        if (xs.length) plants.push([xs.reduce((a, b) => a + b, 0) / xs.length + 0.5, leg.foot + 0.5])
+      }
     }
-    return swing.length
+    return plants
   }
 
   // Lift the legs out, then put each back where this pose has it.
@@ -369,18 +392,123 @@ function walkCell(row, col, mode, headSign) {
       if (out.data[o + 3] > 0) continue // behind the body
       out.data.set(rgba, o)
     }
+    if (planted(leg.pair)) {
+      // The middle of the outermost edge of the foot.
+      const reach = Math.max(...leg.pixels.map(([x]) => leg.side * x))
+      const tip = leg.pixels.filter(([x]) => leg.side * x >= reach - 1)
+      const x = tip.reduce((a, [px]) => a + px, 0) / tip.length + 0.5
+      const y = tip.reduce((a, [, py]) => a + py, 0) / tip.length + shift + 0.5
+      plants.push([x - leg.side * 1.5, y])
+    }
   }
-  return legs.length
+  return plants
 }
 
-const legCount = {}
+const footfalls = {}
 for (const [name, mode, headSign] of [
   ['walkDown', 'top', 1],
   ['walkUp', 'top', -1],
   ['walkRight', 'side', 1],
 ]) {
   const row = KEPT.indexOf(name)
-  legCount[name] = [0, 1, 2, 3].map((col) => walkCell(row, col, mode, headSign))
+  footfalls[name] = [0, 1, 2, 3].map((col) => walkCell(row, col, mode, headSign))
+}
+
+// 6. The diagonals: each walking pose turned about the middle of its cell.
+// Turning pixel art a pixel at a time breaks its outline, so the pose is
+// sampled four times finer, turned, and each pixel takes the colour most of
+// its sixteen samples have (clear if most are clear).
+const FINE = 4
+function turnCell(fromRow, toRow, col, degrees) {
+  const angle = (degrees * Math.PI) / 180
+  const cos = Math.cos(angle)
+  const sin = Math.sin(angle)
+  const cx = cellW / 2
+  const cy = cellH / 2
+  // His outline is left out of the turn (a turned one-pixel line breaks up)
+  // and drawn again round the turned shape. The outline is the dark pixels on
+  // his edge; dark pixels inside him (eyes, mouth) are turned like the rest.
+  const src = (x, y) => at(col * cellW + x, fromRow * cellH + y)
+  const filled = (x, y) => x >= 0 && y >= 0 && x < cellW && y < cellH && out.data[src(x, y) + 3] > 0
+  const dark = (x, y) => out.data[src(x, y)] + out.data[src(x, y) + 1] + out.data[src(x, y) + 2] < 150
+  const rim = new Uint8Array(cellW * cellH)
+  for (let y = 0; y < cellH; y++) {
+    for (let x = 0; x < cellW; x++) {
+      if (!filled(x, y) || !dark(x, y)) continue
+      let open = false
+      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if (!filled(x + dx, y + dy)) open = true
+      if (open) rim[y * cellW + x] = 1
+    }
+  }
+  for (let y = 0; y < cellH; y++) {
+    for (let x = 0; x < cellW; x++) {
+      const votes = new Map()
+      let clear = 0
+      for (let sy = 0; sy < FINE; sy++) {
+        for (let sx = 0; sx < FINE; sx++) {
+          // Where this sample came from, turned back the other way.
+          const dx = x + (sx + 0.5) / FINE - cx
+          const dy = y + (sy + 0.5) / FINE - cy
+          const fx = Math.floor(cx + dx * cos + dy * sin)
+          const fy = Math.floor(cy - dx * sin + dy * cos)
+          if (fx < 0 || fy < 0 || fx >= cellW || fy >= cellH) {
+            clear++
+            continue
+          }
+          const o = src(fx, fy)
+          if (out.data[o + 3] === 0 || rim[fy * cellW + fx]) {
+            clear++
+            continue
+          }
+          const key = (out.data[o] << 16) | (out.data[o + 1] << 8) | out.data[o + 2]
+          votes.set(key, (votes.get(key) || 0) + 1)
+        }
+      }
+      if (clear * 2 >= FINE * FINE) continue
+      let best = 0
+      let most = 0
+      for (const [key, n] of votes) if (n > most) [best, most] = [key, n]
+      out.data.set([best >> 16, (best >> 8) & 255, best & 255, 255], at(col * cellW + x, toRow * cellH + y))
+    }
+  }
+  // A pixel left on its own by the turn is dropped; then the outline goes
+  // round the outside of what is left, a pixel wide.
+  const dst = (x, y) => at(col * cellW + x, toRow * cellH + y)
+  const solid = (x, y) => x >= 0 && y >= 0 && x < cellW && y < cellH && out.data[dst(x, y) + 3] > 0
+  const neighbours = (x, y) => [solid(x - 1, y), solid(x + 1, y), solid(x, y - 1), solid(x, y + 1)].filter(Boolean).length
+  const lone = []
+  for (let y = 0; y < cellH; y++) for (let x = 0; x < cellW; x++) if (solid(x, y) && neighbours(x, y) < 2) lone.push([x, y])
+  for (const [x, y] of lone) out.data.fill(0, dst(x, y), dst(x, y) + 4)
+  const ring = []
+  for (let y = 0; y < cellH; y++) for (let x = 0; x < cellW; x++) if (!solid(x, y) && neighbours(x, y) > 0) ring.push([x, y])
+  for (const [x, y] of ring) out.data.set(outline, dst(x, y))
+}
+// The outline's colour: the commonest dark colour in the walk down.
+const outline = (() => {
+  const count = new Map()
+  const row = SHEET_ROWS.indexOf('walkDown')
+  for (let y = 0; y < cellH; y++) {
+    for (let x = 0; x < cellW; x++) {
+      const o = at(x, row * cellH + y)
+      if (!out.data[o + 3] || out.data[o] + out.data[o + 1] + out.data[o + 2] > 150) continue
+      const key = `${out.data[o] >> 4},${out.data[o + 1] >> 4},${out.data[o + 2] >> 4}`
+      const was = count.get(key) || { n: 0, rgba: out.data.slice(o, o + 4) }
+      was.n++
+      count.set(key, was)
+    }
+  }
+  return [...count.values()].sort((a, b) => b.n - a.n)[0].rgba
+})()
+const turn = (degrees) => ([x, y]) => {
+  const angle = (degrees * Math.PI) / 180
+  const dx = x - cellW / 2
+  const dy = y - cellH / 2
+  return [cellW / 2 + dx * Math.cos(angle) - dy * Math.sin(angle), cellH / 2 + dx * Math.sin(angle) + dy * Math.cos(angle)]
+}
+for (const [name, from, degrees] of DIAGONALS) {
+  const toRow = SHEET_ROWS.indexOf(name)
+  for (let col = 0; col < COLS; col++) turnCell(SHEET_ROWS.indexOf(from), toRow, col, degrees)
+  footfalls[name] = footfalls[from].map((list) => list.map(turn(degrees)))
 }
 sctx.putImageData(out, 0, 0)
 
@@ -396,12 +524,22 @@ await fs.writeFile(
 export const DASH_SHEET = {
   src: '/assets/mascot/dash-sprites.png',
   cols: ${COLS},
-  rows: ${JSON.stringify(KEPT)},
+  rows: ${JSON.stringify(SHEET_ROWS)},
   cellW: ${cellW},
   cellH: ${cellH},
+  // Per walking row, per pose: where each foot that touches down in that pose
+  // lands, in the cell's own pixels.
+  footfalls: ${JSON.stringify(
+    Object.fromEntries(
+      Object.entries(footfalls).map(([name, poses]) => [
+        name,
+        poses.map((list) => list.map(([x, y]) => [Math.round(x * 2) / 2, Math.round(y * 2) / 2])),
+      ]),
+    ),
+  )},
 }
 `,
 )
 
 console.log(`${path.relative(root, OUT_IMG)}: ${sheet.width}x${sheet.height}, ${(png.length / 1024).toFixed(1)} KB`)
-console.log(`cell ${cellW}x${cellH}; legs found per walking pose:`, JSON.stringify(legCount))
+console.log(`cell ${cellW}x${cellH}; footfalls per walking pose:`, Object.entries(footfalls).map(([n, p]) => `${n} ${p.map((l) => l.length).join('')}`).join(', '))

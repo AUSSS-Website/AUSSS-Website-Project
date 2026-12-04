@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { DASH_SHEET } from './dashSheet.js'
-import { crispScale, napsNext, pawAt, pickPrompt, pickWaypoint, placeBubble, rowFor } from './dashBrain.js'
+import { crispScale, feetOnScreen, napsNext, pickPrompt, pickWaypoint, placeBubble, rowFor } from './dashBrain.js'
 
 // A dice that gives the same numbers every time.
 function dice(seed = 1) {
@@ -16,18 +16,50 @@ const size = { w: 138, h: 111 }
 
 describe('the sheet', () => {
   it('has every row the component plays', () => {
-    for (const row of ['walkDown', 'walkUp', 'walkRight', 'idle', 'sleep']) {
+    for (const row of ['walkDown', 'walkUp', 'walkRight', 'walkDownRight', 'walkUpRight', 'idle', 'sleep']) {
       expect(DASH_SHEET.rows).toContain(row)
     }
   })
 })
 
 describe('rowFor', () => {
-  it('walks the way he is going most', () => {
+  it('walks the nearest of eight directions', () => {
     expect(rowFor(10, 2)).toEqual({ row: 'walkRight', flip: false })
     expect(rowFor(-10, 2)).toEqual({ row: 'walkRight', flip: true })
     expect(rowFor(2, 10)).toEqual({ row: 'walkDown', flip: false })
     expect(rowFor(2, -10)).toEqual({ row: 'walkUp', flip: false })
+    expect(rowFor(10, 9)).toEqual({ row: 'walkDownRight', flip: false })
+    expect(rowFor(-10, 9)).toEqual({ row: 'walkDownRight', flip: true })
+    expect(rowFor(10, -9)).toEqual({ row: 'walkUpRight', flip: false })
+    expect(rowFor(-10, -9)).toEqual({ row: 'walkUpRight', flip: true })
+  })
+
+  it('only plays rows that are on the sheet, with footfalls for each', () => {
+    for (let a = 0; a < 360; a += 5) {
+      const { row } = rowFor(Math.cos((a * Math.PI) / 180), Math.sin((a * Math.PI) / 180))
+      expect(DASH_SHEET.rows).toContain(row)
+      expect(DASH_SHEET.footfalls[row]).toHaveLength(DASH_SHEET.cols)
+    }
+  })
+})
+
+describe('feetOnScreen', () => {
+  it('places the feet with him and mirrors them with him', () => {
+    expect(feetOnScreen([[10, 20]], { x: 100, y: 50 }, 2, false, 92)).toEqual([{ x: 120, y: 90 }])
+    expect(feetOnScreen([[10, 20]], { x: 100, y: 50 }, 2, true, 92)).toEqual([{ x: 264, y: 90 }])
+  })
+
+  it('has every walking foot inside its cell', () => {
+    for (const poses of Object.values(DASH_SHEET.footfalls)) {
+      for (const list of poses) {
+        for (const [x, y] of list) {
+          expect(x).toBeGreaterThanOrEqual(0)
+          expect(x).toBeLessThanOrEqual(DASH_SHEET.cellW)
+          expect(y).toBeGreaterThanOrEqual(0)
+          expect(y).toBeLessThanOrEqual(DASH_SHEET.cellH)
+        }
+      }
+    }
   })
 })
 
@@ -121,17 +153,6 @@ describe('napsNext', () => {
     for (let i = 0; i < 1000; i++) if (napsNext(roll)) naps++
     expect(naps).toBeGreaterThan(120)
     expect(naps).toBeLessThan(320)
-  })
-})
-
-describe('pawAt', () => {
-  it('puts prints either side of his path, pointing his way', () => {
-    const right = { x: 1, y: 0 }
-    const p = pawAt({ x: 0, y: 0 }, right, 1, 5)
-    expect(p.x).toBeCloseTo(0)
-    expect(p).toMatchObject({ y: 5, deg: 90 })
-    expect(pawAt({ x: 0, y: 0 }, right, -1, 5)).toMatchObject({ y: -5 })
-    expect(pawAt({ x: 0, y: 0 }, { x: 0, y: -1 }, 1, 5).deg).toBeCloseTo(0)
   })
 })
 

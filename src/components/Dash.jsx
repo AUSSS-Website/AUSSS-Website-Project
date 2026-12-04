@@ -6,7 +6,7 @@ import {
   idleFor,
   napFor,
   napsNext,
-  pawAt,
+  feetOnScreen,
   pickPrompt,
   pickWaypoint,
   placeBubble,
@@ -87,8 +87,8 @@ const PAUSE_MS = 1200
 const SETTLED_MS = 450
 const CHECK_MS = 200
 
-// Pawprints: one every STRIDE drawn pixels, no more than MAX_PAWS at once.
-const STRIDE = 13
+// Pawprints: one where each foot touches the ground (the sprite script
+// records where that is in every walking pose), no more than MAX_PAWS at once.
 const MAX_PAWS = 40
 
 const CLICKABLE =
@@ -130,8 +130,8 @@ export default function Dash() {
     let bubbleUntil = 0
     let bubbleSize = null
     let lastLine = ''
-    let walked = 0
-    let side = 1
+    let heading = { x: 1, y: 0 }
+    let lastStep = -1
     let drawn = ''
 
     // --- Measuring the page ------------------------------------------------
@@ -223,6 +223,7 @@ export default function Dash() {
     function setState(next) {
       state = next
       frame = 0
+      lastStep = -1
       layer.dataset.state = next.name
     }
 
@@ -274,20 +275,19 @@ export default function Dash() {
 
     // --- Pawprints -----------------------------------------------------------
 
-    function dropPaw(heading) {
-      const feet = {
-        x: pos.x + w / 2,
-        y: pos.y + h / 2 + (state.row === 'walkRight' ? h * 0.3 : 0),
+    // A print under each foot that comes down in this pose, toes pointing
+    // the way he is going.
+    function dropPrints(step) {
+      const points = DASH_SHEET.footfalls[state.row]?.[step] || []
+      const deg = ((Math.atan2(heading.y, heading.x) * 180) / Math.PI + 90).toFixed(0)
+      for (const at of feetOnScreen(points, pos, s, state.flip, cellW)) {
+        const paw = document.createElement('span')
+        paw.className = 'dash-paw'
+        paw.style.transform = `translate3d(${at.x.toFixed(1)}px, ${at.y.toFixed(1)}px, 0) rotate(${deg}deg)`
+        paw.style.animationDuration = `${Math.round(between(2500, 3500))}ms`
+        paw.addEventListener('animationend', () => paw.remove(), { once: true })
+        paws.appendChild(paw)
       }
-      const spread = (state.row === 'walkRight' ? 3 : 8) * s
-      const at = pawAt(feet, heading, side, spread)
-      side = -side
-      const paw = document.createElement('span')
-      paw.className = 'dash-paw'
-      paw.style.transform = `translate3d(${at.x.toFixed(1)}px, ${at.y.toFixed(1)}px, 0) rotate(${at.deg.toFixed(0)}deg)`
-      paw.style.animationDuration = `${Math.round(between(2500, 3500))}ms`
-      paw.addEventListener('animationend', () => paw.remove(), { once: true })
-      paws.appendChild(paw)
       while (paws.childElementCount > MAX_PAWS) paws.firstElementChild.remove()
     }
 
@@ -313,13 +313,8 @@ export default function Dash() {
             pos = { ...state.target }
             stand(now)
           } else {
-            const heading = { x: dx / far, y: dy / far }
+            heading = { x: dx / far, y: dy / far }
             pos = { x: pos.x + heading.x * move, y: pos.y + heading.y * move }
-            walked += move
-            if (walked >= STRIDE * s) {
-              walked = 0
-              dropPaw(heading)
-            }
           }
         }
       } else if (state.name === 'paused') {
@@ -339,6 +334,10 @@ export default function Dash() {
         // His body rises a pixel as each pair of legs passes under it.
         const wobble = step % 2 ? `translateY(${-s}px)` : ''
         draw(ROW[state.row], step, state.flip, wobble)
+        if (step !== lastStep) {
+          lastStep = step
+          dropPrints(step)
+        }
       } else if (state.name === 'sleep') {
         draw(ROW.sleep, Math.floor(frame * SLEEP_FPS) % cols, false, '')
       } else if (state.name === 'parked') {

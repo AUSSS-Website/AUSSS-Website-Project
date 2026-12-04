@@ -5,11 +5,27 @@
 // Between two numbers, by a dice roll in [0, 1).
 export const between = (min, max, roll = Math.random) => min + (max - min) * roll()
 
-// Which row of the sheet a walk plays: the axis he moves along most decides.
-// There is no row for walking left: it is the walk to the right, mirrored.
+// Which row of the sheet a walk plays: the nearest of eight directions. The
+// rows facing left are the ones facing right, mirrored.
+const COMPASS = [
+  { row: 'walkRight', flip: false }, // east
+  { row: 'walkDownRight', flip: false },
+  { row: 'walkDown', flip: false },
+  { row: 'walkDownRight', flip: true },
+  { row: 'walkRight', flip: true }, // west
+  { row: 'walkUpRight', flip: true },
+  { row: 'walkUp', flip: false },
+  { row: 'walkUpRight', flip: false },
+]
 export function rowFor(dx, dy) {
-  if (Math.abs(dx) >= Math.abs(dy)) return { row: 'walkRight', flip: dx < 0 }
-  return { row: dy > 0 ? 'walkDown' : 'walkUp', flip: false }
+  const eighth = Math.round(Math.atan2(dy, dx) / (Math.PI / 4))
+  return { ...COMPASS[(eighth + 8) % 8] }
+}
+
+// Where on the screen the feet that touch down in a pose land: `points` are
+// in the cell's own pixels (DASH_SHEET.footfalls), mirrored with him.
+export function feetOnScreen(points, pos, scale, flip, cellW) {
+  return points.map(([x, y]) => ({ x: pos.x + (flip ? cellW - x : x) * scale, y: pos.y + y * scale }))
 }
 
 // Where he walks to next: a spot inside `bounds` (the furthest his top-left
@@ -61,17 +77,6 @@ export function napsNext(roll = Math.random) {
 // How long he stands, and how long a nap lasts, in milliseconds.
 export const idleFor = (roll) => between(2000, 5000, roll)
 export const napFor = (roll) => between(8000, 15000, roll)
-
-// One pawprint: where it goes, `along` the way he is heading (a unit vector)
-// and `side` of his path (1 or -1, taking turns), and which way it points.
-export function pawAt(centre, heading, side, spread) {
-  const angle = Math.atan2(heading.y, heading.x)
-  return {
-    x: centre.x - heading.y * side * spread,
-    y: centre.y + heading.x * side * spread,
-    deg: (angle * 180) / Math.PI + 90,
-  }
-}
 
 // The size he is drawn at: one drawn pixel to `want` CSS pixels, nudged so it
 // is a whole number of the screen's own pixels and stays sharp.

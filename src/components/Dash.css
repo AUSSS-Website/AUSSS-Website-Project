@@ -85,7 +85,8 @@
   }
 }
 
-/* A pawprint: three toes and a pad, in the page's ink, fading out. */
+/* A pawprint, the size of his foot: three toes and a pad, in the page's ink,
+   fading out. */
 .dash-paws {
   position: absolute;
   inset: 0;
@@ -94,9 +95,9 @@
   position: absolute;
   left: 0;
   top: 0;
-  width: calc(var(--dash-s, 1) * 8px);
-  height: calc(var(--dash-s, 1) * 8px);
-  margin: calc(var(--dash-s, 1) * -4px) 0 0 calc(var(--dash-s, 1) * -4px);
+  width: calc(var(--dash-s, 1) * 6px);
+  height: calc(var(--dash-s, 1) * 6px);
+  margin: calc(var(--dash-s, 1) * -3px) 0 0 calc(var(--dash-s, 1) * -3px);
   background: var(--dash-ink);
   opacity: 0;
   -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 5 5' shape-rendering='crispEdges'%3E%3Cpath d='M0 1h1v1H0zM2 0h1v1H2zM4 1h1v1H4zM1 3h3v2H1z'/%3E%3C/svg%3E")
