@@ -75,7 +75,7 @@ const ROW = Object.fromEntries(rows.map((name, i) => [name, i]))
 
 // Poses, as columns of a row, and how many a second. The first idle pose is
 // left out: it lost the tip of its tail in the drawing.
-const WALK_FPS = 6
+const WALK_FPS = 8
 const IDLE_STEPS = [...Array(18).fill(1), 2, 3, 3, 2]
 const IDLE_FPS = 8
 const SLEEP_FPS = 1.5
@@ -336,12 +336,8 @@ export default function Dash() {
 
       if (state.name === 'walk') {
         const step = Math.floor(frame * WALK_FPS) % cols
-        // The walking poses differ little: a sway (up and down the screen)
-        // or a bob (across it) makes the steps read.
-        const wobble =
-          state.row === 'walkRight'
-            ? `translateY(${step % 2 ? -s : 0}px)`
-            : `rotate(${step % 2 ? 3 : -3}deg)`
+        // His body rises a pixel as each pair of legs passes under it.
+        const wobble = step % 2 ? `translateY(${-s}px)` : ''
         draw(ROW[state.row], step, state.flip, wobble)
       } else if (state.name === 'sleep') {
         draw(ROW.sleep, Math.floor(frame * SLEEP_FPS) % cols, false, '')
