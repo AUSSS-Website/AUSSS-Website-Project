@@ -38,6 +38,37 @@
   -webkit-touch-callout: none;
   user-select: none;
 }
+/* He can be picked up and sent somewhere: a press and drag. On a touch
+   screen the drag must not scroll the page instead. */
+.dash-sprite {
+  cursor: grab;
+  touch-action: none;
+}
+.dash-layer[data-drag='true'] .dash-sprite {
+  cursor: grabbing;
+}
+
+/* Where he is being sent: a pixel cross in a pixel ring, centred on the
+   spot, in the page's ink. */
+.dash-mark {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: calc(var(--dash-s, 1) * 14px);
+  height: calc(var(--dash-s, 1) * 14px);
+  margin: calc(var(--dash-s, 1) * -7px) 0 0 calc(var(--dash-s, 1) * -7px);
+  background: var(--dash-ink);
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 7 7' shape-rendering='crispEdges'%3E%3Cpath d='M2 0h3v1H2zM0 2h1v3H0zM6 2h1v3H6zM2 6h3v1H2zM1 1h1v1H1zM5 1h1v1H5zM1 5h1v1H1zM5 5h1v1H5zM3 2h1v3H3zM2 3h3v1H2z'/%3E%3C/svg%3E")
+    center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 7 7' shape-rendering='crispEdges'%3E%3Cpath d='M2 0h3v1H2zM0 2h1v3H0zM6 2h1v3H6zM2 6h3v1H2zM1 1h1v1H1zM5 1h1v1H5zM1 5h1v1H1zM5 5h1v1H5zM3 2h1v3H3zM2 3h3v1H2z'/%3E%3C/svg%3E")
+    center / contain no-repeat;
+  opacity: 0;
+  transition: opacity 150ms ease-out;
+}
+.dash-mark[data-open='true'] {
+  opacity: 0.6;
+}
+
 /* Standing over a link or button, he lets its clicks through. */
 .dash-layer[data-yield='true'] .dash-sprite {
   pointer-events: none;

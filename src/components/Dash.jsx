@@ -1,10 +1,11 @@
 import { useEffect, useRef } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useLocation, useNavigate } from 'react-router-dom'
 import './Dash.css'
 import { DASH_SHEET } from '../lib/dashSheet.js'
 import {
   crispScale,
   dozesOff,
+  eightWayLegs,
   idleFor,
   feetOnScreen,
   pickPrompt,
@@ -84,6 +85,13 @@ const RUN_PROMPTS = [
 ]
 const RUN_TALKS = 4
 
+// When someone drags out a spot for him to walk to.
+const SENT_PROMPTS = [{ text: 'On my way!' }, { text: 'There? Okay.' }, { text: 'Coming!' }, { text: 'Tiny legs, big journey.' }]
+// How far the pointer moves (CSS pixels) before a press on him is a drag,
+// and how long he stays on a spot he was sent to.
+const DRAG_FROM = 6
+const SENT_STAYS_MS = 6000
+
 const AMBIENT_EVERY_S = [20, 40]
 const BUBBLE_SHOWS_MS = 4000
 
@@ -128,6 +136,11 @@ export default function Dash() {
   const bubbleRef = useRef(null)
   const textRef = useRef(null)
   const tailRef = useRef(null)
+  const markRef = useRef(null)
+  // Set by the effect below: brings him in afresh from a side of the screen.
+  const enterRef = useRef(null)
+  const { pathname } = useLocation()
+  const shownPath = useRef(pathname)
 
   useEffect(() => {
     const layer = layerRef.current
@@ -138,6 +151,7 @@ export default function Dash() {
     const bubble = bubbleRef.current
     const text = textRef.current
     const tail = tailRef.current
+    const mark = markRef.current
     const still = window.matchMedia('(prefers-reduced-motion: reduce)')
 
     let s = 1 // CSS pixels to one drawn pixel
@@ -161,6 +175,13 @@ export default function Dash() {
     let lastStep = -1
     let runPhase = 0
     let activeAt = performance.now()
+    // A walk someone sent him on: the legs still to go after this one, and
+    // whether he is on such a walk (it then goes over buttons if it must).
+    let route = []
+    let sent = false
+    let press = null // where a press on him began, until it ends
+    let dragging = false
+    let dragged = false
     // The scroll: how fast (CSS pixels a second, smoothed; down is positive)
     // and where it was, and where it was when the pawprints were last cleared.
     // The prints sit on the page: their layer is moved by however far the
@@ -274,6 +295,9 @@ export default function Dash() {
     }
 
     function setOff() {
+      route = []
+      sent = false
+      hideMark()
       const target = pickWaypoint({
         from: pos,
         bounds: bounds(),
@@ -285,6 +309,32 @@ export default function Dash() {
 
     function stand(now) {
       setState({ name: 'idle', until: now + idleFor() })
+    }
+
+    // Off to a spot someone dragged out: his middle ends on it.
+    function sendTo(x, y, now) {
+      const spot = clamp({ x: x - w / 2, y: y - h / 2 })
+      if (still.matches) {
+        pos = spot
+        drawn = ''
+        hideMark()
+        return
+      }
+      const legs = eightWayLegs(pos, spot)
+      route = legs.slice(1)
+      sent = true
+      walkTo(legs[0])
+      say(SENT_PROMPTS, now)
+    }
+
+    // The marker where he is being sent: it follows the pointer while it drags
+    // and stays on the spot until he gets there.
+    function showMark(x, y) {
+      mark.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0)`
+      mark.dataset.open = 'true'
+    }
+    function hideMark() {
+      mark.dataset.open = 'false'
     }
 
     // --- The bubble ----------------------------------------------------------
@@ -405,7 +455,14 @@ export default function Dash() {
           const move = SPEED * s * (dt / 1000)
           if (far <= move) {
             pos = { ...state.target }
-            stand(now)
+            if (route.length) {
+              walkTo(route.shift())
+            } else if (sent) {
+              hideMark()
+              setState({ name: 'idle', until: now + SENT_STAYS_MS })
+            } else {
+              stand(now)
+            }
           } else {
             heading = { x: dx / far, y: dy / far }
             pos = { x: pos.x + heading.x * move, y: pos.y + heading.y * move }
@@ -416,7 +473,7 @@ export default function Dash() {
         if (onBubble) state.until = Math.max(state.until, now + 300)
         if (now >= state.until) walkTo(state.resume)
       } else if (state.name === 'idle') {
-        if (now >= state.until && !hovered) setOff()
+        if (now >= state.until && !hovered && !dragging) setOff()
       } else if (state.name === 'sleep') {
         if (now >= state.until) stand(now)
       }
@@ -472,7 +529,8 @@ export default function Dash() {
         yielding = over
         layer.dataset.yield = over ? 'true' : 'false'
       }
-      if (!over || performance.now() - scrolledAt < SETTLED_MS) return
+      // Where someone sent him, he goes and stays a while, buttons or not.
+      if (!over || sent || dragging || performance.now() - scrolledAt < SETTLED_MS) return
       // Asleep, he stays where he is: the click goes through him anyway, and
       // getting up would wake him while nobody is there.
       if (state.name === 'idle') {
@@ -510,14 +568,35 @@ export default function Dash() {
       if (still.matches) {
         park()
       } else {
-        // He walks in from beyond the left edge.
-        const b = bounds()
-        pos = { x: -w, y: b.minY + Math.random() * Math.max(0, b.maxY - b.minY) }
-        setOff()
+        walkIn(false)
       }
       last = now
       cancelAnimationFrame(raf)
       raf = requestAnimationFrame(tick)
+    }
+
+    // He walks in from beyond the left edge, or, on `either`, whichever edge
+    // a coin toss picks, at a height anywhere he can walk.
+    function walkIn(either) {
+      const b = bounds()
+      const right = either && Math.random() < 0.5
+      pos = { x: right ? viewW() : -w, y: b.minY + Math.random() * Math.max(0, b.maxY - b.minY) }
+      setOff()
+    }
+
+    // A new page: the old trail, bubble and marker go, and he comes in again
+    // from a side. Mid-drag, he is left in the hand.
+    enterRef.current = () => {
+      if (layer.dataset.ready !== 'true' || dragging) return
+      paws.replaceChildren()
+      pawBase = window.scrollY
+      shifted = 0
+      paws.style.transform = ''
+      hush()
+      hovered = false
+      if (still.matches) park()
+      else walkIn(true)
+      drawn = ''
     }
 
     function onResize() {
@@ -526,6 +605,7 @@ export default function Dash() {
       pos = clamp(pos)
       if (state.name === 'walk') walkTo(clamp(state.target))
       if (state.name === 'paused') state.resume = clamp(state.resume)
+      route = route.map(clamp)
     }
 
     // Someone is using the page: if he is asleep, he wakes.
@@ -559,7 +639,50 @@ export default function Dash() {
       hovered = false
     }
 
+    // Press on him and drag: a marker follows the pointer, and where it is
+    // let go he walks to. A press that hardly moves is a click.
+    function onPressDown(e) {
+      if (e.button !== 0) return
+      press = { x: e.clientX, y: e.clientY, id: e.pointerId }
+      dragged = false
+    }
+    function onPressMove(e) {
+      if (!press || e.pointerId !== press.id) return
+      if (!dragging) {
+        if (Math.hypot(e.clientX - press.x, e.clientY - press.y) < DRAG_FROM) return
+        dragging = true
+        sprite.setPointerCapture(e.pointerId)
+        layer.dataset.drag = 'true'
+        const now = performance.now()
+        if (state.name === 'walk') setState({ name: 'paused', until: Infinity, resume: state.target })
+        else if (state.name !== 'paused' && state.name !== 'parked') setState({ name: 'idle', until: Infinity })
+        if (bubbleSize) hush()
+        activeAt = now
+      }
+      showMark(e.clientX, e.clientY)
+    }
+    function onPressEnd(e) {
+      if (!press || e.pointerId !== press.id) return
+      press = null
+      if (!dragging) return
+      dragging = false
+      dragged = true
+      hovered = false
+      delete layer.dataset.drag
+      if (e.type === 'pointercancel') {
+        hideMark()
+        stand(performance.now())
+        return
+      }
+      sendTo(e.clientX, e.clientY, performance.now())
+    }
+
     function onClick() {
+      // The click that ends a drag is not a click on him.
+      if (dragged) {
+        dragged = false
+        return
+      }
       const now = performance.now()
       if (state.name === 'sleep') {
         stand(now)
@@ -601,6 +724,10 @@ export default function Dash() {
     mover.addEventListener('pointerenter', onEnter)
     mover.addEventListener('pointerleave', onLeave)
     sprite.addEventListener('click', onClick)
+    sprite.addEventListener('pointerdown', onPressDown)
+    sprite.addEventListener('pointermove', onPressMove)
+    sprite.addEventListener('pointerup', onPressEnd)
+    sprite.addEventListener('pointercancel', onPressEnd)
     hop.addEventListener('animationend', onHopEnd)
     bubble.addEventListener('pointerenter', onBubbleEnter)
     bubble.addEventListener('pointerleave', onBubbleLeave)
@@ -617,6 +744,10 @@ export default function Dash() {
       mover.removeEventListener('pointerenter', onEnter)
       mover.removeEventListener('pointerleave', onLeave)
       sprite.removeEventListener('click', onClick)
+      sprite.removeEventListener('pointerdown', onPressDown)
+      sprite.removeEventListener('pointermove', onPressMove)
+      sprite.removeEventListener('pointerup', onPressEnd)
+      sprite.removeEventListener('pointercancel', onPressEnd)
       hop.removeEventListener('animationend', onHopEnd)
       bubble.removeEventListener('pointerenter', onBubbleEnter)
       bubble.removeEventListener('pointerleave', onBubbleLeave)
@@ -624,9 +755,17 @@ export default function Dash() {
     }
   }, [])
 
+  // On every move to another page (not the first one) he walks in again.
+  useEffect(() => {
+    if (shownPath.current === pathname) return
+    shownPath.current = pathname
+    enterRef.current?.()
+  }, [pathname])
+
   return (
     <div ref={layerRef} className="dash-layer" aria-hidden="true" data-ready="false" data-yield="false">
       <div ref={pawsRef} className="dash-paws" />
+      <div ref={markRef} className="dash-mark" data-open="false" />
       <div ref={moverRef} className="dash-mover">
         <div ref={hopRef} className="dash-hop">
           <div ref={spriteRef} className="dash-sprite" />

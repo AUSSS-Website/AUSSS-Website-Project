@@ -104,6 +104,20 @@ export function pickWaypoint({ from, bounds, size, blocked = () => 0, roll = Mat
   }
 }
 
+// The way to a spot someone chose for him, in legs he has poses for: on the
+// slant first, as far as the nearer of the two distances, then straight on.
+// Legs too short to see are left out.
+export function eightWayLegs(from, to) {
+  const dx = to.x - from.x
+  const dy = to.y - from.y
+  const d = Math.min(Math.abs(dx), Math.abs(dy))
+  const bend = { x: from.x + Math.sign(dx) * d, y: from.y + Math.sign(dy) * d }
+  const legs = []
+  if (d >= 1) legs.push(bend)
+  if (Math.hypot(to.x - bend.x, to.y - bend.y) >= 1 || !legs.length) legs.push({ x: to.x, y: to.y })
+  return legs
+}
+
 // A line from `list`, never the one he said last when there is another.
 export function pickPrompt(list, last, roll = Math.random) {
   if (!list.length) return ''

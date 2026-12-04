@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { DASH_SHEET } from './dashSheet.js'
-import { crispScale, dozesOff, feetOnScreen, pickPrompt, pickWaypoint, placeBubble, rowFor, runRate } from './dashBrain.js'
+import { crispScale, dozesOff, eightWayLegs, feetOnScreen, pickPrompt, pickWaypoint, placeBubble, rowFor, runRate } from './dashBrain.js'
 
 // A dice that gives the same numbers every time.
 function dice(seed = 1) {
@@ -116,6 +116,25 @@ describe('pickWaypoint', () => {
     const tight = { minX: 8, maxX: 4, minY: 90, maxY: 60 }
     const to = pickWaypoint({ from: { x: 8, y: 90 }, bounds: tight, size, roll: dice() })
     expect(to).toEqual({ x: 8, y: 90 })
+  })
+})
+
+describe('eightWayLegs', () => {
+  it('goes on the slant, then straight, and ends on the spot', () => {
+    const legs = eightWayLegs({ x: 0, y: 0 }, { x: 300, y: -100 })
+    expect(legs).toEqual([{ x: 100, y: -100 }, { x: 300, y: -100 }])
+    let at = { x: 0, y: 0 }
+    for (const leg of legs) {
+      const degrees = (Math.atan2(leg.y - at.y, leg.x - at.x) * 180) / Math.PI
+      expect(Math.abs(degrees / 45 - Math.round(degrees / 45))).toBeLessThan(1e-9)
+      at = leg
+    }
+  })
+
+  it('takes one leg when the spot is straight or on the slant', () => {
+    expect(eightWayLegs({ x: 0, y: 0 }, { x: 0, y: 250 })).toEqual([{ x: 0, y: 250 }])
+    expect(eightWayLegs({ x: 10, y: 10 }, { x: -90, y: 110 })).toEqual([{ x: -90, y: 110 }])
+    expect(eightWayLegs({ x: 5, y: 5 }, { x: 5, y: 5 })).toEqual([{ x: 5, y: 5 }])
   })
 })
 
