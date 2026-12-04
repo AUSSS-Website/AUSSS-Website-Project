@@ -4,9 +4,8 @@ import './Dash.css'
 import { DASH_SHEET } from '../lib/dashSheet.js'
 import {
   crispScale,
+  dozesOff,
   idleFor,
-  napFor,
-  napsNext,
   feetOnScreen,
   pickPrompt,
   pickWaypoint,
@@ -18,8 +17,9 @@ import {
 import { setDashHidden } from '../lib/dash.js'
 
 // Dash, the society's alligator, roaming the public pages. He walks to a spot
-// on the screen, stands and blinks, now and then curls up for a nap, and sets
-// off again, leaving pawprints that fade behind him. While the page scrolls he
+// on the screen, stands and blinks, and sets off again, always along one of
+// the eight ways he has poses for. When nobody has used the page for half a
+// minute he curls up and sleeps where he is, until someone does. He goes on, leaving pawprints that fade behind him. While the page scrolls he
 // runs on the spot, down the page or up it, his legs keeping pace with the
 // scroll; his pawprints stay on the page and stream away behind him at its
 // speed. When the scrolling stops he goes back to what he was doing. Every so often he says
@@ -160,6 +160,7 @@ export default function Dash() {
     let heading = { x: 1, y: 0 }
     let lastStep = -1
     let runPhase = 0
+    let activeAt = performance.now()
     // The scroll: how fast (CSS pixels a second, smoothed; down is positive)
     // and where it was, and where it was when the pawprints were last cleared.
     // The prints sit on the page: their layer is moved by however far the
@@ -368,6 +369,16 @@ export default function Dash() {
       last = now
       frame += dt / 1000
 
+      // Nobody about: he lies down where he is, until the page is used again.
+      if (
+        !still.matches &&
+        !hovered &&
+        dozesOff(now - activeAt) &&
+        (state.name === 'idle' || state.name === 'walk' || state.name === 'paused')
+      ) {
+        setState({ name: 'sleep', until: Infinity })
+      }
+
       // The page scrolling under him: he runs on the spot until it stops, then
       // picks up where he left off (a nap is over, though).
       const scrolling = !still.matches && now - scrolledAt < RUN_HOLD_MS && Math.abs(scrollV) > RUN_MIN
@@ -405,10 +416,7 @@ export default function Dash() {
         if (onBubble) state.until = Math.max(state.until, now + 300)
         if (now >= state.until) walkTo(state.resume)
       } else if (state.name === 'idle') {
-        if (now >= state.until && !hovered) {
-          if (napsNext()) setState({ name: 'sleep', until: now + napFor() })
-          else setOff()
-        }
+        if (now >= state.until && !hovered) setOff()
       } else if (state.name === 'sleep') {
         if (now >= state.until) stand(now)
       }
@@ -465,7 +473,9 @@ export default function Dash() {
         layer.dataset.yield = over ? 'true' : 'false'
       }
       if (!over || performance.now() - scrolledAt < SETTLED_MS) return
-      if (state.name === 'idle' || state.name === 'sleep') {
+      // Asleep, he stays where he is: the click goes through him anyway, and
+      // getting up would wake him while nobody is there.
+      if (state.name === 'idle') {
         setOff()
       } else if (state.name === 'parked') {
         park()
@@ -518,7 +528,14 @@ export default function Dash() {
       if (state.name === 'paused') state.resume = clamp(state.resume)
     }
 
+    // Someone is using the page: if he is asleep, he wakes.
+    function onActive() {
+      activeAt = performance.now()
+      if (state.name === 'sleep') stand(activeAt)
+    }
+
     function onScroll() {
+      onActive()
       const now = performance.now()
       const y = window.scrollY
       const gap = now - lastScrollT
@@ -577,6 +594,8 @@ export default function Dash() {
     sheet.src = src
 
     window.addEventListener('scroll', onScroll, { passive: true })
+    const activity = ['pointermove', 'pointerdown', 'keydown', 'wheel', 'touchstart']
+    for (const name of activity) window.addEventListener(name, onActive, { passive: true })
     window.addEventListener('resize', onResize)
     still.addEventListener('change', begin)
     mover.addEventListener('pointerenter', onEnter)
@@ -592,6 +611,7 @@ export default function Dash() {
       cancelAnimationFrame(raf)
       window.clearInterval(timer)
       window.removeEventListener('scroll', onScroll)
+      for (const name of activity) window.removeEventListener(name, onActive)
       window.removeEventListener('resize', onResize)
       still.removeEventListener('change', begin)
       mover.removeEventListener('pointerenter', onEnter)

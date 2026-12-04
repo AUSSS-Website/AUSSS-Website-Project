@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { DASH_SHEET } from './dashSheet.js'
-import { crispScale, feetOnScreen, napsNext, pickPrompt, pickWaypoint, placeBubble, rowFor, runRate } from './dashBrain.js'
+import { crispScale, dozesOff, feetOnScreen, pickPrompt, pickWaypoint, placeBubble, rowFor, runRate } from './dashBrain.js'
 
 // A dice that gives the same numbers every time.
 function dice(seed = 1) {
@@ -93,6 +93,25 @@ describe('pickWaypoint', () => {
     expect(to.y).toBeLessThan(300)
   })
 
+  it('only goes along one of the eight ways he has poses for', () => {
+    const roll = dice(21)
+    for (let i = 0; i < 300; i++) {
+      const from = { x: 8 + roll() * 1292, y: 90 + roll() * 710 }
+      const to = pickWaypoint({ from, bounds, size, roll })
+      const degrees = (Math.atan2(to.y - from.y, to.x - from.x) * 180) / Math.PI
+      const off = Math.abs(degrees / 45 - Math.round(degrees / 45))
+      expect(off).toBeLessThan(1e-6)
+      // ...and so the row he plays is the way he moves.
+      expect(rowFor(to.x - from.x, to.y - from.y)).toBeTruthy()
+    }
+  })
+
+  it('walks in from beyond the edge of the screen', () => {
+    const to = pickWaypoint({ from: { x: -138, y: 400 }, bounds, size, roll: dice(2) })
+    expect(to.x).toBeGreaterThanOrEqual(bounds.minX)
+    expect(to.x).toBeLessThanOrEqual(bounds.maxX)
+  })
+
   it('copes with a screen smaller than he is', () => {
     const tight = { minX: 8, maxX: 4, minY: 90, maxY: 60 }
     const to = pickWaypoint({ from: { x: 8, y: 90 }, bounds: tight, size, roll: dice() })
@@ -146,13 +165,11 @@ describe('placeBubble', () => {
   })
 })
 
-describe('napsNext', () => {
-  it('naps now and then, not every time', () => {
-    const roll = dice(8)
-    let naps = 0
-    for (let i = 0; i < 1000; i++) if (napsNext(roll)) naps++
-    expect(naps).toBeGreaterThan(120)
-    expect(naps).toBeLessThan(320)
+describe('dozesOff', () => {
+  it('sleeps once the page has been left alone for half a minute', () => {
+    expect(dozesOff(0)).toBe(false)
+    expect(dozesOff(29_999)).toBe(false)
+    expect(dozesOff(30_000)).toBe(true)
   })
 })
 

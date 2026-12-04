@@ -28,26 +28,80 @@ export function feetOnScreen(points, pos, scale, flip, cellW) {
   return points.map(([x, y]) => ({ x: pos.x + (flip ? cellW - x : x) * scale, y: pos.y + y * scale }))
 }
 
+// The eight ways he can face, as unit steps.
+const DIAG = Math.SQRT1_2
+const EIGHT_WAYS = [
+  { x: 1, y: 0 },
+  { x: DIAG, y: DIAG },
+  { x: 0, y: 1 },
+  { x: -DIAG, y: DIAG },
+  { x: -1, y: 0 },
+  { x: -DIAG, y: -DIAG },
+  { x: 0, y: -1 },
+  { x: DIAG, y: -DIAG },
+]
+
+// How far along `dir` from `from` lies inside the box: [nearest, furthest],
+// or null when that way never enters it.
+function alongInside(from, dir, box) {
+  let lo = 0
+  let hi = Infinity
+  for (const [p, d, min, max] of [
+    [from.x, dir.x, box.minX, box.maxX],
+    [from.y, dir.y, box.minY, box.maxY],
+  ]) {
+    if (Math.abs(d) < 1e-9) {
+      if (p < min || p > max) return null
+      continue
+    }
+    const a = (min - p) / d
+    const b = (max - p) / d
+    lo = Math.max(lo, Math.min(a, b))
+    hi = Math.min(hi, Math.max(a, b))
+  }
+  return lo <= hi ? [lo, hi] : null
+}
+
 // Where he walks to next: a spot inside `bounds` (the furthest his top-left
-// corner may go each way) a fair distance from where he is. `blocked(x, y)`
-// says how much of a stretch of the way there, or of the spot itself, lies on
-// something the reader clicks (0 for none): a clear spot on a clear way is
-// taken at once, and failing that the least blocked of the tries.
+// corner may go each way), a fair distance away along one of the eight ways
+// he has poses for, so the pose he walks in is the way he goes. `blocked`
+// says how much of the spot, or of the way there, lies on something the
+// reader clicks (0 for none): a clear spot on a clear way is taken at once,
+// and failing that the least blocked of the tries.
 export function pickWaypoint({ from, bounds, size, blocked = () => 0, roll = Math.random, tries = 24 }) {
-  const { minX, maxX, minY, maxY } = bounds
-  const spanX = Math.max(0, maxX - minX)
-  const spanY = Math.max(0, maxY - minY)
-  const least = Math.min(Math.max(size.w, size.h) * 1.5, Math.hypot(spanX, spanY) / 3)
+  const box = {
+    minX: bounds.minX,
+    maxX: Math.max(bounds.minX, bounds.maxX),
+    minY: bounds.minY,
+    maxY: Math.max(bounds.minY, bounds.maxY),
+  }
+  const reach = Math.hypot(box.maxX - box.minX, box.maxY - box.minY)
+  const least = Math.min(Math.max(size.w, size.h) * 1.5, reach / 3)
   let best = null
   for (let i = 0; i < tries; i++) {
-    const to = { x: minX + roll() * spanX, y: minY + roll() * spanY }
-    const far = Math.hypot(to.x - from.x, to.y - from.y)
-    if (far < least && i < tries - 1) continue
+    const dir = EIGHT_WAYS[Math.floor(roll() * 8) % 8]
+    const span = alongInside(from, dir, box)
+    if (!span) continue
+    const near = Math.max(span[0], least)
+    if (near > span[1]) continue
+    const far = near + roll() * (span[1] - near)
+    const to = { x: from.x + dir.x * far, y: from.y + dir.y * far }
     const score = blocked(to, from)
     if (score === 0) return to
     if (!best || score < best.score) best = { ...to, score }
   }
-  return best ? { x: best.x, y: best.y } : { x: minX, y: minY }
+  if (best) return { x: best.x, y: best.y }
+  // Nowhere far enough: the furthest he can go any way, or stay put.
+  let out = null
+  for (const dir of EIGHT_WAYS) {
+    const span = alongInside(from, dir, box)
+    if (span && span[1] > 0.5 && (!out || span[1] > out.far)) out = { far: span[1], dir }
+  }
+  if (out) return { x: from.x + out.dir.x * out.far, y: from.y + out.dir.y * out.far }
+  return {
+    x: Math.min(Math.max(from.x, box.minX), box.maxX),
+    y: Math.min(Math.max(from.y, box.minY), box.maxY),
+  }
 }
 
 // A line from `list`, never the one he said last when there is another.
@@ -69,14 +123,15 @@ export function placeBubble(dash, bubble, view, { gap = 20, margin = 8, top = 0 
   return { x: left, y, below, tailX }
 }
 
-// After standing a while he sometimes lies down for a nap.
-export function napsNext(roll = Math.random) {
-  return roll() < 0.22
+// He falls asleep once nobody has touched the page (moved the pointer,
+// scrolled, typed, tapped) for SLEEP_AFTER_MS, and wakes when someone does.
+export const SLEEP_AFTER_MS = 30 * 1000
+export function dozesOff(quietMs) {
+  return quietMs >= SLEEP_AFTER_MS
 }
 
-// How long he stands, and how long a nap lasts, in milliseconds.
+// How long he stands between walks, in milliseconds.
 export const idleFor = (roll) => between(2000, 5000, roll)
-export const napFor = (roll) => between(8000, 15000, roll)
 
 // While the page scrolls he runs on the spot, the page going by under him:
 // how many poses a second his legs go through for a scroll of `speed` CSS
