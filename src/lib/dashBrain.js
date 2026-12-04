@@ -149,12 +149,12 @@ export const idleFor = (roll) => between(2000, 5000, roll)
 
 // While the page scrolls he runs on the spot, the page going by under him:
 // how many poses a second his legs go through for a scroll of `speed` CSS
-// pixels a second, so that a full stride (four poses) covers STRIDE drawn
+// pixels a second, so that a full stride (`poses` poses) covers STRIDE drawn
 // pixels of page. Kept between a trot and a blur.
 const STRIDE = 28
-export function runRate(speed, scale) {
-  const rate = (Math.abs(speed) / (STRIDE * scale)) * 4
-  return Math.min(16, Math.max(6, rate))
+export function runRate(speed, scale, poses = 4) {
+  const rate = (Math.abs(speed) / (STRIDE * scale)) * poses
+  return Math.min(4 * poses, Math.max(1.5 * poses, rate))
 }
 
 // The size he is drawn at: one drawn pixel to `want` CSS pixels, nudged so it

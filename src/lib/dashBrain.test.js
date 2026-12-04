@@ -15,6 +15,12 @@ const bounds = { minX: 8, maxX: 1300, minY: 90, maxY: 800 }
 const size = { w: 138, h: 111 }
 
 describe('the sheet', () => {
+  it('moves every leg on its own: no two walking poses alike, a foot down every other pose', () => {
+    for (const row of ['walkDown', 'walkUp', 'walkDownRight', 'walkUpRight']) {
+      expect(DASH_SHEET.footfalls[row].map((list) => list.length)).toEqual([1, 0, 1, 0, 1, 0, 1, 0])
+    }
+  })
+
   it('has every row the component plays', () => {
     for (const row of ['walkDown', 'walkUp', 'walkRight', 'walkDownRight', 'walkUpRight', 'idle', 'sleep']) {
       expect(DASH_SHEET.rows).toContain(row)
@@ -38,7 +44,7 @@ describe('rowFor', () => {
     for (let a = 0; a < 360; a += 5) {
       const { row } = rowFor(Math.cos((a * Math.PI) / 180), Math.sin((a * Math.PI) / 180))
       expect(DASH_SHEET.rows).toContain(row)
-      expect(DASH_SHEET.footfalls[row]).toHaveLength(DASH_SHEET.cols)
+      expect(DASH_SHEET.footfalls[row]).toHaveLength(DASH_SHEET.poses[row])
     }
   })
 })
@@ -198,6 +204,10 @@ describe('runRate', () => {
     expect(runRate(-300, 1)).toBe(runRate(300, 1))
     expect(runRate(5, 1)).toBe(6)
     expect(runRate(50000, 1)).toBe(16)
+  })
+
+  it('steps through a longer stride faster', () => {
+    expect(runRate(300, 1, 8)).toBe(runRate(300, 1, 4) * 2)
   })
 
   it('takes his size into account', () => {

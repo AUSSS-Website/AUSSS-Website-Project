@@ -46,7 +46,11 @@ const OUT_JS = path.join(root, 'src/lib/dashSheet.js')
 
 const DRAWN = ['walkDown', 'walkUp', 'walkRight', 'walkLeft', 'idle', 'sleep']
 const KEPT = ['walkDown', 'walkUp', 'walkRight', 'idle', 'sleep']
-const COLS = 4
+const COLS = 4 // poses a row has in the drawing
+// Poses in each walking row of the sheet: enough for every leg to have a
+// place of its own in each (see step 5).
+const WALK_COLS = 8
+const WALKS = ['walkDown', 'walkUp', 'walkRight']
 const GRID = 400 // drawn pixels across the picture
 const MIN_POSE = 15000 // a pose covers ~45,000 pixels; a letter about 1,500
 const MAX_EXTRA = 600 // a "z" or a tail flick covers about 200
@@ -212,11 +216,14 @@ const DIAGONALS = [
   ['walkUpRight', 'walkUp', 45],
 ]
 const SHEET_ROWS = [...KEPT, ...DIAGONALS.map(([name]) => name)]
-const sheet = createCanvas(cellW * COLS, cellH * SHEET_ROWS.length)
+const sheet = createCanvas(cellW * WALK_COLS, cellH * SHEET_ROWS.length)
 const sctx = sheet.getContext('2d')
 const out = sctx.createImageData(sheet.width, sheet.height)
 for (const [r, name] of KEPT.entries()) {
-  for (const [c, p] of rows[name].entries()) {
+  // A walk is the drawing's first pose of it every time, with the legs
+  // moved by step 5; standing and sleeping are the drawing's own poses.
+  const poses = WALKS.includes(name) ? Array.from({ length: WALK_COLS }, () => rows[name][0]) : rows[name]
+  for (const [c, p] of poses.entries()) {
     const offX = c * cellW + cellW / 2 - p.gcx
     const offY = r * cellH + cellH / 2 - p.gcy
     for (let gy = p.gy0; gy <= p.gy1; gy++) {
@@ -233,17 +240,22 @@ for (const [r, name] of KEPT.entries()) {
   }
 }
 
-// 5. The walk. The drawing's four walking poses hardly differ, so on their
-// own he seems to glide. Here each pose's legs are found and moved: from
-// above, the legs are the bumps on his sides, and they step along his body
-// in diagonal pairs (front left with back right); from the side, they are
-// the bumps under his belly, and they swing forward and back in turn, the
-// one coming forward lifted a pixel. A leg goes behind the body where the
-// two meet.
-const STEP = 2 // drawn pixels a leg moves either way
-const GAIT = [STEP, 0, -STEP, 0] // the first pair; the second does the opposite
-const SIDE_GAIT = [3, 0, -3, 0] // from the side, at the foot
+// 5. The walk. The drawing's walking poses hardly differ, so on their own he
+// seems to glide. Here the legs are found and moved: from above, they are
+// the bumps on his sides; from the side, the bumps under his belly. Each leg
+// keeps its own time, a quarter of a stride after the one before it (back
+// left, front left, back right, front right, as a four-legged walk goes):
+// it comes down forward, slides back as the body passes over it, then lifts
+// and swings forward again. So in every pose each leg is somewhere else.
+const STANCE = [3, 2, 1, 0, -1, -2] // drawn pixels along the body, foot down
+const SWING = [0, 2] // the foot up, coming forward again
+const PLACE = [...STANCE, ...SWING] // where a leg is at each beat of its stride
+const LIFTED = (beat) => beat >= STANCE.length
+const SIDE_STRETCH = 1.5 // from the side a leg swings further
 const SIDE_HIP = 6 // rows above the belly line the swing starts from
+// Each leg's start in the stride: hind left, fore left, hind right, fore right.
+const START = { hind: { left: 0, right: WALK_COLS / 2 }, fore: { left: WALK_COLS / 4, right: (WALK_COLS * 3) / 4 } }
+const beatOf = (leg, col) => (col - leg.start + WALK_COLS * 2) % WALK_COLS
 const at = (x, y) => (y * sheet.width + x) * 4
 
 // Narrow bumps along a profile (one number a scan line, -Infinity where the
@@ -277,9 +289,9 @@ function walkCell(row, col, mode, headSign) {
   const x0 = col * cellW
   const y0 = row * cellH
   const solid = (x, y) => out.data[at(x0 + x, y0 + y) + 3] > 0
-  const legs = [] // { pixels: [[x, y, rgba]], pair: 0 | 1, side }
+  const legs = [] // { pixels: [[x, y, rgba]], start, side }
   const plants = [] // [x, y] of each foot that touches down in this pose
-  const planted = (pair) => (pair === 0 && col === 0) || (pair === 1 && col === 2)
+  const planted = (leg) => beatOf(leg, col) === 0
   const centre = { x: 0, y: 0, n: 0 }
   for (let y = 0; y < cellH; y++) {
     for (let x = 0; x < cellW; x++) {
@@ -292,7 +304,7 @@ function walkCell(row, col, mode, headSign) {
   centre.x /= centre.n
   centre.y /= centre.n
 
-  const take = (inLeg, pair, side) => {
+  const take = (inLeg, start, side) => {
     const pixels = []
     for (let y = 0; y < cellH; y++) {
       for (let x = 0; x < cellW; x++) {
@@ -301,7 +313,7 @@ function walkCell(row, col, mode, headSign) {
         pixels.push([x, y, out.data.slice(o, o + 4)])
       }
     }
-    if (pixels.length) legs.push({ pixels, pair, side })
+    if (pixels.length) legs.push({ pixels, start, side })
   }
 
   if (mode === 'top') {
@@ -316,8 +328,10 @@ function walkCell(row, col, mode, headSign) {
       const { base, segments } = bumps(profile, 7)
       for (const [from, to] of segments) {
         const front = ((from + to) / 2 - centre.y) * headSign > 0
-        const pair = (side < 0) === front ? 0 : 1
-        take((x, y) => y >= from && y <= to && base[y] !== null && side * x > base[y], pair, side)
+        // His own left: on the screen's left when he walks up, its right when down.
+        const left = (side < 0) === (headSign < 0)
+        const start = START[front ? 'fore' : 'hind'][left ? 'left' : 'right']
+        take((x, y) => y >= from && y <= to && base[y] !== null && side * x > base[y], start, side)
       }
     }
   } else {
@@ -327,7 +341,31 @@ function walkCell(row, col, mode, headSign) {
       for (let y = 0; y < cellH; y++) if (solid(x, y)) edge = y
       profile.push(edge)
     }
-    const { base, segments } = bumps(profile, 12)
+    const { base, segments: found } = bumps(profile, 12)
+    // Two legs side by side make one bump (the far hind leg peeps out just
+    // behind the near one): it is split where the foot line dips between them.
+    const segments = []
+    for (const [from, to] of found) {
+      let cut = null
+      for (let x = from + 3; x <= to - 3 && cut === null; x++) {
+        const left = Math.max(...profile.slice(from, x))
+        const right = Math.max(...profile.slice(x + 1, to + 1))
+        if (profile[x] < Math.min(left, right) && profile[x] <= profile[x - 1] && profile[x] <= profile[x + 1]) cut = x
+      }
+      if (cut === null) segments.push([from, to])
+      else segments.push([from, cut], [cut + 1, to])
+    }
+    // Which leg a column under the belly belongs to: the one it is in, or
+    // failing that the nearest within two columns.
+    const owner = (x) => {
+      let best = -1
+      let gap = 3
+      segments.forEach(([from, to], i) => {
+        const d = x < from ? from - x : x > to ? x - to : 0
+        if (d < gap) [best, gap] = [i, d]
+      })
+      return best
+    }
     // From the side only the feet stand out below the belly, and a foot moved
     // on its own would come off. So the whole leg swings: from a few rows
     // above the belly line down to the foot, each row is moved further the
@@ -345,36 +383,67 @@ function walkCell(row, col, mode, headSign) {
       const rows = []
       for (let y = hip; y <= foot; y++) {
         const row = []
-        for (let x = x1; x <= x2; x++) row.push(out.data.slice(at(x0 + x, y0 + y), at(x0 + x, y0 + y) + 4))
+        for (let x = x1; x <= x2; x++) {
+          const rgba = out.data.slice(at(x0 + x, y0 + y), at(x0 + x, y0 + y) + 4)
+          // Under the belly, only this leg's own pixels.
+          if (y > belly && owner(x) !== i) rgba[3] = 0
+          row.push(rgba)
+        }
         rows.push(row)
       }
-      return { x1, x2, hip, belly, foot, rows, pair: i % 2 }
+      const fore = ((from + to) / 2 - centre.x) * headSign > 0
+      return { x1, x2, hip, belly, foot, rows, fore, lift: 0, far: false }
     })
+    // Of two legs at the hind or the fore, the one reaching lower is the near
+    // one, the other the far one. A pair with only its near leg drawn gets a
+    // far one: the near one again, two rows higher and a shade darker, the way
+    // the drawing has the far hind leg.
+    const legsOut = []
+    for (const fore of [false, true]) {
+      const pair = swing.filter((leg) => leg.fore === fore).sort((p, q) => q.foot - p.foot)
+      if (!pair.length) continue
+      const near = pair[0]
+      const far = pair[1] || {
+        ...near,
+        lift: 2,
+        rows: near.rows.map((row) => row.map((rgba) => Uint8ClampedArray.from([rgba[0] * 0.85, rgba[1] * 0.85, rgba[2] * 0.85, rgba[3]]))),
+      }
+      // Facing right he shows his left side: the near legs are his left.
+      const end = fore ? 'fore' : 'hind'
+      legsOut.push({ ...near, far: false, start: START[end].left }, { ...far, far: true, start: START[end].right })
+    }
+    // Below the belly every old leg is cleared; above it the body stays, and
+    // the sheared rows are drawn over it, so no gap opens.
     for (const leg of swing) {
-      const shift = (leg.pair === 0 ? SIDE_GAIT[col] : -SIDE_GAIT[col]) * headSign
-      const lifted = (leg.pair === 0 && col === 3) || (leg.pair === 1 && col === 1)
-      // Below the belly the old leg is cleared; above it the body stays, and
-      // the sheared rows are drawn over it, so no gap opens.
       for (let y = leg.belly + 1; y <= leg.foot; y++) {
         for (let x = leg.x1; x <= leg.x2; x++) out.data.fill(0, at(x0 + x, y0 + y), at(x0 + x, y0 + y) + 4)
       }
+    }
+    // The far legs go behind (only where nothing is drawn yet), the near ones
+    // over them.
+    for (const leg of [...legsOut.filter((l) => l.far), ...legsOut.filter((l) => !l.far)]) {
+      const beat = beatOf(leg, col)
+      const shift = Math.round(PLACE[beat] * SIDE_STRETCH) * headSign
+      const lifted = LIFTED(beat)
       leg.rows.forEach((row, k) => {
         const y = leg.hip + k
         const t = (y - leg.hip) / Math.max(1, leg.foot - leg.hip)
         const dx = Math.round(shift * t)
-        const ny = y - (lifted && y > leg.belly ? 1 : 0)
+        const ny = y - leg.lift - (lifted && y > leg.belly ? 1 : 0)
         row.forEach((rgba, j) => {
           if (rgba[3] === 0) return
           const nx = leg.x1 + j + dx
           if (nx < 0 || nx >= cellW || ny < 0) return
-          out.data.set(rgba, at(x0 + nx, y0 + ny))
+          const o = at(x0 + nx, y0 + ny)
+          if (leg.far && out.data[o + 3] > 0) return
+          out.data.set(rgba, o)
         })
       })
-      if (planted(leg.pair)) {
+      if (planted(leg)) {
         // The middle of the sole: the lowest row of the leg, moved a full step.
         const sole = leg.rows[leg.rows.length - 1]
         const xs = sole.map((rgba, j) => (rgba[3] ? leg.x1 + j + shift : null)).filter((x) => x !== null)
-        if (xs.length) plants.push([xs.reduce((a, b) => a + b, 0) / xs.length + 0.5, leg.foot + 0.5])
+        if (xs.length) plants.push([xs.reduce((p, q) => p + q, 0) / xs.length + 0.5, leg.foot - leg.lift + 0.5])
       }
     }
     return plants
@@ -383,16 +452,19 @@ function walkCell(row, col, mode, headSign) {
   // Lift the legs out, then put each back where this pose has it.
   for (const leg of legs) for (const [x, y] of leg.pixels) out.data.fill(0, at(x0 + x, y0 + y), at(x0 + x, y0 + y) + 4)
   for (const leg of legs) {
-    const shift = (leg.pair === 0 ? GAIT[col] : -GAIT[col]) * headSign
+    const beat = beatOf(leg, col)
+    const shift = PLACE[beat] * headSign
+    // A lifted foot is tucked a pixel in towards him, so it looks raised.
+    const tuck = LIFTED(beat) ? -leg.side : 0
     for (const [x, y, rgba] of leg.pixels) {
-      const nx = x
+      const nx = x + tuck
       const ny = y + shift
       if (nx < 0 || ny < 0 || nx >= cellW || ny >= cellH) continue
       const o = at(x0 + nx, y0 + ny)
       if (out.data[o + 3] > 0) continue // behind the body
       out.data.set(rgba, o)
     }
-    if (planted(leg.pair)) {
+    if (planted(leg)) {
       // The middle of the outermost edge of the foot.
       const reach = Math.max(...leg.pixels.map(([x]) => leg.side * x))
       const tip = leg.pixels.filter(([x]) => leg.side * x >= reach - 1)
@@ -411,7 +483,7 @@ for (const [name, mode, headSign] of [
   ['walkRight', 'side', 1],
 ]) {
   const row = KEPT.indexOf(name)
-  footfalls[name] = [0, 1, 2, 3].map((col) => walkCell(row, col, mode, headSign))
+  footfalls[name] = Array.from({ length: WALK_COLS }, (_, col) => walkCell(row, col, mode, headSign))
 }
 
 // 6. The diagonals: each walking pose turned about the middle of its cell.
@@ -507,7 +579,7 @@ const turn = (degrees) => ([x, y]) => {
 }
 for (const [name, from, degrees] of DIAGONALS) {
   const toRow = SHEET_ROWS.indexOf(name)
-  for (let col = 0; col < COLS; col++) turnCell(SHEET_ROWS.indexOf(from), toRow, col, degrees)
+  for (let col = 0; col < WALK_COLS; col++) turnCell(SHEET_ROWS.indexOf(from), toRow, col, degrees)
   footfalls[name] = footfalls[from].map((list) => list.map(turn(degrees)))
 }
 sctx.putImageData(out, 0, 0)
@@ -523,7 +595,9 @@ await fs.writeFile(
 // the drawing changes.
 export const DASH_SHEET = {
   src: '/assets/mascot/dash-sprites.png',
-  cols: ${COLS},
+  // Poses in each row (standing and sleeping have fewer than walking).
+  cols: ${WALK_COLS},
+  poses: ${JSON.stringify(Object.fromEntries(SHEET_ROWS.map((name) => [name, KEPT.includes(name) && !WALKS.includes(name) ? COLS : WALK_COLS])))},
   rows: ${JSON.stringify(SHEET_ROWS)},
   cellW: ${cellW},
   cellH: ${cellH},

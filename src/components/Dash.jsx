@@ -95,12 +95,12 @@ const SENT_STAYS_MS = 6000
 const AMBIENT_EVERY_S = [20, 40]
 const BUBBLE_SHOWS_MS = 4000
 
-const { src, cols, rows, cellW, cellH } = DASH_SHEET
+const { src, cols, poses, rows, cellW, cellH } = DASH_SHEET
 const ROW = Object.fromEntries(rows.map((name, i) => [name, i]))
 
 // Poses, as columns of a row, and how many a second. The first idle pose is
 // left out: it lost the tip of its tail in the drawing.
-const WALK_FPS = 8
+const WALK_FPS = 14 // eight poses a stride, so a stride a little over half a second
 const IDLE_STEPS = [...Array(18).fill(1), 2, 3, 3, 2]
 const IDLE_FPS = 8
 const SLEEP_FPS = 1.5
@@ -481,15 +481,15 @@ export default function Dash() {
       if (state.name === 'run') {
         state.row = scrollV > 0 ? 'walkDown' : 'walkUp'
         heading = { x: 0, y: scrollV > 0 ? 1 : -1 }
-        runPhase += (dt / 1000) * runRate(scrollV, s)
-        const step = Math.floor(runPhase) % cols
+        runPhase += (dt / 1000) * runRate(scrollV, s, poses[state.row])
+        const step = Math.floor(runPhase) % poses[state.row]
         draw(ROW[state.row], step, false, step % 2 ? `translateY(${-s}px)` : '')
         if (step !== lastStep) {
           lastStep = step
           dropPrints(step)
         }
       } else if (state.name === 'walk') {
-        const step = Math.floor(frame * WALK_FPS) % cols
+        const step = Math.floor(frame * WALK_FPS) % poses[state.row]
         // His body rises a pixel as each pair of legs passes under it.
         const wobble = step % 2 ? `translateY(${-s}px)` : ''
         draw(ROW[state.row], step, state.flip, wobble)
@@ -498,7 +498,7 @@ export default function Dash() {
           dropPrints(step)
         }
       } else if (state.name === 'sleep') {
-        draw(ROW.sleep, Math.floor(frame * SLEEP_FPS) % cols, false, '')
+        draw(ROW.sleep, Math.floor(frame * SLEEP_FPS) % poses.sleep, false, '')
       } else if (state.name === 'parked') {
         draw(ROW.idle, 1, false, '')
       } else {
