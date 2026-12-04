@@ -146,6 +146,10 @@ export default function PageEditor({ committee, staticCommittee }) {
   // { at: hint, message } so the error renders beside the button that failed.
   const [photoErr, setPhotoErr] = useState(null)
   const photoErrAt = (hint) => (photoErr && photoErr.at === hint ? photoErr.message : '')
+  // Counts the editor's photo changes. The preview reads who holds each
+  // position once, when it mounts; a new key mounts it again, so it shows the
+  // photo just chosen.
+  const [peopleRev, setPeopleRev] = useState(0)
   // The last member taken off the list, for one Undo: { member, index }.
   const [removed, setRemoved] = useState(null)
 
@@ -297,7 +301,7 @@ export default function PageEditor({ committee, staticCommittee }) {
             label="Your photo"
             hint="This is your profile photo. Changing it here changes it on your profile and on every page of the website that shows you."
           >
-            <ProfilePhoto />
+            <ProfilePhoto onChange={() => setPeopleRev((n) => n + 1)} />
             {photo && (
               <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl bg-card px-4 py-3">
                 <img
@@ -491,6 +495,7 @@ export default function PageEditor({ committee, staticCommittee }) {
 
         <aside className="lg:sticky lg:top-24">
           <CommitteePreview
+            key={peopleRev}
             committee={staticCommittee}
             tagline={tagline}
             about={aboutParas}

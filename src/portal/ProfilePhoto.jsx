@@ -20,7 +20,9 @@ import { errorText } from '../lib/errorText.js'
 // finger the difference without changing how they look.
 const tapCls = "relative after:absolute after:inset-x-0 after:-inset-y-[10px] after:content-['']"
 
-export default function ProfilePhoto({ hint }) {
+// `onChange` runs after a photo is saved or removed, for a page that shows the
+// public cards (the committee editor's preview) to read them again.
+export default function ProfilePhoto({ hint, onChange }) {
   const { user, profile } = useAuth()
   const photo = useProfilePhoto(user?.id)
   const inputRef = useRef(null)
@@ -67,6 +69,7 @@ export default function ProfilePhoto({ hint }) {
       }
       await photo.set.mutateAsync({ blob, previousPath: profile.photo_path })
       setDone('Photo saved.')
+      onChange?.()
     } catch (err) {
       setError(errorText(err, 'Could not save the photo.'))
     } finally {
@@ -84,6 +87,7 @@ export default function ProfilePhoto({ hint }) {
         fallbackUrl: user.user_metadata?.avatar_url || user.user_metadata?.picture || null,
       })
       setDone('Photo removed.')
+      onChange?.()
     } catch (err) {
       refocus.current = false
       setError(errorText(err, 'Could not remove the photo.'))
