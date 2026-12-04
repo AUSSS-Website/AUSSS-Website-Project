@@ -311,8 +311,8 @@ export default function PageEditor({ committee, staticCommittee }) {
                   className="h-10 w-10 shrink-0 rounded-full object-cover"
                 />
                 <p className="min-w-[12rem] flex-1 text-xs text-soft/60">
-                  An older photo saved on this page still shows on the first officer’s card here
-                  until they choose a profile photo.
+                  An older photo saved on this page. It shows on the first officer’s card only
+                  while they have no profile photo.
                 </p>
                 <button
                   type="button"
