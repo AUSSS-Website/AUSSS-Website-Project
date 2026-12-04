@@ -58,6 +58,7 @@ const RANDOM_PROMPTS = [
   { text: 'SCORA runs peer education on sexual and reproductive health and rights.', to: '/committees/scora' },
   { text: 'Have you read the AUSSS magazine? I nibbled the corner of one. Sorry.', to: '/magazine' },
   { text: 'Tiny legs, big plans.' },
+  { text: 'Psst: press and drag me somewhere and I will walk there. Ideally towards treats.' },
   { text: 'I am not lost. I am exploring.' },
   { text: 'Is it snack time? It feels like snack time.' },
 ]
@@ -68,6 +69,7 @@ const CLICK_PROMPTS = [
   { text: 'That tickles!' },
   { text: 'Careful, I bite. Only snacks, though.' },
   { text: 'Boop received.' },
+  { text: 'Psst: press and drag me somewhere and I will walk there. Ideally towards treats.' },
   { text: 'Want to join AUSSS? The Join page is waiting for you.', to: '/join' },
   { text: 'Thinking of going abroad? Ask SCOPE or SCORE.', to: '/exchange' },
   { text: 'Six standing committees and four support divisions. I visit them all.', to: '/#officials' },
@@ -84,6 +86,13 @@ const RUN_PROMPTS = [
   { text: 'Where are we going?' },
 ]
 const RUN_TALKS = 4
+// Scrolling fast, he falls behind: shifted back up the screen (or down it,
+// scrolling up) by LAG_PER_SPEED seconds' worth of the scroll, at most
+// LAG_MOST of the screen's height, easing there and back over LAG_EASE_MS.
+// When the scroll slows he runs to catch up, and only then stops running.
+const LAG_PER_SPEED = 0.12
+const LAG_MOST = 0.28
+const LAG_EASE_MS = 160
 
 // When someone drags out a spot for him to walk to.
 const SENT_PROMPTS = [{ text: 'On my way!' }, { text: 'There? Okay.' }, { text: 'Coming!' }, { text: 'Tiny legs, big journey.' }]
@@ -198,6 +207,7 @@ export default function Dash() {
     let pawBase = window.scrollY
     let shifted = 0
     let drawn = ''
+    let lag = 0 // how far behind he has fallen, in CSS pixels down the screen
 
     // --- Measuring the page ------------------------------------------------
 
@@ -275,17 +285,28 @@ export default function Dash() {
       drawn = ''
     }
 
+    // Where he is drawn: his place, less however far he has fallen behind.
+    function shown() {
+      return { x: pos.x, y: pos.y + lag }
+    }
+
     function draw(row, col, flip, wobble) {
-      const key = `${row},${col},${flip},${wobble},${pos.x.toFixed(1)},${pos.y.toFixed(1)}`
+      const at = shown()
+      const key = `${row},${col},${flip},${wobble},${at.x.toFixed(1)},${at.y.toFixed(1)}`
       if (key === drawn) return
       drawn = key
       sprite.style.backgroundPosition = `${-col * cellW * s}px ${-row * cellH * s}px`
       sprite.style.transform = `${flip ? 'scaleX(-1) ' : ''}${wobble}`
-      mover.style.transform = `translate3d(${pos.x.toFixed(1)}px, ${pos.y.toFixed(1)}px, 0)`
+      mover.style.transform = `translate3d(${at.x.toFixed(1)}px, ${at.y.toFixed(1)}px, 0)`
       layer.dataset.row = rows[row]
     }
 
     function setState(next) {
+      // Leaving a run before he has caught up, he stays where he is drawn.
+      if (next.name !== 'run' && lag) {
+        pos = clamp({ x: pos.x, y: pos.y + lag })
+        lag = 0
+      }
       state = next
       frame = 0
       lastStep = -1
@@ -367,7 +388,8 @@ export default function Dash() {
 
     function placeTheBubble() {
       if (!bubbleSize) return
-      const at = placeBubble({ x: pos.x, y: pos.y, w, h }, bubbleSize, { w: viewW(), h: viewH() }, { top: headerBottom() })
+      const me = shown()
+      const at = placeBubble({ x: me.x, y: me.y, w, h }, bubbleSize, { w: viewW(), h: viewH() }, { top: headerBottom() })
       bubble.style.transform = `translate3d(${at.x.toFixed(1)}px, ${at.y.toFixed(1)}px, 0)`
       bubble.dataset.below = at.below ? 'true' : 'false'
       tail.style.left = `${Math.round(at.tailX - 4.5)}px`
@@ -404,7 +426,7 @@ export default function Dash() {
     function dropPrints(step) {
       const points = DASH_SHEET.footfalls[state.row]?.[step] || []
       const deg = ((Math.atan2(heading.y, heading.x) * 180) / Math.PI + 90).toFixed(0)
-      for (const at of feetOnScreen(points, pos, s, state.flip, cellW)) {
+      for (const at of feetOnScreen(points, shown(), s, state.flip, cellW)) {
         const paw = document.createElement('span')
         paw.className = 'dash-paw'
         const y = at.y + window.scrollY - pawBase
@@ -438,13 +460,15 @@ export default function Dash() {
 
       // The page scrolling under him: he runs on the spot until it stops, then
       // picks up where he left off (a nap is over, though).
+      // Once the scroll events stop, the speed fades, and with it the lag.
+      if (now - scrolledAt > 100) scrollV *= Math.exp(-dt / LAG_EASE_MS)
       const scrolling = !still.matches && now - scrolledAt < RUN_HOLD_MS && Math.abs(scrollV) > RUN_MIN
       if (scrolling && state.name !== 'run' && state.name !== 'parked') {
         const before = state
         setState({ name: 'run', before, row: 'walkDown', flip: false })
         runPhase = 0
         if (!bubbleSize && Math.random() * RUN_TALKS < 1) say(RUN_PROMPTS, now)
-      } else if (!scrolling && state.name === 'run') {
+      } else if (!scrolling && state.name === 'run' && Math.abs(lag) < 1) {
         const before = state.before
         scrollV = 0
         if (before.name === 'walk') walkTo(before.target)
@@ -488,7 +512,20 @@ export default function Dash() {
       if (state.name === 'run') {
         state.row = scrollV > 0 ? 'walkDown' : 'walkUp'
         heading = { x: 0, y: scrollV > 0 ? 1 : -1 }
-        runPhase += (dt / 1000) * runRate(scrollV, s, poses[state.row])
+        // Behind, he falls further back the faster the page goes, never off
+        // the screen, and catches up as it slows.
+        const top = headerBottom() + 4 - pos.y
+        const bottom = viewH() - h - 4 - pos.y
+        const want = Math.max(-viewH() * LAG_MOST, Math.min(viewH() * LAG_MOST, -scrollV * LAG_PER_SPEED))
+        const goal = Math.max(Math.min(0, top), Math.min(Math.max(0, bottom), want))
+        // Once the page has stopped he puts on a spurt to close the gap.
+        const ease = scrolling ? LAG_EASE_MS : LAG_EASE_MS * 0.6
+        const catchUp = (lag - goal) * (1 - Math.exp(-dt / ease))
+        lag -= catchUp
+        if (Math.abs(lag) < 1.5 && !scrolling) lag = 0
+        // His legs go as fast as the page, or as he is catching up.
+        const pace = Math.max(Math.abs(scrollV), Math.abs(catchUp) * (1000 / Math.max(1, dt)))
+        runPhase += (dt / 1000) * runRate(pace, s, poses[state.row])
         const step = Math.floor(runPhase) % poses[state.row]
         draw(ROW[state.row], step, false, step % 2 ? `translateY(${-s}px)` : '')
         if (step !== lastStep) {
