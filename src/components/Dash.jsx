@@ -350,6 +350,14 @@ export default function Dash() {
       layer.dataset.row = rows[row]
     }
 
+    // The drawing's first sleeping pose has his eyes half open: it is the
+    // moment he drops off, and after it he sleeps on through the other three,
+    // eyes shut.
+    function asleepPose() {
+      const at = Math.floor(frame * SLEEP_FPS)
+      return at < 1 ? 0 : 1 + ((at - 1) % (poses.sleep - 1))
+    }
+
     function setState(next) {
       // Leaving a run before he has caught up, he stays where he is drawn.
       if (next.name !== 'run' && lag) {
@@ -454,7 +462,11 @@ export default function Dash() {
       route = []
       pos = { x: spot.x, y: spot.y }
       tuckIn(spot)
+      // Already asleep (a new page, a resize, a reload), he does not drop
+      // off all over again.
+      const settled = state.name !== 'walk'
       setState({ name: 'nap' })
+      if (settled) frame = 1 / SLEEP_FPS
       drawn = ''
     }
 
@@ -676,9 +688,9 @@ export default function Dash() {
           dropPrints(step)
         }
       } else if (state.name === 'sleep') {
-        draw(ROW.sleep, Math.floor(frame * SLEEP_FPS) % poses.sleep, false, '')
+        draw(ROW.sleep, asleepPose(), false, '')
       } else if (state.name === 'nap') {
-        draw(ROW.sleep, still.matches ? 0 : Math.floor(frame * SLEEP_FPS) % poses.sleep, false, '')
+        draw(ROW.sleep, still.matches ? 1 : asleepPose(), false, '')
       } else if (state.name === 'parked') {
         draw(ROW.idle, 0, false, '') // the tail at rest
       } else {
