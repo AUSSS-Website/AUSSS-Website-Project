@@ -118,6 +118,27 @@ export function eightWayLegs(from, to) {
   return legs
 }
 
+// Where he curls up in the header bar when sent to bed: the first stretch of
+// the bar, from the logo on, with nothing drawn in it and room for him and
+// `pad` either side. `bar` is the bar's box, `taken` the boxes of what is in
+// it, `from` where to start looking (the logo's right edge), all
+// {left, right, top, bottom} on the screen. Null when there is no room.
+export function napSpot({ bar, taken, from = bar.left, size, pad = 12 }) {
+  const inBar = taken
+    .filter((r) => r.right > r.left && r.top < bar.bottom && r.bottom > bar.top)
+    .map((r) => [Math.max(bar.left, r.left), Math.min(bar.right, r.right)])
+    .sort((a, b) => a[0] - b[0])
+  let x = Math.max(bar.left, from)
+  for (const [l, r] of [...inBar, [bar.right, bar.right]]) {
+    if (r <= x) continue
+    if (l - x >= size.w + pad * 2) {
+      return { x: x + pad, y: bar.top + (bar.bottom - bar.top - size.h) / 2 }
+    }
+    x = Math.max(x, r)
+  }
+  return null
+}
+
 // A line from `list`, never the one he said last when there is another.
 export function pickPrompt(list, last, roll = Math.random) {
   if (!list.length) return ''

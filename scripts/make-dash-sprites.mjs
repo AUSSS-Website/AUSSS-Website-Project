@@ -215,14 +215,26 @@ const DIAGONALS = [
   ['walkDownRight', 'walkDown', -45],
   ['walkUpRight', 'walkUp', 45],
 ]
-const SHEET_ROWS = [...KEPT, ...DIAGONALS.map(([name]) => name)]
+// Standing is the drawing's open-eyed pose eight times over, its tail
+// wagging (step 5b); the blink keeps the drawing's own four poses.
+const SHEET_ROWS = [...KEPT, 'blink', ...DIAGONALS.map(([name]) => name)]
+const POSES = {
+  ...Object.fromEntries(SHEET_ROWS.map((name) => [name, WALK_COLS])),
+  blink: COLS,
+  sleep: COLS,
+}
 const sheet = createCanvas(cellW * WALK_COLS, cellH * SHEET_ROWS.length)
 const sctx = sheet.getContext('2d')
 const out = sctx.createImageData(sheet.width, sheet.height)
-for (const [r, name] of KEPT.entries()) {
+for (const [r, name] of [...KEPT, 'blink'].entries()) {
   // A walk is the drawing's first pose of it every time, with the legs
-  // moved by step 5; standing and sleeping are the drawing's own poses.
-  const poses = WALKS.includes(name) ? Array.from({ length: WALK_COLS }, () => rows[name][0]) : rows[name]
+  // moved by step 5; standing is its open-eyed pose (the second); blinking
+  // and sleeping are the drawing's own poses.
+  const poses = WALKS.includes(name)
+    ? Array.from({ length: WALK_COLS }, () => rows[name][0])
+    : name === 'idle'
+      ? Array.from({ length: WALK_COLS }, () => rows.idle[1])
+      : rows[name === 'blink' ? 'idle' : name]
   for (const [c, p] of poses.entries()) {
     const offX = c * cellW + cellW / 2 - p.gcx
     const offY = r * cellH + cellH / 2 - p.gcy
@@ -486,6 +498,54 @@ for (const [name, mode, headSign] of [
   footfalls[name] = Array.from({ length: WALK_COLS }, (_, col) => walkCell(row, col, mode, headSign))
 }
 
+// 5b. The tail wags, in every row but the blink: one swing each way a
+// stride when he walks, the same pace standing, slow and small asleep. The
+// tail is a box of the cell, from its root (where it leaves the body, which
+// stays still) to its tip; each line across it is moved sideways by more the
+// nearer it is the tip, so the outline bends and does not break. The first
+// pose of each row is the tail at rest, which is what reduced motion shows.
+// Boxes are in the cell's own pixels, read off the drawing.
+const TAILS = {
+  // From above, walking down or standing: the tip points up behind his head.
+  walkDown: { along: 'y', root: 24, tip: 2, box: [0, 0, cellW, 24], amp: 3 },
+  idle: { along: 'y', root: 26, tip: 3, box: [0, 0, cellW, 26], amp: 3 },
+  // From above, walking up: the tail trails below him.
+  walkUp: { along: 'y', root: 54, tip: 72, box: [0, 54, cellW, cellH], amp: 3 },
+  // From the side: the long taper at the back, swaying up and down.
+  walkRight: { along: 'x', root: 17, tip: 2, box: [0, 0, 17, cellH], amp: 2 },
+  // Curled up asleep: the curl round his right side, a pixel each way.
+  sleep: { along: 'x', root: 66, tip: 80, box: [66, 16, cellW, cellH], amp: 1 },
+}
+function wagCell(name, col) {
+  const tail = TAILS[name]
+  const r = SHEET_ROWS.indexOf(name)
+  const sway = Math.sin((2 * Math.PI * col) / POSES[name])
+  const [bx0, by0, bx1, by1] = tail.box
+  const cell = (x, y) => at(col * cellW + x, r * cellH + y)
+  const moved = []
+  for (let y = by0; y < by1; y++) {
+    for (let x = bx0; x < bx1; x++) {
+      const o = cell(x, y)
+      if (!out.data[o + 3]) continue
+      const along = tail.along === 'y' ? y : x
+      const t = Math.min(1, Math.max(0, (along - tail.root) / (tail.tip - tail.root)))
+      const shift = Math.round(tail.amp * t ** 1.5 * sway)
+      if (!shift) continue
+      moved.push([x, y, shift, out.data.slice(o, o + 4)])
+    }
+  }
+  for (const [x, y] of moved) out.data.fill(0, cell(x, y), cell(x, y) + 4)
+  for (const [x, y, shift, rgba] of moved) {
+    // Lines across the tail move sideways to it: rows for a tail along y,
+    // columns for one along x.
+    const nx = tail.along === 'y' ? x + shift : x
+    const ny = tail.along === 'y' ? y : y + shift
+    if (nx < 0 || ny < 0 || nx >= cellW || ny >= cellH) continue
+    out.data.set(rgba, cell(nx, ny))
+  }
+}
+for (const name of Object.keys(TAILS)) for (let col = 0; col < POSES[name]; col++) wagCell(name, col)
+
 // 6. The diagonals: each walking pose turned about the middle of its cell.
 // Turning pixel art a pixel at a time breaks its outline, so the pose is
 // sampled four times finer, turned, and each pixel takes the colour most of
@@ -597,7 +657,7 @@ export const DASH_SHEET = {
   src: '/assets/mascot/dash-sprites.png',
   // Poses in each row (standing and sleeping have fewer than walking).
   cols: ${WALK_COLS},
-  poses: ${JSON.stringify(Object.fromEntries(SHEET_ROWS.map((name) => [name, KEPT.includes(name) && !WALKS.includes(name) ? COLS : WALK_COLS])))},
+  poses: ${JSON.stringify(POSES)},
   rows: ${JSON.stringify(SHEET_ROWS)},
   cellW: ${cellW},
   cellH: ${cellH},
