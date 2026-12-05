@@ -86,6 +86,16 @@ const RUN_PROMPTS = [
   { text: 'Where are we going?' },
 ]
 const RUN_TALKS = 4
+// Once he has caught up after a scroll fast enough to leave him far behind
+// (SLOW_AFTER of the most he can fall back), he says so.
+const SLOW_PROMPTS = [
+  { text: 'Slow down! My legs are tiny.' },
+  { text: 'Phew. You scroll fast.' },
+  { text: 'Wait up next time!' },
+  { text: 'Made it. Barely.' },
+  { text: 'Is there a fire? Slow down!' },
+]
+const SLOW_AFTER = 0.6
 // Scrolling fast, he falls behind: shifted back up the screen (or down it,
 // scrolling up) by LAG_PER_SPEED seconds' worth of the scroll, at most
 // LAG_MOST of the screen's height, easing there and back over LAG_EASE_MS.
@@ -469,11 +479,12 @@ export default function Dash() {
         runPhase = 0
         if (!bubbleSize && Math.random() * RUN_TALKS < 1) say(RUN_PROMPTS, now)
       } else if (!scrolling && state.name === 'run' && Math.abs(lag) < 1) {
-        const before = state.before
+        const { before, furthest = 0 } = state
         scrollV = 0
         if (before.name === 'walk') walkTo(before.target)
         else if (before.name === 'paused') walkTo(before.resume)
         else stand(now)
+        if (furthest >= viewH() * LAG_MOST * SLOW_AFTER) say(SLOW_PROMPTS, now)
       }
 
       if (state.name === 'walk') {
@@ -522,6 +533,7 @@ export default function Dash() {
         const ease = scrolling ? LAG_EASE_MS : LAG_EASE_MS * 0.6
         const catchUp = (lag - goal) * (1 - Math.exp(-dt / ease))
         lag -= catchUp
+        state.furthest = Math.max(state.furthest || 0, Math.abs(lag))
         if (Math.abs(lag) < 1.5 && !scrolling) lag = 0
         // His legs go as fast as the page, or as he is catching up.
         const pace = Math.max(Math.abs(scrollV), Math.abs(catchUp) * (1000 / Math.max(1, dt)))
