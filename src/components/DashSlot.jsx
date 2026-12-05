@@ -26,13 +26,57 @@ export default function DashSlot() {
     return () => clearTimeout(id)
   }, [])
 
-  if (!quiet || !on || hidden) return null
+  // Sent away by the cross over him: a note says how to call him back, and
+  // offers to there and then, for NOTE_SHOWS_MS (longer while the pointer or
+  // the keyboard is on it).
+  const [note, setNote] = useState(false)
+  const [holding, setHolding] = useState(false)
+  useEffect(() => {
+    if (!note || holding) return undefined
+    const id = setTimeout(() => setNote(false), NOTE_SHOWS_MS)
+    return () => clearTimeout(id)
+  }, [note, holding])
+
+  if (!quiet || !on) return null
+  if (hidden) {
+    if (!note) return null
+    return (
+      <div
+        role="status"
+        className="fixed print:hidden bottom-4 left-4 z-30 flex max-w-[calc(100vw-2rem)] flex-wrap items-center gap-x-3 gap-y-1 rounded-2xl border border-line/20 bg-page px-4 py-2.5 text-sm text-ink shadow-md"
+        onPointerEnter={() => setHolding(true)}
+        onPointerLeave={() => setHolding(false)}
+        onFocus={() => setHolding(true)}
+        onBlur={() => setHolding(false)}
+      >
+        <span>Dash has wandered off. You can call him back from the footer any time.</span>
+        <button
+          type="button"
+          onClick={() => {
+            setNote(false)
+            setDashHidden(false)
+          }}
+          className="font-semibold underline underline-offset-2 hover:no-underline"
+        >
+          Bring him back
+        </button>
+      </div>
+    )
+  }
   return (
     <Suspense fallback={null}>
-      <Dash />
+      <Dash
+        onSendAway={() => {
+          setHolding(false)
+          setNote(true)
+          setDashHidden(true)
+        }}
+      />
     </Suspense>
   )
 }
+
+const NOTE_SHOWS_MS = 8000
 
 // The footer's link that sends Dash away or calls him back. Nothing shows
 // while the Executive Board has him switched off.

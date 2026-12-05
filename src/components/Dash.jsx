@@ -144,7 +144,7 @@ const RUN_MIN = 40
 const CLICKABLE =
   'a[href],button,input,select,textarea,label,summary,iframe,[role="button"],[role="link"],[role="tab"],[role="switch"],[role="checkbox"]'
 
-export default function Dash() {
+export default function Dash({ onSendAway }) {
   const navigate = useNavigate()
   const navigateRef = useRef(navigate)
   navigateRef.current = navigate
@@ -834,7 +834,7 @@ export default function Dash() {
           type="button"
           tabIndex={-1}
           title="Hide Dash"
-          onClick={() => setDashHidden(true)}
+          onClick={() => (onSendAway ? onSendAway() : setDashHidden(true))}
           className="dash-hide grid h-6 w-6 place-items-center rounded-full border border-line/20 bg-page text-ink shadow-md hover:bg-sunk"
         >
           <svg viewBox="0 0 24 24" className="h-3 w-3" fill="none" stroke="currentColor" strokeWidth="2.5">
