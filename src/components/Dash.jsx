@@ -17,6 +17,7 @@ import {
   between,
 } from '../lib/dashBrain.js'
 import { dashMode, setDashNapping } from '../lib/dash.js'
+import { promptsFor } from '../lib/dashPages.js'
 
 // Dash, the society's alligator, roaming the public pages. He walks to a spot
 // on the screen, stands and blinks, and sets off again, always along one of
@@ -127,6 +128,10 @@ const WAKE_PROMPTS = [
 ]
 
 const AMBIENT_EVERY_S = [20, 40]
+// A page's own lines (src/lib/dashPages.js): the first comes this long after
+// the page opens, and after that this share of his ambient lines are about it.
+const PAGE_LINE_AFTER_S = [3, 6]
+const PAGE_LINE_SHARE = 0.6
 const BUBBLE_SHOWS_MS = 4000
 
 const { src, cols, poses, rows, cellW, cellH } = DASH_SHEET
@@ -181,6 +186,9 @@ export default function Dash() {
   const goToBedRef = useRef(null)
   const { pathname } = useLocation()
   const shownPath = useRef(pathname)
+  // Read by the effect below, which runs once: the page he is on now.
+  const pathRef = useRef(pathname)
+  pathRef.current = pathname
 
   useEffect(() => {
     const layer = layerRef.current
@@ -206,6 +214,8 @@ export default function Dash() {
     let yielding = false
     let scrolledAt = 0
     let nextAmbient = 0
+    // The next ambient line is about the page (true just after a page opens).
+    let pageLineNext = true
     let bubbleUntil = 0
     let bubbleSize = null
     let lastLine = null
@@ -710,7 +720,9 @@ export default function Dash() {
       if (now >= nextAmbient) {
         nextAmbient = now + between(AMBIENT_EVERY_S[0], AMBIENT_EVERY_S[1]) * 1000
         if (state.name !== 'sleep' && state.name !== 'nap' && !bedward && !yielding && !bubbleSize) {
-          say(RANDOM_PROMPTS, now)
+          const aboutPage = pageLineNext || Math.random() < PAGE_LINE_SHARE
+          say(aboutPage ? promptsFor(pathRef.current) : RANDOM_PROMPTS, now)
+          pageLineNext = false
         }
       }
       // Up from his nap, he stays over the header until he is out of it.
@@ -767,7 +779,8 @@ export default function Dash() {
       paws.style.transform = ''
       hush()
       const now = performance.now()
-      nextAmbient = now + between(6, 12) * 1000
+      nextAmbient = now + between(PAGE_LINE_AFTER_S[0], PAGE_LINE_AFTER_S[1]) * 1000
+      pageLineNext = true
       if (bedward || state.name === 'nap' || dashMode() === 'nap') {
         stillInBed()
       } else if (still.matches) {
@@ -799,6 +812,9 @@ export default function Dash() {
       paws.style.transform = ''
       hush()
       hovered = false
+      // Something about the new page soon after he has walked in.
+      nextAmbient = performance.now() + between(PAGE_LINE_AFTER_S[0], PAGE_LINE_AFTER_S[1]) * 1000
+      pageLineNext = true
       // In bed he stays in bed: the new page's header may be laid out
       // differently (Back comes and goes), so he finds his spot again once
       // it is drawn.
