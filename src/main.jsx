@@ -3,7 +3,11 @@ import ReactDOM from 'react-dom/client'
 import { BrowserRouter } from 'react-router-dom'
 import { Analytics } from '@vercel/analytics/react'
 import App from './App.jsx'
+import AppErrorBoundary from './components/AppErrorBoundary.jsx'
+import { installChunkReload } from './lib/chunkReload.js'
 import './index.css'
+
+installChunkReload()
 
 // The exchange exam's address ends in a hidden word (/exam/<word>, src/exam),
 // kept in the database and nowhere else. A page view would write that word
@@ -21,7 +25,9 @@ function withoutExamViews(event) {
 ReactDOM.createRoot(document.getElementById('root')).render(
   <React.StrictMode>
     <BrowserRouter>
-      <App />
+      <AppErrorBoundary>
+        <App />
+      </AppErrorBoundary>
       <Analytics beforeSend={withoutExamViews} />
     </BrowserRouter>
   </React.StrictMode>,
