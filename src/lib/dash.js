@@ -1,24 +1,29 @@
 import { useSyncExternalStore } from 'react'
 
-// Whether this visitor has sent Dash away. Kept in this browser only
-// (localStorage), like the theme: the footer's link and the cross that shows
-// over him both set it, and Layout's slot reads it.
+// Where this visitor has put Dash. Kept in this browser only (localStorage),
+// like the theme:
+//   'on'  he roams the page;
+//   'nap' the cross over him sent him to bed: he sleeps in the header until
+//         someone clicks him;
+//   'off' the footer's link sent him away altogether.
+// The footer's link and the cross set it, and Layout's slot and Dash read it.
 //
 // Pages are pre-rendered in Node, where there is no storage, so it is read
 // the first time a browser asks and not when this file loads.
 
 const STORAGE_KEY = 'ausss-dash'
 
-let hidden = null
-function isHidden() {
-  if (hidden === null) {
+let mode = null
+function readMode() {
+  if (mode === null) {
     try {
-      hidden = localStorage.getItem(STORAGE_KEY) === 'off'
+      const saved = localStorage.getItem(STORAGE_KEY)
+      mode = saved === 'off' || saved === 'nap' ? saved : 'on'
     } catch {
-      hidden = false
+      mode = 'on'
     }
   }
-  return hidden
+  return mode
 }
 
 const listeners = new Set()
@@ -27,17 +32,29 @@ function subscribe(cb) {
   return () => listeners.delete(cb)
 }
 
-export function setDashHidden(next) {
-  hidden = next === true
+function setMode(next) {
+  mode = next
   try {
-    if (hidden) localStorage.setItem(STORAGE_KEY, 'off')
-    else localStorage.removeItem(STORAGE_KEY)
+    if (next === 'on') localStorage.removeItem(STORAGE_KEY)
+    else localStorage.setItem(STORAGE_KEY, next)
   } catch {
     /* the choice then lasts until the page is closed */
   }
   listeners.forEach((cb) => cb())
 }
 
+export const dashMode = () => readMode()
+
+// Sent away altogether (the footer's link), or back.
+export function setDashHidden(next) {
+  setMode(next === true ? 'off' : 'on')
+}
+
+// Off to bed in the header (the cross), or up again (a click on him).
+export function setDashNapping(next) {
+  setMode(next === true ? 'nap' : 'on')
+}
+
 export function useDashHidden() {
-  return useSyncExternalStore(subscribe, isHidden, () => false)
+  return useSyncExternalStore(subscribe, () => readMode() === 'off', () => false)
 }

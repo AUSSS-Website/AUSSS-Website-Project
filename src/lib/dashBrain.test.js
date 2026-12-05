@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { DASH_SHEET } from './dashSheet.js'
-import { crispScale, dozesOff, eightWayLegs, feetOnScreen, pickPrompt, pickWaypoint, placeBubble, rowFor, runRate } from './dashBrain.js'
+import { crispScale, dozesOff, eightWayLegs, feetOnScreen, napSpot, pickPrompt, pickWaypoint, placeBubble, rowFor, runRate } from './dashBrain.js'
 
 // A dice that gives the same numbers every time.
 function dice(seed = 1) {
@@ -141,6 +141,28 @@ describe('eightWayLegs', () => {
     expect(eightWayLegs({ x: 0, y: 0 }, { x: 0, y: 250 })).toEqual([{ x: 0, y: 250 }])
     expect(eightWayLegs({ x: 10, y: 10 }, { x: -90, y: 110 })).toEqual([{ x: -90, y: 110 }])
     expect(eightWayLegs({ x: 5, y: 5 }, { x: 5, y: 5 })).toEqual([{ x: 5, y: 5 }])
+  })
+})
+
+describe('napSpot', () => {
+  const bar = { left: 0, right: 400, top: 0, bottom: 96 }
+  const box = (left, right) => ({ left, right, top: 20, bottom: 76 })
+  const size = { w: 92, h: 74 }
+
+  it('curls up just past the logo, in the middle of the bar', () => {
+    const spot = napSpot({ bar, taken: [box(24, 136), box(300, 376)], from: 136, size })
+    expect(spot).toEqual({ x: 148, y: 11 })
+  })
+
+  it('skips a gap too small for him', () => {
+    const spot = napSpot({ bar, taken: [box(24, 136), box(200, 230)], from: 136, size })
+    expect(spot.x).toBe(242)
+  })
+
+  it('ignores what hangs below the bar, and says when there is no room', () => {
+    const below = { left: 140, right: 400, top: 96, bottom: 600 }
+    expect(napSpot({ bar, taken: [box(24, 136), below], from: 136, size })).toEqual({ x: 148, y: 11 })
+    expect(napSpot({ bar, taken: [box(24, 136), box(200, 400)], from: 136, size })).toBeNull()
   })
 })
 

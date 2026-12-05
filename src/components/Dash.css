@@ -110,10 +110,20 @@
   transition: opacity 150ms ease-out;
 }
 @media (hover: hover) and (pointer: fine) {
-  .dash-layer[data-yield='false'] .dash-mover:hover .dash-hide {
+  .dash-layer[data-yield='false']:not([data-bed='true']) .dash-mover:hover .dash-hide {
     pointer-events: auto;
     opacity: 1;
   }
+}
+
+/* In bed in the header bar he lies over it, and stays over it until he has
+   walked back out (under the cart drawer, z-60, and every dialog). A click on
+   him wakes him. */
+.dash-layer[data-high='true'] {
+  z-index: 51;
+}
+.dash-layer[data-bed='true'] .dash-sprite {
+  cursor: pointer;
 }
 
 /* A pawprint, the size of his foot: three toes and a pad, in the page's ink,
