@@ -145,6 +145,8 @@ const SLEEP_FPS = 1.5
 const SPEED = 42
 const PAUSE_MS = 1200
 const BED_HURRY = 3
+// In bed he fills up to this much of the header bar's height.
+const BED_FILL = 0.92
 const SETTLED_MS = 450
 const CHECK_MS = 200
 
@@ -308,9 +310,20 @@ export default function Dash() {
     // keeps his middle where it was.
     function setScale() {
       const small = bedward || state.name === 'nap'
-      const want = small ? 0.75 : viewW() < 768 ? 1 : 1.5
+      const roaming = viewW() < 768 ? 1 : 1.5
       const before = { w, h }
-      s = crispScale(want, window.devicePixelRatio || 1)
+      const dpr = window.devicePixelRatio || 1
+      if (small) {
+        // As big as he is on the page, or as fits the bar's height, rounded
+        // down (not to the nearest) to whole screen pixels so he still fits.
+        const barH = document.querySelector('header nav')?.getBoundingClientRect().height || 96
+        const fits = Math.min(roaming, (barH * BED_FILL) / cellH)
+        // Never under one CSS pixel a drawn pixel while that fits: on a
+        // screen of 1.25 that would make him tiny for the sake of sharpness.
+        s = Math.max(Math.max(1, Math.floor(fits * dpr)) / dpr, fits >= 1 ? 1 : 0)
+      } else {
+        s = crispScale(roaming, dpr)
+      }
       w = cellW * s
       h = cellH * s
       sprite.style.width = `${w}px`
