@@ -139,6 +139,33 @@ export function napSpot({ bar, taken, from = bar.left, size, pad = 12 }) {
   return null
 }
 
+// When napSpot finds no stretch of the bar wide enough for him (a phone, with
+// Back, the cart and the menu in the bar), the widest stretch past `from`,
+// and how much smaller he must be to lie in it, `pad` clear of either side:
+// { x, y, k } with k at most 1, his top-left centred in the stretch. Null when
+// even that would make him narrower than `minW` (he then sleeps under the
+// bar's edge instead).
+export function squeezeSpot({ bar, taken, from = bar.left, size, pad = 6, minW = 40 }) {
+  const inBar = taken
+    .filter((r) => r.right > r.left && r.top < bar.bottom && r.bottom > bar.top)
+    .map((r) => [Math.max(bar.left, r.left), Math.min(bar.right, r.right)])
+    .sort((a, b) => a[0] - b[0])
+  let x = Math.max(bar.left, from)
+  let best = null
+  for (const [l, r] of [...inBar, [bar.right, bar.right]]) {
+    if (r <= x) continue
+    if (l > x && (!best || l - x > best.right - best.left)) best = { left: x, right: l }
+    x = Math.max(x, r)
+  }
+  if (!best) return null
+  const room = best.right - best.left - pad * 2
+  const k = Math.min(1, room / size.w)
+  if (size.w * k < minW) return null
+  const w = size.w * k
+  const h = size.h * k
+  return { x: best.left + pad + (room - w) / 2, y: bar.top + (bar.bottom - bar.top - h) / 2, k }
+}
+
 // A line from `list`, never the one he said last when there is another.
 export function pickPrompt(list, last, roll = Math.random) {
   if (!list.length) return ''

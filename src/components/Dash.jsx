@@ -10,6 +10,7 @@ import {
   feetOnScreen,
   napSpot,
   pickPrompt,
+  squeezeSpot,
   pickWaypoint,
   placeBubble,
   rowFor,
@@ -251,6 +252,10 @@ export default function Dash() {
     // Sent to bed (the cross over him): on his way to the header, and then
     // asleep there ('nap') until someone clicks him.
     let bedward = false
+    // In bed, how much smaller than his usual bed size he is, so that he fits
+    // the bar on a phone (bedSpot sets it; 1 everywhere else).
+    let bedShrink = 1
+    let bedFull = 1 // his usual bed scale, before bedShrink
 
     // --- Measuring the page ------------------------------------------------
 
@@ -330,7 +335,8 @@ export default function Dash() {
         const fits = Math.min(roaming, (barH * BED_FILL) / cellH)
         // Never under one CSS pixel a drawn pixel while that fits: on a
         // screen of 1.25 that would make him tiny for the sake of sharpness.
-        s = Math.max(Math.max(1, Math.floor(fits * dpr)) / dpr, fits >= 1 ? 1 : 0)
+        bedFull = Math.max(Math.max(1, Math.floor(fits * dpr)) / dpr, fits >= 1 ? 1 : 0)
+        s = bedFull * bedShrink
       } else {
         s = crispScale(roaming, dpr)
       }
@@ -437,9 +443,24 @@ export default function Dash() {
         .filter((el) => !layer.contains(el) && el.getClientRects().length)
         .map((el) => el.getBoundingClientRect())
       const from = logoBox && logoBox.width ? logoBox.right : box.left
-      const spot = napSpot({ bar: box, taken, from, size: { w, h } })
-      if (spot) return { ...spot, inBar: true }
+      // Measured at his usual bed size, so that he grows back when there is room.
+      const full = { w: cellW * bedFull, h: cellH * bedFull }
+      const spot = napSpot({ bar: box, taken, from, size: full })
+      if (spot) return reshrink(1, { ...spot, inBar: true })
+      // No room at his usual size: he curls up smaller, to fit the widest gap.
+      const squeezed = squeezeSpot({ bar: box, taken, from, size: full })
+      if (squeezed) return reshrink(squeezed.k, { x: squeezed.x, y: squeezed.y, inBar: true })
+      reshrink(1)
       return { x: Math.max(8, logoBox?.left ?? 8), y: box.bottom - h * 0.35, inBar: false }
+    }
+
+    // Size him for the spot bedSpot chose (a no-op when the size is right).
+    function reshrink(k, spot) {
+      if (Math.abs(k - bedShrink) > 0.001) {
+        bedShrink = k
+        setScale()
+      }
+      return spot
     }
 
     function tuckIn(spot) {
@@ -498,6 +519,7 @@ export default function Dash() {
       delete layer.dataset.bed
       sprite.title = ''
       state = { name: 'idle' }
+      bedShrink = 1
       setScale()
       setState({ name: 'idle', until: now + 900 })
       chosenHits = 0
