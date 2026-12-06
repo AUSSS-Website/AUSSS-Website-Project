@@ -98,7 +98,7 @@ select throws_ok(
 );
 select throws_ok(
   $$ select public.undo_verification_decision('aaaaaaaa-0000-0000-0000-000000000001', 'approved') $$,
-  '22023', 'This member is now on the roster or holds a position, which verifies them, so the approval cannot be undone.',
+  '22023', 'The membership of this member has changed since the approval, so the approval cannot be undone.',
   'the match is not undone from the queue'
 );
 select tests.clear_auth();
