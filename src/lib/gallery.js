@@ -14,12 +14,12 @@
 // An album the board archived (at the term rollover, or one at a time in the editor)
 // carries its term ('2026-27'): it leaves /gallery for /gallery/archive, and its own
 // page stays where it was.
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { restRpc, supabaseRestEnabled } from './supabaseRest.js'
 import { readJson } from './localCache.js'
 
 const CACHE_KEY = 'ausss-gallery-snapshot'
-const TRAIL_COUNT = 24
+const TRAIL_COUNT = 50
 const GLOBAL_KEY = '__AUSSS_GALLERY__'
 
 export const GALLERY_ARCHIVE_TITLE = 'Gallery archive'
@@ -88,23 +88,33 @@ export function archivedByTerm(albums) {
   return groups.sort((x, y) => y.term.localeCompare(x.term))
 }
 
-// Square thumbs for the cursor trail on the gallery index: round-robin across the
-// albums so every album is represented, featured banners first.
-export function trailFrom(albums) {
-  const out = []
-  for (let i = 0; out.length < TRAIL_COUNT; i++) {
-    let added = false
-    for (const a of albums) {
-      const p = a.photos[i]
-      if (p) {
-        out.push(p.thumb)
-        added = true
-        if (out.length >= TRAIL_COUNT) break
-      }
-    }
-    if (!added) break
+// Square thumbs for the cursor trail on the gallery index: up to 50 photos
+// drawn at random from all the albums it is given, in a random order (user
+// request 2026-12-06: a new mix on every visit). `random` returns numbers in
+// [0, 1), as Math.random does; useGallery hands it a seeded one so the mix
+// holds still for the rest of the visit.
+export function trailFrom(albums, random = Math.random) {
+  const all = albums.flatMap((a) => a.photos.map((p) => p.thumb)).filter(Boolean)
+  // Fisher-Yates, stopped once the first TRAIL_COUNT places are drawn.
+  const n = Math.min(TRAIL_COUNT, all.length)
+  for (let i = 0; i < n; i++) {
+    const j = i + Math.floor(random() * (all.length - i))
+    ;[all[i], all[j]] = [all[j], all[i]]
   }
-  return out
+  return all.slice(0, n)
+}
+
+// A small seeded random number generator (mulberry32): the same seed gives
+// the same numbers.
+function seeded(seed) {
+  let a = seed >>> 0
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0
+    let t = a
+    t = Math.imul(t ^ (t >>> 15), t | 1)
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61)
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296
+  }
 }
 
 export function fetchGallerySnapshot() {
@@ -143,6 +153,12 @@ export function setBakedGallery(albums) {
 export function useGallery() {
   const [albums, setAlbums] = useState(initialAlbums)
   const [loading, setLoading] = useState(supabaseRestEnabled)
+  // The visit's shuffle, drawn once the page is in the browser. The gallery
+  // page is pre-rendered, and a mix drawn while it was built would be the same
+  // for everyone (and differ from what the browser then drew): until this is
+  // set the trail is empty, which nobody sees, since it shows on pointer moves.
+  const [seed, setSeed] = useState(null)
+  useEffect(() => setSeed(Math.floor(Math.random() * 2 ** 32)), [])
 
   useEffect(() => {
     if (!supabaseRestEnabled) return
@@ -169,8 +185,12 @@ export function useGallery() {
   }, [])
 
   // Just after a rollover the gallery can be empty; the archive's photos fill the trail.
-  const current = currentAlbums(albums)
-  const trail = trailFrom(current.length > 0 ? current : albums)
+  // The same list for every render of the visit, so the trail is not set up again.
+  const trail = useMemo(() => {
+    if (seed === null) return []
+    const current = currentAlbums(albums)
+    return trailFrom(current.length > 0 ? current : albums, seeded(seed))
+  }, [albums, seed])
 
   return { albums, trail, loading }
 }
