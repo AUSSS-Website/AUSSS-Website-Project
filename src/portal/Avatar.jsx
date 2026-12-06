@@ -2,7 +2,8 @@ import PersonDisc from '../components/PersonDisc.jsx'
 
 // A person's photo as a small round image; without one, a grey disc with their
 // first name (src/components/PersonDisc.jsx). `src` is profiles.avatar_url:
-// the photo they chose on their profile, and nothing else.
+// the photo they chose on their profile, else the picture of the account they
+// sign in with.
 
 const SIZES = {
   sm: 'h-6 w-6 text-3xs',
