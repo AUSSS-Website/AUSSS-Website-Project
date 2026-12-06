@@ -18,7 +18,6 @@ import { restRpc, supabaseRestEnabled } from './supabaseRest.js'
 import { readJson } from './localCache.js'
 import { executiveBoard, slugFor } from '../data/society.js'
 import { normalize } from './text.js'
-import { driveImg } from './img.js'
 
 const CACHE_KEY = 'ausss-people-snapshot'
 const GLOBAL_KEY = '__AUSSS_PEOPLE__'
@@ -99,10 +98,13 @@ function samePerson(a, b) {
 }
 
 // One static entry with its holder laid over it. The holder's name always
-// wins. The photo is the one they chose; without one, the file's photo stays
-// only while it is still the same person (a new holder must never appear under
-// their predecessor's face). `personal` lists the fields of the static entry
-// that belong to the person, not the role, and go when the person changes.
+// wins. The photo is the one they chose; without one, the officer's photo in
+// the file counts as theirs while it is still the same person (user decision
+// 2026-12-06: the officers' old photos stay, as if they had uploaded them).
+// A new holder never appears under their predecessor's face: they get a grey
+// disc with their first name (src/components/PersonDisc.jsx). `personal`
+// lists the fields of the static entry that belong to the person, not the
+// role, and go when the person changes.
 function withHolder(entry, holder, personal = []) {
   if (!holder) return entry
   const same = samePerson(entry.name, holder.name)
@@ -126,24 +128,13 @@ export function resolveBoard(people) {
 // A committee's officers as the pages render them: [{ name, abbr, photo,
 // email, alias, role }]. Multi-officer committees list them in `officers`;
 // single ones are described by `officer` / `officerAbbr` / `holder`.
-//
-// `overridePhoto` is the officer photo set on the committee page editor. It
-// applies to the lead officer and sits between the two sources: a photo the
-// holder chose on their profile beats it, the file's photo does not.
-export function committeeOfficers(c, people = [], overridePhoto = '') {
+export function committeeOfficers(c, people = []) {
   const slug = slugFor(c)
   const base =
     Array.isArray(c.officers) && c.officers.length > 0
       ? c.officers
       : [{ name: c.holder, abbr: c.officerAbbr, photo: c.photo, email: c.email, alias: c.alias, role: c.officer }]
-  return base.map((o, i) => {
-    const holder = o.alias ? firstHolder(people, `${slug}.${o.alias}`) : null
-    const resolved = withHolder(o, holder)
-    if (i === 0 && overridePhoto && !(holder && holder.photo)) {
-      return { ...resolved, photo: driveImg(overridePhoto) }
-    }
-    return resolved
-  })
+  return base.map((o) => withHolder(o, o.alias ? firstHolder(people, `${slug}.${o.alias}`) : null))
 }
 
 // A card of the membership lookup (src/lib/teamIndex.js names its position in

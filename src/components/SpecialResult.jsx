@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react'
 import { Link } from 'react-router-dom'
 import { readableAccent, rgba } from '../lib/color.js'
-import { initials } from '../lib/text.js'
+import PersonDisc from './PersonDisc.jsx'
 import { resolveTeamEntry, useBoard, usePeople } from '../lib/people.js'
 
 /* ── Heba "Grandma" garden generator ───────────────────────────────────
@@ -272,15 +272,12 @@ function President({ onReveal, otherPositions }) {
     <div className="relative overflow-hidden rounded-3xl border border-[#C9A33B]/30 bg-gradient-to-br from-card to-page p-10 text-center sm:p-14">
       <span className="absolute -right-20 -top-20 h-56 w-56 rounded-full bg-[#C9A33B]/10 blur-3xl" />
       <div className="relative mx-auto h-32 w-32 sm:h-36 sm:w-36">
-        <div className="h-full w-full overflow-hidden rounded-full bg-gradient-to-br from-[#C9A33B]/25 to-amber-300/10 ring-2 ring-[#E7C763]/45">
-          {president.photo ? (
-            <img src={president.photo} alt={name} className="h-full w-full object-cover" />
-          ) : (
-            <span className="grid h-full w-full place-items-center text-3xl font-semibold text-soft">
-              {initials(name)}
-            </span>
-          )}
-        </div>
+        <PersonDisc
+          name={name}
+          src={president.photo}
+          alt={name}
+          className="h-full w-full ring-2 ring-[#E7C763]/45"
+        />
         {/* Crown perched on his head, slight tilt for personality */}
         <svg
           viewBox="0 0 24 24"
@@ -909,20 +906,13 @@ function TeamMember({ entry: fileEntry, onReveal, otherPositions }) {
         className="logo-ink relative mx-auto h-20 w-auto object-contain drop-shadow"
       />
 
-      <div
-        className="relative mx-auto mt-6 grid h-28 w-28 place-items-center overflow-hidden rounded-full bg-page text-2xl font-semibold text-soft ring-4"
+      <PersonDisc
+        name={displayName}
+        src={showPhoto ? entry.holderPhoto : ''}
+        alt={displayName}
+        className="relative mx-auto mt-6 h-28 w-28 ring-4"
         style={{ '--tw-ring-color': rgba(color, 0.5) }}
-      >
-        {showPhoto ? (
-          <img
-            src={entry.holderPhoto}
-            alt={displayName}
-            className="h-full w-full object-cover"
-          />
-        ) : (
-          initials(displayName)
-        )}
-      </div>
+      />
 
       <p
         className="relative mt-6 text-xs font-semibold uppercase tracking-[0.24em]"

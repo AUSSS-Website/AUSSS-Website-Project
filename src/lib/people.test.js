@@ -29,11 +29,13 @@ describe('committeeOfficers', () => {
     expect(leo.photo).toBe(fileLeoOut.photo)
   })
 
-  it('lets the profile photo beat a photo saved on the committee page', () => {
+  it('shows the holder’s own photo, the file’s for the same person, none for a new one', () => {
     const holders = [{ key: 'scope.leo-out', name: 'Hassan Haitham', photo: PHOTO }]
-    expect(committeeOfficers(scope, holders, 'https://old.test/page.jpg')[0].photo).toBe(PHOTO)
-    const noPhoto = [{ key: 'scope.leo-out', name: 'Hassan Haitham', photo: '' }]
-    expect(committeeOfficers(scope, noPhoto, 'https://old.test/page.jpg')[0].photo).toBe('https://old.test/page.jpg')
+    expect(committeeOfficers(scope, holders)[0].photo).toBe(PHOTO)
+    const same = [{ key: 'scope.leo-out', name: fileLeoOut.name, photo: '' }]
+    expect(committeeOfficers(scope, same)[0].photo).toBe(fileLeoOut.photo)
+    const other = [{ key: 'scope.leo-out', name: 'Someone Else', photo: '' }]
+    expect(committeeOfficers(scope, other)[0].photo).toBe('')
   })
 })
 

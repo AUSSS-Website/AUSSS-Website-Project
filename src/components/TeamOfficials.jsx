@@ -1,9 +1,8 @@
-import { useMemo, useState } from 'react'
+import { useMemo } from 'react'
 import { Link } from 'react-router-dom'
 import { committees, slugFor } from '../data/society.js'
 import { readableAccent, rgba } from '../lib/color.js'
-import { initials } from '../lib/text.js'
-import { useOfficerOverrides } from '../hooks/useOfficerOverrides.js'
+import PersonDisc from './PersonDisc.jsx'
 import { committeeOfficers, usePeople } from '../lib/people.js'
 
 const isSupport = (g) => /support|division|psd|pnsd|cbsd/i.test(g || '')
@@ -33,36 +32,25 @@ function TierLabel({ children }) {
   )
 }
 
-// Officer avatar with a Drive-friendly fallback to initials.
+// Officer avatar: their photo, or a grey disc with their first name.
 function Avatar({ person, color }) {
-  const [failed, setFailed] = useState(false)
   return (
-    <div
-      className="grid h-12 w-12 place-items-center overflow-hidden rounded-full bg-page text-sm font-semibold text-soft ring-2 sm:h-16 sm:w-16"
+    <PersonDisc
+      name={person.name}
+      src={person.photo}
+      alt={person.name || person.abbr}
+      className="h-12 w-12 text-sm ring-2 sm:h-16 sm:w-16"
       style={{ '--tw-ring-color': rgba(color, 0.55) }}
-    >
-      {person.photo && !failed ? (
-        <img
-          src={person.photo}
-          alt={person.name || person.abbr}
-          loading="lazy"
-          referrerPolicy="no-referrer"
-          onError={() => setFailed(true)}
-          className="h-full w-full object-cover"
-        />
-      ) : (
-        initials(person.name)
-      )}
-    </div>
+    />
   )
 }
 
-function CommitteeCard({ c, i, ov, holders }) {
+function CommitteeCard({ c, i, holders }) {
   // The full title is shown once as a header. Each person below it shows
   // just name + abbreviation: whoever holds the position this term, with
   // society.js as the fallback and the committee page's officer photo applied
   // to the lead officer (src/lib/people.js).
-  const people = committeeOfficers(c, holders, ov && ov.photo)
+  const people = committeeOfficers(c, holders)
 
   const accent = readableAccent(c.color)
 
@@ -172,7 +160,6 @@ function CommitteeCard({ c, i, ov, holders }) {
 }
 
 export default function TeamOfficials() {
-  const { overrides } = useOfficerOverrides()
   const holders = usePeople()
   const { standing, support } = useMemo(() => {
     return {
@@ -227,7 +214,6 @@ export default function TeamOfficials() {
                   key={`${c.abbr}-${i}`}
                   c={c}
                   i={i}
-                  ov={overrides[slugFor(c)]}
                   holders={holders}
                 />
               ))}
@@ -248,7 +234,6 @@ export default function TeamOfficials() {
                   key={`${c.abbr}-${i}`}
                   c={c}
                   i={i}
-                  ov={overrides[slugFor(c)]}
                   holders={holders}
                 />
               ))}
