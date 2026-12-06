@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { DASH_SHEET } from './dashSheet.js'
-import { crispScale, dozesOff, eightWayLegs, feetOnScreen, napSpot, pickPrompt, pickWaypoint, placeBubble, rowFor, runRate } from './dashBrain.js'
+import { crispScale, dozesOff, eightWayLegs, feetOnScreen, napSpot, pickPrompt, pickWaypoint, placeBubble, rowFor, runRate, squeezeSpot } from './dashBrain.js'
 
 // A dice that gives the same numbers every time.
 function dice(seed = 1) {
@@ -243,5 +243,37 @@ describe('crispScale', () => {
     expect(crispScale(1.5, 1)).toBe(2)
     expect(crispScale(1.5, 3)).toBeCloseTo(1.6667, 3)
     expect(crispScale(0.2, 1)).toBe(1)
+  })
+})
+
+describe('squeezeSpot', () => {
+  const bar = { left: 0, right: 375, top: 0, bottom: 96 }
+  const size = { w: 92, h: 74 }
+
+  it('leaves him at full size when the widest gap holds him', () => {
+    // Back 16-56, logo 56-112, cart at 223: a gap of 111 from the logo.
+    const taken = [
+      { left: 16, right: 56, top: 28, bottom: 68 },
+      { left: 223, right: 263, top: 28, bottom: 68 },
+      { left: 271, right: 311, top: 28, bottom: 68 },
+    ]
+    const spot = squeezeSpot({ bar, taken, from: 112, size })
+    expect(spot.k).toBe(1)
+    expect(spot.x).toBeCloseTo(112 + 6 + (99 - 92) / 2)
+  })
+
+  it('makes him smaller only as much as the gap needs', () => {
+    // The cart, the theme button and the menu fill the bar after the gap.
+    const taken = [{ left: 182, right: 375, top: 28, bottom: 68 }]
+    const spot = squeezeSpot({ bar, taken, from: 105, size })
+    // 77 px of gap, 6 px clear each side: 65 px wide.
+    expect(spot.k * size.w).toBeCloseTo(65)
+    expect(spot.x).toBeCloseTo(111)
+    expect(spot.y + (spot.k * size.h) / 2).toBeCloseTo(48)
+  })
+
+  it('gives up when he would be narrower than minW', () => {
+    const taken = [{ left: 140, right: 180, top: 28, bottom: 68 }]
+    expect(squeezeSpot({ bar, taken: [...taken, { left: 180, right: 375, top: 28, bottom: 68 }], from: 112, size })).toBeNull()
   })
 })

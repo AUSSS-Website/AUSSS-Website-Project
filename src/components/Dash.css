@@ -15,6 +15,12 @@
   pointer-events: none;
   opacity: 0;
   transition: opacity 300ms ease-out;
+  /* A compositing layer of its own. The hero's logo, heading and buttons play
+     a fade-up animation, and on iOS each of those gets a layer; with this one
+     left without, iOS drew them over Dash and he showed only in the gaps
+     between them, as if torn into pieces. */
+  transform: translateZ(0);
+  isolation: isolate;
 }
 .dash-layer[data-ready='true'] {
   opacity: 1;
