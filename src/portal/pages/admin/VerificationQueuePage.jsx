@@ -1,7 +1,13 @@
 import { useEffect, useRef, useState } from 'react'
 import usePageTitle from '../../../hooks/usePageTitle.js'
 import { errorText } from '../../../lib/errorText.js'
-import { useDecideVerification, usePendingVerifications, useUndoVerification } from '../../queries.js'
+import {
+  searchRosterMembers,
+  useDecideVerification,
+  useLinkVerificationToRoster,
+  usePendingVerifications,
+  useUndoVerification,
+} from '../../queries.js'
 import {
   ConfirmButton,
   ErrorText,
@@ -10,6 +16,7 @@ import {
   Panel,
   StatusBadge,
   UndoLine,
+  inputCls,
   outlineBtnCls,
   primaryBtnCls,
 } from '../../portalUi.jsx'
@@ -42,10 +49,16 @@ const tapCls = '[@media(pointer:coarse)]:min-h-[44px]'
 // Oldest first, the order the queue is fetched in.
 const byRequested = (a, b) => (a.created_at < b.created_at ? -1 : a.created_at > b.created_at ? 1 : 0)
 
-// What a row says once its request has been decided.
-function outcome(req, decision, byOther = false) {
+// What a row says once its request has been decided. `member` is the roster
+// member the account was matched to, when it was.
+function outcome(req, decision, byOther = false, member = null) {
   const name = req.profile?.full_name || req.profile?.email
   if (byOther) return `Someone else had already ${decision} ${name ? `${name}’s` : 'that'} request.`
+  if (member) {
+    return `Matched to ${member.full_name} on the roster, who now signs in with ${req.profile?.email || 'this account'}. ${
+      member.status_now === 'active' ? 'They are an active member.' : 'Their membership follows the roster.'
+    }`
+  }
   return decision === 'approved'
     ? `Approved. ${name || 'They'} ${name ? 'is' : 'are'} now an active member.`
     : `Declined. ${name ? `${name}’s` : 'Their'} membership status has not changed.`
@@ -79,7 +92,10 @@ function Row({ req, done, lastPressed, onDecided, onUndone, isPendingAgain }) {
   const p = req.profile || {}
   const decide = useDecideVerification()
   const undo = useUndoVerification()
+  const link = useLinkVerificationToRoster()
   const [error, setError] = useState('')
+  // The roster search under the row, while it is open.
+  const [matching, setMatching] = useState(false)
   const sending = decide.isPending ? decide.variables?.decision : ''
   const decided = Boolean(done?.decision)
   // The buttons go once the request is decided, and Undo goes once it is
@@ -113,6 +129,22 @@ function Row({ req, done, lastPressed, onDecided, onUndone, isPendingAgain }) {
       const already = decidedElsewhere(err)
       if (already) onDecided(req, already, true)
       else setError(errorText(err, 'We couldn’t save that decision.'))
+    }
+  }
+
+  const match = async (member) => {
+    lastPressed.current = req.id
+    setError('')
+    try {
+      const statusNow = await link.mutateAsync({ request_id: req.id, roster_entry: member.id })
+      setMatching(false)
+      onDecided(req, 'approved', false, { ...member, status_now: statusNow })
+    } catch (err) {
+      const already = decidedElsewhere(err)
+      if (already) {
+        setMatching(false)
+        onDecided(req, already, true)
+      } else setError(errorText(err, 'We couldn’t match that roster member.'))
     }
   }
 
@@ -173,6 +205,15 @@ function Row({ req, done, lastPressed, onDecided, onUndone, isPendingAgain }) {
             edge (`grow` does nothing while they fit side by side). */}
         {!decided && (
           <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              disabled={Boolean(sending) || link.isPending}
+              aria-expanded={matching}
+              onClick={() => setMatching((m) => !m)}
+              className={`${outlineBtnCls} ${tapCls} grow`}
+            >
+              On the roster under another email
+            </button>
             <ConfirmButton
               label="Decline"
               busyLabel="Declining…"
@@ -204,20 +245,127 @@ function Row({ req, done, lastPressed, onDecided, onUndone, isPendingAgain }) {
             sentence alone. Only this line is busy while the undo is sent. */}
         <div ref={said} tabIndex={-1} className={decided ? 'max-w-xs focus:outline-none' : 'sr-only'}>
           <UndoLine
-            onUndo={done?.byOther ? undefined : takeBack}
+            onUndo={done?.byOther || done?.member ? undefined : takeBack}
             busy={undo.isPending}
             className="py-1 text-sm"
           >
-            {decided ? outcome(req, done.decision, done.byOther) : null}
+            {decided ? outcome(req, done.decision, done.byOther, done.member) : null}
           </UndoLine>
         </div>
       </div>
+      {matching && !decided && (
+        <RosterMatch email={p.email} name={p.full_name} busy={link.isPending} onPick={match} onClose={() => setMatching(false)} />
+      )}
       {error && (
         <div className="mt-3">
           <ErrorText>{error}</ErrorText>
         </div>
       )}
     </li>
+  )
+}
+
+// The roster search under a request: the board finds the member this person
+// already is, and gives them the account's email. Starts from the account's
+// name, as the likeliest way to find them. A member who has an account of
+// their own already cannot be picked.
+function RosterMatch({ email, name, busy, onPick, onClose }) {
+  const [q, setQ] = useState(name || '')
+  const [rows, setRows] = useState(null)
+  const [loadError, setLoadError] = useState('')
+  const [chosen, setChosen] = useState(null)
+
+  useEffect(() => {
+    const words = q.trim()
+    if (words.length < 2) {
+      setRows([])
+      return
+    }
+    let live = true
+    const t = setTimeout(() => {
+      searchRosterMembers(words)
+        .then((found) => {
+          if (!live) return
+          setRows(found)
+          setLoadError('')
+        })
+        .catch((err) => live && setLoadError(errorText(err, 'We couldn’t search the roster.')))
+    }, 250)
+    return () => {
+      live = false
+      clearTimeout(t)
+    }
+  }, [q])
+
+  return (
+    <div className="mt-4 rounded-xl border border-line/10 bg-page p-4">
+      <label className="block text-xs font-semibold text-soft/70" htmlFor={`match-${email}`}>
+        Find them on the roster
+      </label>
+      <input
+        id={`match-${email}`}
+        type="search"
+        value={q}
+        autoFocus
+        onChange={(e) => {
+          setQ(e.target.value)
+          setChosen(null)
+        }}
+        placeholder="Name or email"
+        className={`${inputCls} mt-2`}
+      />
+      {loadError && (
+        <div className="mt-2">
+          <ErrorText>{loadError}</ErrorText>
+        </div>
+      )}
+      {rows && rows.length === 0 && q.trim().length >= 2 && !loadError && (
+        <p className="mt-3 text-sm text-soft/60">Nobody on the roster matches that.</p>
+      )}
+      {rows && rows.length > 0 && (
+        <ul className="mt-3 space-y-1" aria-label="Roster members">
+          {rows.map((r) => {
+            const taken = Boolean(r.profile_id)
+            const picked = chosen?.id === r.id
+            return (
+              <li key={r.id}>
+                <button
+                  type="button"
+                  disabled={taken || busy}
+                  aria-pressed={picked}
+                  onClick={() => setChosen(r)}
+                  className={`w-full rounded-lg px-3 py-2 text-left text-sm transition-colors ${tapCls} ${
+                    picked ? 'bg-medical/15 ring-1 ring-medical/50' : 'hover:bg-veil/10'
+                  } disabled:cursor-not-allowed disabled:opacity-45`}
+                >
+                  <span className="block font-semibold text-ink">{r.full_name}</span>
+                  <span className="block text-xs text-soft/65">
+                    {[r.email || 'No email on the roster', r.status, taken ? 'Has an account already' : '']
+                      .filter(Boolean)
+                      .join(' · ')}
+                  </span>
+                </button>
+              </li>
+            )
+          })}
+        </ul>
+      )}
+      <div className="mt-4 flex flex-wrap items-center justify-end gap-2">
+        <button type="button" onClick={onClose} disabled={busy} className={`${outlineBtnCls} ${tapCls}`}>
+          Cancel
+        </button>
+        {/* Changing a member's email on the roster asks twice. */}
+        <ConfirmButton
+          label={chosen ? `Give ${email} to ${chosen.full_name}` : 'Choose a member'}
+          busyLabel="Matching…"
+          confirmLabel="Click again to match"
+          busy={busy}
+          disabled={!chosen || busy}
+          onConfirm={() => onPick(chosen)}
+          className={`${primaryBtnCls} ${tapCls} border border-transparent !px-5 !py-1.5 text-xs`}
+        />
+      </div>
+    </div>
   )
 }
 
@@ -247,8 +395,8 @@ export default function VerificationQueuePage() {
   // "Nothing waiting" is said about.
   const waiting = rows.filter((req) => !decided.get(req.id)?.decision)
 
-  const onDecided = (req, decision, byOther = false) => {
-    setDecided((prev) => new Map(prev).set(req.id, { req, decision, byOther }))
+  const onDecided = (req, decision, byOther = false, member = null) => {
+    setDecided((prev) => new Map(prev).set(req.id, { req, decision, byOther, member }))
     // Decided elsewhere, the list here is out of date: other rows may be too.
     if (byOther) pending.refetch()
   }
