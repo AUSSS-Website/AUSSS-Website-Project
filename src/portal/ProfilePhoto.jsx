@@ -18,8 +18,10 @@ import { errorText } from '../lib/errorText.js'
 // everywhere. A chosen picture opens in the framer (PhotoFramer.jsx) and is
 // saved from there: it is a file, not a field of the form around it. Reframe
 // opens the whole picture it was cut from again, and the Google account's
-// picture can be taken as the photo, framed like any other. Nothing stands in
-// for a photo nobody chose (src/components/PersonDisc.jsx).
+// picture can be taken as the photo, framed like any other. Until they choose
+// one, the portal shows the sign-in account's picture (the public site never
+// does), and without that a grey disc with their first name
+// (src/components/PersonDisc.jsx).
 
 // The portal's pills are under 44px tall to the eye. This ::after gives a
 // finger the difference without changing how they look.
@@ -141,7 +143,7 @@ export default function ProfilePhoto({ hint, onChange }) {
     setDone('')
     refocus.current = true
     try {
-      await photo.clear.mutateAsync({})
+      await photo.clear.mutateAsync({ fallbackUrl: googlePicture || null })
       setDone('Photo removed.')
       onChange?.()
     } catch (err) {

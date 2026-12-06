@@ -155,11 +155,12 @@ export async function fetchPhotoOriginal(uid, photoPath) {
   return { blob: data, path }
 }
 
-// No photo at all: the site shows them as a grey disc with their first name
-// (src/components/PersonDisc.jsx), never the picture of the account they sign
-// in with. The original goes with the photo.
-async function clearProfilePhoto({ uid }) {
-  const row = await updateProfile(uid, { photo_path: null, avatar_url: null })
+// Back to the picture of the account they sign in with, when it has one (the
+// portal's default; the public site never shows it), else a grey disc with
+// their first name (src/components/PersonDisc.jsx). The original goes with
+// the photo.
+async function clearProfilePhoto({ uid, fallbackUrl }) {
+  const row = await updateProfile(uid, { photo_path: null, avatar_url: fallbackUrl || null })
   await clearFolder(supabase.storage.from(AVATARS), uid)
   return row
 }
@@ -316,6 +317,31 @@ export function useDecideVerification() {
     mutationFn: decideVerification,
     onSuccess: () => afterVerificationChange(qc),
   })
+}
+
+// Gives the account's email to a member already on the roster: the roster
+// links the two, the account gets the member's status, and the request is
+// approved (migration 20261206210001). Resolves to the new status.
+async function linkVerificationToRoster({ request_id, roster_entry }) {
+  return unwrap(await supabase.rpc('link_verification_to_roster', { request_id, roster_entry }))
+}
+
+export function useLinkVerificationToRoster() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: linkVerificationToRoster,
+    onSuccess: () => {
+      afterVerificationChange(qc)
+      qc.invalidateQueries({ queryKey: ['roster'] })
+    },
+  })
+}
+
+// Roster members whose name or email matches `q`, best first (the Roster
+// page's own search, rpc/search_roster). EB only.
+export async function searchRosterMembers(q) {
+  const res = unwrap(await supabase.rpc('search_roster', { q, page_size: 8 }))
+  return res?.rows || []
 }
 
 // mutate({ request_id, decision }). The page that offers the undo keeps the

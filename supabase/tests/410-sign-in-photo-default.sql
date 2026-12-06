@@ -1,6 +1,7 @@
--- No stand-in photos (20261206190001): an account that signs up with a picture on its sign-in
--- account (a Google picture) gets a profile with that person's name and no avatar_url, so the
--- site shows them as a grey disc with their first name until they choose a photo.
+-- The sign-in picture is the default photo (20261206220001, which undid 20261206190001): an
+-- account that signs up with a picture on its sign-in account (a Google picture) gets a profile
+-- with that person's name and that picture as avatar_url, until they choose a photo. The public
+-- site never shows it (rpc/people_public hands out photo_path only).
 begin;
 select plan(2);
 
@@ -22,8 +23,8 @@ values (
 
 select is(
   (select avatar_url from public.profiles where email = 'google@pgtap.test'),
-  null,
-  'a new profile does not copy the sign-in account picture'
+  'https://lh3.test/g.jpg',
+  'a new profile takes the sign-in account picture as its photo'
 );
 select is(
   (select full_name from public.profiles where email = 'google@pgtap.test'),
