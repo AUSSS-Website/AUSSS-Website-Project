@@ -14,10 +14,11 @@ import path from 'node:path'
 const dist = path.join(process.cwd(), 'dist')
 const port = Number(process.env.PORT || 4174)
 
-// vercel.json "headers": each `source` is a path pattern; the two shapes in
-// use ("/(.*)" and "/assets/(.*)") are already valid regular expressions.
+// vercel.json "headers": each `source` is a path pattern. The shapes in use
+// ("/(.*)", "/exam/(.*)" and "/assets/:file([^/]+)") become regular
+// expressions once a named part ":name(...)" drops its name.
 const headerRules = (JSON.parse(fs.readFileSync(path.join(process.cwd(), 'vercel.json'), 'utf8')).headers || []).map(
-  (rule) => ({ match: new RegExp(`^${rule.source}$`), headers: rule.headers }),
+  (rule) => ({ match: new RegExp(`^${rule.source.replace(/:\w+\(/g, '(')}$`), headers: rule.headers }),
 )
 
 function headersFor(urlPath) {

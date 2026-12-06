@@ -1,8 +1,10 @@
 // Written by scripts/make-dash-sprites.mjs: the measures of Dash's sprite sheet,
 // in the drawing's own pixels. Do not edit by hand; run the script again after
 // the drawing changes.
+import src from '../assets/mascot/dash-sprites.png'
+
 export const DASH_SHEET = {
-  src: '/assets/mascot/dash-sprites.png',
+  src,
   // Poses in each row (standing and sleeping have fewer than walking).
   cols: 8,
   poses: {"walkDown":8,"walkUp":8,"walkRight":8,"idle":8,"sleep":4,"blink":4,"walkDownRight":8,"walkUpRight":8},

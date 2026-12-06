@@ -32,7 +32,9 @@
 // The script also records where each foot touches the ground in every
 // walking pose, so his pawprints fall where his paws are.
 //
-// Output: public/assets/mascot/dash-sprites.png, and src/lib/dashSheet.js with
+// Output: src/assets/mascot/dash-sprites.png (imported, so the built file's
+// name carries a hash of its content and a new drawing is never mistaken for
+// an old one a browser has kept), and src/lib/dashSheet.js with
 // the sheet's measures and the footfalls for the component
 // (src/components/Dash.jsx).
 import fs from 'node:fs/promises'
@@ -41,7 +43,7 @@ import { createCanvas, loadImage } from '@napi-rs/canvas'
 
 const root = process.cwd()
 const SRC = path.join(root, '_source/Dash/Gemini_Generated_Image_d3jnxwd3jnxwd3jn.jpg')
-const OUT_IMG = path.join(root, 'public/assets/mascot/dash-sprites.png')
+const OUT_IMG = path.join(root, 'src/assets/mascot/dash-sprites.png')
 const OUT_JS = path.join(root, 'src/lib/dashSheet.js')
 
 const DRAWN = ['walkDown', 'walkUp', 'walkRight', 'walkLeft', 'idle', 'sleep']
@@ -653,8 +655,10 @@ await fs.writeFile(
   `// Written by scripts/make-dash-sprites.mjs: the measures of Dash's sprite sheet,
 // in the drawing's own pixels. Do not edit by hand; run the script again after
 // the drawing changes.
+import src from '../assets/mascot/dash-sprites.png'
+
 export const DASH_SHEET = {
-  src: '/assets/mascot/dash-sprites.png',
+  src,
   // Poses in each row (standing and sleeping have fewer than walking).
   cols: ${WALK_COLS},
   poses: ${JSON.stringify(POSES)},
