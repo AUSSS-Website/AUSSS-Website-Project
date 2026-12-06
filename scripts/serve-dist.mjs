@@ -58,10 +58,13 @@ const types = {
 
 function resolveFile(urlPath) {
   const clean = decodeURIComponent(urlPath.split('?')[0]).replace(/\/+$/, '')
+  // As vercel.json's rewrite: a missing file under /assets/ is a 404, never
+  // spa.html (a chunk from an older deploy must fail as a script, not arrive
+  // as a page the browser refuses to run).
   const candidates = [
     path.join(dist, clean),
     path.join(dist, clean, 'index.html'),
-    path.join(dist, 'spa.html'),
+    ...(clean.startsWith('/assets/') ? [] : [path.join(dist, 'spa.html')]),
   ]
   for (const c of candidates) {
     if (!c.startsWith(dist)) continue

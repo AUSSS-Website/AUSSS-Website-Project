@@ -1,6 +1,6 @@
 {
   "rewrites": [
-    { "source": "/(.*)", "destination": "/spa.html" }
+    { "source": "/((?!assets/).*)", "destination": "/spa.html" }
   ],
   "headers": [
     {
