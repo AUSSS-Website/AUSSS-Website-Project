@@ -98,15 +98,19 @@ function samePerson(a, b) {
 }
 
 // One static entry with its holder laid over it. The holder's name always
-// wins. The photo is only ever the one the holder chose on their profile:
-// without one the card shows a grey disc with their first name
-// (src/components/PersonDisc.jsx), never a stand-in. `personal` lists the
-// fields of the static entry that belong to the person, not the role, and go
-// when the person changes.
+// wins. The photo is the one they chose; without one, the officer's photo in
+// the file counts as theirs while it is still the same person (user decision
+// 2026-12-06: the officers' old photos stay, as if they had uploaded them).
+// A new holder never appears under their predecessor's face: they get a grey
+// disc with their first name (src/components/PersonDisc.jsx). `personal`
+// lists the fields of the static entry that belong to the person, not the
+// role, and go when the person changes.
 function withHolder(entry, holder, personal = []) {
-  if (!holder) return { ...entry, photo: '' }
+  if (!holder) return entry
   const same = samePerson(entry.name, holder.name)
-  const next = { ...entry, name: holder.name, photo: holder.photo || '' }
+  const next = { ...entry, name: holder.name }
+  if (holder.photo) next.photo = holder.photo
+  else if (!same) next.photo = ''
   if (!same) for (const field of personal) delete next[field]
   return next
 }
@@ -115,6 +119,7 @@ const firstHolder = (people, key) => people.find((p) => p.key === key)
 
 // The Executive Board of society.js with this term's holders laid over it.
 export function resolveBoard(people) {
+  if (!people.length) return executiveBoard
   return executiveBoard.map((m) =>
     withHolder(m, firstHolder(people, BOARD_KEYS[m.alias]), ['candidature']),
   )
@@ -128,17 +133,18 @@ export function committeeOfficers(c, people = []) {
   const base =
     Array.isArray(c.officers) && c.officers.length > 0
       ? c.officers
-      : [{ name: c.holder, abbr: c.officerAbbr, email: c.email, alias: c.alias, role: c.officer }]
+      : [{ name: c.holder, abbr: c.officerAbbr, photo: c.photo, email: c.email, alias: c.alias, role: c.officer }]
   return base.map((o) => withHolder(o, o.alias ? firstHolder(people, `${slug}.${o.alias}`) : null))
 }
 
 // A card of the membership lookup (src/lib/teamIndex.js names its position in
 // `personKey`) with this term's holder laid over it, by the same rule as the
-// pages: their name and the photo they chose, and no photo otherwise.
+// pages: their name, their chosen photo, the file's photo only while it is
+// still the same person.
 export function resolveTeamEntry(entry, people = []) {
   if (!entry || !entry.personKey) return entry
   const holder = firstHolder(people, entry.personKey)
-  if (!holder) return { ...entry, holderPhoto: '' }
+  if (!holder) return entry
   const { name, photo } = withHolder({ name: entry.holderName, photo: entry.holderPhoto }, holder)
   return { ...entry, holderName: name, holderPhoto: photo }
 }

@@ -3,9 +3,10 @@ import { firstName } from '../lib/text.js'
 import './PersonDisc.css'
 
 // A person as a round picture: the photo they chose, or, without one (or when
-// it fails to load), a grey disc with their first name. There is no stand-in
-// photo anywhere on the site: not the picture of the account they sign in
-// with, and not an old photo kept in the site's files.
+// it fails to load), a grey disc with their first name. The picture of the
+// account they sign in with never stands in for a photo they chose. (An
+// officer's old photo in src/data/society.js counts as their own while they
+// hold the position and have chosen none: src/lib/people.js.)
 //
 // `className` gives the size, ring and type (the disc fills it); `style` is
 // for a ring colour. The name is sized to the disc, and a disc too small to
