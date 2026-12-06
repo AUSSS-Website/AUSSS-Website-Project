@@ -1,0 +1,41 @@
+/* PersonDisc.jsx: the grey disc of a person without a photo. The disc is a
+   size container, so the name inside is sized to it (cqw = 1% of its width):
+   as large as reads well, smaller for a long name so it stays inside. */
+.person-disc {
+  container-type: inline-size;
+}
+.person-disc--empty {
+  background: #d4d4d8;
+  color: #3f3f46;
+}
+.dark .person-disc--empty {
+  background: #52525b;
+  color: #f4f4f5;
+}
+.person-disc__name {
+  display: none;
+  max-width: 86%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: inherit;
+  font-weight: 600;
+  line-height: 1;
+  /* About 0.6em a letter in a bold sans, so n letters fit in 75% of the
+     disc whatever the font. */
+  font-size: min(24cqw, calc(125cqw / var(--n)));
+}
+.person-disc__letter {
+  font-weight: 600;
+  line-height: 1;
+  font-size: 45cqw;
+}
+/* Under 40px across a name would be too small to read: the letter stays. */
+@container (min-width: 40px) {
+  .person-disc__name {
+    display: block;
+  }
+  .person-disc__letter {
+    display: none;
+  }
+}

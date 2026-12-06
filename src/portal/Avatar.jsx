@@ -1,9 +1,8 @@
-import { useState } from 'react'
-import { initials } from '../lib/text.js'
+import PersonDisc from '../components/PersonDisc.jsx'
 
-// A person's photo as a small round image, their initials when there is none
-// or it fails to load. `src` is profiles.avatar_url: the photo they chose on
-// their profile, otherwise the picture of the account they signed in with.
+// A person's photo as a small round image; without one, a grey disc with their
+// first name (src/components/PersonDisc.jsx). `src` is profiles.avatar_url:
+// the photo they chose on their profile, and nothing else.
 
 const SIZES = {
   sm: 'h-6 w-6 text-3xs',
@@ -14,26 +13,13 @@ const SIZES = {
 }
 
 export function Avatar({ name, src, size = 'md', className = '' }) {
-  const [failedSrc, setFailedSrc] = useState('')
-  const show = src && failedSrc !== src
   return (
-    <span
-      aria-hidden="true"
-      className={`grid shrink-0 place-items-center overflow-hidden rounded-full bg-page font-semibold text-soft/80 ring-1 ring-line/15 ${SIZES[size] || SIZES.md} ${className}`}
-    >
-      {show ? (
-        <img
-          src={src}
-          alt=""
-          loading="lazy"
-          decoding="async"
-          referrerPolicy="no-referrer"
-          onError={() => setFailedSrc(src)}
-          className="h-full w-full object-cover"
-        />
-      ) : (
-        initials(name)
-      )}
+    <span aria-hidden="true" className="contents">
+      <PersonDisc
+        name={name}
+        src={src}
+        className={`ring-1 ring-line/15 ${SIZES[size] || SIZES.md} ${className}`}
+      />
     </span>
   )
 }

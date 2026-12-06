@@ -23,17 +23,17 @@ describe('committeeOfficers', () => {
     expect(leo.photo).toBe('')
   })
 
-  it('keeps the file’s entry for a position nobody holds', () => {
+  it('keeps the file’s name for a position nobody holds, with no photo', () => {
     const [leo] = committeeOfficers(scope, [])
     expect(leo.name).toBe(fileLeoOut.name)
-    expect(leo.photo).toBe(fileLeoOut.photo)
+    expect(leo.photo).toBe('')
   })
 
-  it('lets the profile photo beat a photo saved on the committee page', () => {
+  it('shows the holder’s own photo, and none when they have not chosen one', () => {
     const holders = [{ key: 'scope.leo-out', name: 'Hassan Haitham', photo: PHOTO }]
-    expect(committeeOfficers(scope, holders, 'https://old.test/page.jpg')[0].photo).toBe(PHOTO)
-    const noPhoto = [{ key: 'scope.leo-out', name: 'Hassan Haitham', photo: '' }]
-    expect(committeeOfficers(scope, noPhoto, 'https://old.test/page.jpg')[0].photo).toBe('https://old.test/page.jpg')
+    expect(committeeOfficers(scope, holders)[0].photo).toBe(PHOTO)
+    const noPhoto = [{ key: 'scope.leo-out', name: fileLeoOut.name, photo: '' }]
+    expect(committeeOfficers(scope, noPhoto)[0].photo).toBe('')
   })
 })
 
@@ -68,8 +68,10 @@ describe('resolveTeamEntry (the membership lookup card)', () => {
     expect(resolved.holderPhoto).toBe('')
   })
 
-  it('leaves the entry alone when nobody holds the position', () => {
+  it('keeps the entry’s name and shows no photo when nobody holds the position', () => {
     const { entry } = matchPosition('LEO-Out')
-    expect(resolveTeamEntry(entry, [])).toBe(entry)
+    const card = resolveTeamEntry(entry, [])
+    expect(card.holderName).toBe(entry.holderName)
+    expect(card.holderPhoto).toBe('')
   })
 })

@@ -65,7 +65,7 @@ for (const c of committees) {
   const people =
     Array.isArray(c.officers) && c.officers.length > 0
       ? c.officers
-      : [{ name: c.holder, abbr: c.officerAbbr, photo: c.photo, alias: c.alias }]
+      : [{ name: c.holder, abbr: c.officerAbbr, alias: c.alias }]
 
   for (const p of people) {
     const roleLabel = p.abbr
@@ -75,7 +75,7 @@ for (const c of committees) {
       ...meta,
       roleLabel,
       holderName: p.name || '',
-      holderPhoto: p.photo || '',
+      holderPhoto: '',
       // The position in the database, so the card can show who holds it
       // this term (src/lib/people.js, resolveTeamEntry).
       personKey: p.alias ? `${slugFor(c)}.${p.alias}` : '',
@@ -95,8 +95,7 @@ for (const c of committees) {
         : !Array.isArray(c.officers)
           ? c.holder || ''
           : '',
-    holderPhoto:
-      !Array.isArray(c.officers) && c.photo ? c.photo : '',
+    holderPhoto: '',
     // Only a committee with one officer has one person behind its title.
     personKey:
       people.length === 1 && people[0].alias ? `${slugFor(c)}.${people[0].alias}` : '',
@@ -125,7 +124,7 @@ for (const m of executiveBoard) {
     kind: 'eb',
     roleLabel: m.role,
     holderName: m.name || '',
-    holderPhoto: m.photo || '',
+    holderPhoto: '',
     personKey: BOARD_KEYS[m.alias] || '',
   }
   addAlias(m.role, entry)

@@ -1,6 +1,5 @@
-import { useState } from 'react'
 import { readableAccent, rgba } from '../lib/color.js'
-import { initials } from '../lib/text.js'
+import PersonDisc from './PersonDisc.jsx'
 
 // Shared presentational pieces for the committee page, also reused by the
 // officer editor's live preview, so what officers see while editing is the
@@ -8,27 +7,15 @@ import { initials } from '../lib/text.js'
 
 export function PersonCard({ person, color }) {
   const accent = readableAccent(color)
-  const [imgFailed, setImgFailed] = useState(false)
   return (
     <div className="flex w-36 flex-col items-center text-center">
-      <div
-        className="grid h-24 w-24 place-items-center overflow-hidden rounded-full bg-page text-lg font-semibold text-soft ring-2"
+      <PersonDisc
+        name={person.name}
+        src={person.photo}
+        alt={person.name || person.role || person.abbr}
+        className="h-24 w-24 text-lg ring-2"
         style={{ '--tw-ring-color': rgba(color, 0.55) }}
-      >
-        {person.photo && !imgFailed ? (
-          <img
-            src={person.photo}
-            alt={person.name || person.role || person.abbr}
-            loading="lazy"
-            // lh3.googleusercontent (Drive photos) 403s when a referrer is sent.
-            referrerPolicy="no-referrer"
-            onError={() => setImgFailed(true)}
-            className="h-full w-full object-cover"
-          />
-        ) : (
-          initials(person.name)
-        )}
-      </div>
+      />
       <span
         className={`mt-3 block text-sm font-semibold leading-tight ${
           person.name?.trim() ? 'text-ink' : 'italic text-soft/35'

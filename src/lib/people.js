@@ -18,7 +18,6 @@ import { restRpc, supabaseRestEnabled } from './supabaseRest.js'
 import { readJson } from './localCache.js'
 import { executiveBoard, slugFor } from '../data/society.js'
 import { normalize } from './text.js'
-import { driveImg } from './img.js'
 
 const CACHE_KEY = 'ausss-people-snapshot'
 const GLOBAL_KEY = '__AUSSS_PEOPLE__'
@@ -99,16 +98,15 @@ function samePerson(a, b) {
 }
 
 // One static entry with its holder laid over it. The holder's name always
-// wins. The photo is the one they chose; without one, the file's photo stays
-// only while it is still the same person (a new holder must never appear under
-// their predecessor's face). `personal` lists the fields of the static entry
-// that belong to the person, not the role, and go when the person changes.
+// wins. The photo is only ever the one the holder chose on their profile:
+// without one the card shows a grey disc with their first name
+// (src/components/PersonDisc.jsx), never a stand-in. `personal` lists the
+// fields of the static entry that belong to the person, not the role, and go
+// when the person changes.
 function withHolder(entry, holder, personal = []) {
-  if (!holder) return entry
+  if (!holder) return { ...entry, photo: '' }
   const same = samePerson(entry.name, holder.name)
-  const next = { ...entry, name: holder.name }
-  if (holder.photo) next.photo = holder.photo
-  else if (!same) next.photo = ''
+  const next = { ...entry, name: holder.name, photo: holder.photo || '' }
   if (!same) for (const field of personal) delete next[field]
   return next
 }
@@ -117,7 +115,6 @@ const firstHolder = (people, key) => people.find((p) => p.key === key)
 
 // The Executive Board of society.js with this term's holders laid over it.
 export function resolveBoard(people) {
-  if (!people.length) return executiveBoard
   return executiveBoard.map((m) =>
     withHolder(m, firstHolder(people, BOARD_KEYS[m.alias]), ['candidature']),
   )
@@ -126,34 +123,22 @@ export function resolveBoard(people) {
 // A committee's officers as the pages render them: [{ name, abbr, photo,
 // email, alias, role }]. Multi-officer committees list them in `officers`;
 // single ones are described by `officer` / `officerAbbr` / `holder`.
-//
-// `overridePhoto` is the officer photo set on the committee page editor. It
-// applies to the lead officer and sits between the two sources: a photo the
-// holder chose on their profile beats it, the file's photo does not.
-export function committeeOfficers(c, people = [], overridePhoto = '') {
+export function committeeOfficers(c, people = []) {
   const slug = slugFor(c)
   const base =
     Array.isArray(c.officers) && c.officers.length > 0
       ? c.officers
-      : [{ name: c.holder, abbr: c.officerAbbr, photo: c.photo, email: c.email, alias: c.alias, role: c.officer }]
-  return base.map((o, i) => {
-    const holder = o.alias ? firstHolder(people, `${slug}.${o.alias}`) : null
-    const resolved = withHolder(o, holder)
-    if (i === 0 && overridePhoto && !(holder && holder.photo)) {
-      return { ...resolved, photo: driveImg(overridePhoto) }
-    }
-    return resolved
-  })
+      : [{ name: c.holder, abbr: c.officerAbbr, email: c.email, alias: c.alias, role: c.officer }]
+  return base.map((o) => withHolder(o, o.alias ? firstHolder(people, `${slug}.${o.alias}`) : null))
 }
 
 // A card of the membership lookup (src/lib/teamIndex.js names its position in
 // `personKey`) with this term's holder laid over it, by the same rule as the
-// pages: their name, their chosen photo, the file's photo only while it is
-// still the same person.
+// pages: their name and the photo they chose, and no photo otherwise.
 export function resolveTeamEntry(entry, people = []) {
   if (!entry || !entry.personKey) return entry
   const holder = firstHolder(people, entry.personKey)
-  if (!holder) return entry
+  if (!holder) return { ...entry, holderPhoto: '' }
   const { name, photo } = withHolder({ name: entry.holderName, photo: entry.holderPhoto }, holder)
   return { ...entry, holderName: name, holderPhoto: photo }
 }

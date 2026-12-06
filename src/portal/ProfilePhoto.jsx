@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
 import { useAuth } from '../auth/AuthProvider.jsx'
-import { useProfilePhoto } from './queries.js'
-import { resizeImageToBlob } from './officerQueries.js'
+import { fetchPhotoOriginal, useProfilePhoto } from './queries.js'
 import { Avatar } from './Avatar.jsx'
+import PhotoFramer from './PhotoFramer.jsx'
+import { framedPhoto, loadPicture, originalPhoto } from './photoCanvas.js'
+import { CENTRED, frameFromPath, largerGooglePicture } from '../lib/photoFrame.js'
 import { ConfirmButton, ErrorText, SaveStatus, outlineBtnCls } from './portalUi.jsx'
 import { errorText } from '../lib/errorText.js'
 
@@ -13,8 +15,11 @@ import { errorText } from '../lib/errorText.js'
 //
 // The profile page and the committee page editor both put this up, so there
 // is one place a photo is kept and changing it in either changes it
-// everywhere. It is saved the moment it is chosen: it is a file, not a field
-// of the form around it.
+// everywhere. A chosen picture opens in the framer (PhotoFramer.jsx) and is
+// saved from there: it is a file, not a field of the form around it. Reframe
+// opens the whole picture it was cut from again, and the Google account's
+// picture can be taken as the photo, framed like any other. Nothing stands in
+// for a photo nobody chose (src/components/PersonDisc.jsx).
 
 // The portal's pills are under 44px tall to the eye. This ::after gives a
 // finger the difference without changing how they look.
@@ -30,10 +35,20 @@ export default function ProfilePhoto({ hint, onChange }) {
   const [error, setError] = useState('')
   // What the last change did, said under the buttons until the next one starts.
   const [done, setDone] = useState('')
-  // From the moment a file is chosen: the picture is made smaller before it is
-  // sent, and on a slow phone that takes a moment of its own.
+  // While a save is under way: the photo and the original are drawn before
+  // they are sent, and on a slow phone that takes a moment of its own.
   const [saving, setSaving] = useState(false)
-  const busy = saving || photo.clear.isPending
+  // Opening a picture to frame it: the file read, or the original fetched.
+  const [opening, setOpening] = useState('')
+  // The framer while it is open: { img, done, frame, keepOriginal, title }.
+  // keepOriginal is set on a reframe, which sends only a new photo.
+  const [framer, setFramer] = useState(null)
+  const [framerError, setFramerError] = useState('')
+  const busy = saving || Boolean(opening) || photo.clear.isPending
+  const googlePicture = user?.user_metadata?.picture || user?.user_metadata?.avatar_url || ''
+
+  // A picture let go of when the framer closes or this goes away.
+  useEffect(() => () => framer?.done(), [framer])
 
   // Remove takes itself away once it has worked, and the keyboard's place with
   // it. The focus goes to the button left beside it, once that button is live
@@ -48,30 +63,74 @@ export default function ProfilePhoto({ hint, onChange }) {
 
   if (!user || !profile) return null
 
-  const pick = async (e) => {
+  const openFramer = async (kind, load, extra) => {
+    setError('')
+    setDone('')
+    setFramerError('')
+    setOpening(kind)
+    try {
+      const loaded = await load()
+      setFramer({ frame: CENTRED, ...extra, ...loaded })
+    } catch (err) {
+      setError(
+        kind === 'google'
+          ? 'Your Google photo could not be loaded. Try again, or choose a photo.'
+          : kind === 'reframe'
+            ? errorText(err, 'Your photo could not be opened. Try again.')
+            : 'That image could not be read. Choose another one.',
+      )
+    } finally {
+      setOpening('')
+    }
+  }
+
+  const pick = (e) => {
     const file = e.target.files?.[0]
     e.target.value = ''
     if (!file) return
-    setError('')
-    setDone('')
     if (!/^image\/(jpeg|png|webp)$/.test(file.type)) {
+      setDone('')
       setError('Choose a JPEG, PNG or WebP image.')
       return
     }
+    openFramer('file', () => loadPicture(file), { title: 'Frame your photo' })
+  }
+
+  const useGoogle = () =>
+    openFramer('google', () => loadPicture(largerGooglePicture(googlePicture)), {
+      title: 'Frame your Google photo',
+    })
+
+  const reframe = () =>
+    openFramer(
+      'reframe',
+      async () => {
+        const { blob, path } = await fetchPhotoOriginal(user.id, profile.photo_path)
+        return { ...(await loadPicture(blob)), keepOriginal: path }
+      },
+      { title: 'Reframe your photo', frame: frameFromPath(profile.photo_path), reframe: true },
+    )
+
+  const closeFramer = () => setFramer(null)
+
+  const save = async (frame) => {
+    setFramerError('')
     setSaving(true)
     try {
-      // A file the browser cannot open as a picture fails here, before
-      // anything is sent.
-      const blob = await resizeImageToBlob(file, 512, 0.85).catch(() => null)
-      if (!blob) {
-        setError('That image could not be read. Choose another one.')
-        return
+      const img = framer.img
+      const blob = await framedPhoto(img, frame)
+      if (framer.reframe) {
+        await photo.set.mutateAsync({ photo: blob, frame, keepOriginal: framer.keepOriginal })
+      } else {
+        const original = await originalPhoto(img)
+        await photo.set.mutateAsync({ photo: blob, frame, original })
       }
-      await photo.set.mutateAsync({ blob, previousPath: profile.photo_path })
+      setFramer(null)
+      setError('')
       setDone('Photo saved.')
       onChange?.()
     } catch (err) {
-      setError(errorText(err, 'Could not save the photo.'))
+      setFramerError(errorText(err, 'Could not save the photo.'))
     } finally {
       setSaving(false)
     }
@@ -82,10 +141,7 @@ export default function ProfilePhoto({ hint, onChange }) {
     setDone('')
     refocus.current = true
     try {
-      await photo.clear.mutateAsync({
-        previousPath: profile.photo_path,
-        fallbackUrl: user.user_metadata?.avatar_url || user.user_metadata?.picture || null,
-      })
+      await photo.clear.mutateAsync({})
       setDone('Photo removed.')
       onChange?.()
     } catch (err) {
@@ -118,8 +174,18 @@ export default function ProfilePhoto({ hint, onChange }) {
             onClick={() => inputRef.current?.click()}
             className={`${outlineBtnCls} ${tapCls}`}
           >
-            {saving ? 'Saving…' : profile.photo_path ? 'Change photo' : 'Choose a photo'}
+            {opening === 'file' ? 'Opening…' : profile.photo_path ? 'Change photo' : 'Choose a photo'}
           </button>
+          {profile.photo_path && (
+            <button
+              type="button"
+              disabled={busy}
+              onClick={reframe}
+              className={`${outlineBtnCls} ${tapCls}`}
+            >
+              {opening === 'reframe' ? 'Opening…' : 'Reframe'}
+            </button>
+          )}
           {/* Removing deletes the stored file, so it asks twice, like every
               other remove in the portal. */}
           {profile.photo_path && (
@@ -134,11 +200,34 @@ export default function ProfilePhoto({ hint, onChange }) {
             />
           )}
         </div>
+        {/* The picture of the Google account they sign in with, taken as
+            their photo only when they ask for it. */}
+        {googlePicture && (
+          <button
+            type="button"
+            disabled={busy}
+            onClick={useGoogle}
+            className={`mt-3 text-xs font-semibold text-soft/60 underline decoration-line/30 underline-offset-4 hover:text-ink disabled:opacity-40 ${tapCls}`}
+          >
+            {opening === 'google' ? 'Opening…' : 'Use my Google photo'}
+          </button>
+        )}
         <div className="mt-2">
           <SaveStatus saved={done} />
           <ErrorText>{error}</ErrorText>
         </div>
       </div>
+      {framer && (
+        <PhotoFramer
+          img={framer.img}
+          initialFrame={framer.frame}
+          title={framer.title}
+          saving={saving}
+          error={framerError}
+          onSave={save}
+          onCancel={closeFramer}
+        />
+      )}
     </div>
   )
 }

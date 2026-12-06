@@ -23,6 +23,12 @@ export function splitPositions(raw) {
     .filter(Boolean)
 }
 
+// The first name, for the grey disc a person without a photo is shown as
+// (src/components/PersonDisc.jsx). "Dr." is dropped, as in initials().
+export function firstName(name) {
+  return String(name ?? '').replace(/^Dr\.\s*/, '').trim().split(/\s+/)[0] || ''
+}
+
 // Up to two initials for an avatar fallback. "Dr." is dropped so a patron
 // shows their name's initials rather than "DR".
 export function initials(name) {

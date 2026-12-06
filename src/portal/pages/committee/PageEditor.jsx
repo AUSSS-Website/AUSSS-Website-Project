@@ -294,35 +294,12 @@ export default function PageEditor({ committee, staticCommittee }) {
       <div className="grid gap-10 lg:grid-cols-[minmax(0,1fr)_22rem] lg:items-start">
         <div className="space-y-8">
           {/* Officer photo: the editor's own profile photo, so it is the same
-              picture on every page that names them. A photo set on this page
-              before that change still shows on the lead officer's card until
-              the holder chooses one; it can only be taken away from here. */}
+              picture on every page that names them. */}
           <Group
             label="Your photo"
             hint="This is your profile photo. Changing it here changes it on your profile and on every page of the website that shows you."
           >
             <ProfilePhoto onChange={() => setPeopleRev((n) => n + 1)} />
-            {photo && (
-              <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl bg-card px-4 py-3">
-                <img
-                  src={driveImg(photo)}
-                  alt=""
-                  referrerPolicy="no-referrer"
-                  className="h-10 w-10 shrink-0 rounded-full object-cover"
-                />
-                <p className="min-w-[12rem] flex-1 text-xs text-soft/60">
-                  An older photo saved on this page. It shows on the first officer’s card only
-                  while they have no profile photo.
-                </p>
-                <button
-                  type="button"
-                  onClick={() => patch({ photo: '' })}
-                  className={`${textActionCls} text-soft/55 hover:text-ink`}
-                >
-                  Remove it
-                </button>
-              </div>
-            )}
           </Group>
 
           {/* Tagline */}

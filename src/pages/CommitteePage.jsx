@@ -49,9 +49,8 @@ function CommitteeView({ c }) {
   const openCalls = calls[slugFor(c)] || []
   const tagline = ov.tagline || c.tagline
   // Whoever holds each officer position this term (name and photo from their
-  // profile), society.js as the fallback, and the officer photo set on the
-  // page editor applied to the lead officer.
-  const officers = committeeOfficers(c, people, ov.photo)
+  // profile), society.js's name as the fallback; no photo but their own.
+  const officers = committeeOfficers(c, people)
   // Members: section is opt-in. When enabled, the officer-managed list
   // replaces the static one; when explicitly disabled, no member cards show.
   const membersHidden = ov.membersEnabled === false

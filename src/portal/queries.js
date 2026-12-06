@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { supabase } from '../lib/supabase.js'
+import { frameSuffix } from '../lib/photoFrame.js'
 
 // Every PostgREST read/write the portal makes, plus the react-query hooks
 // around them. Keys include the uid so switching accounts never shows the
@@ -76,39 +77,90 @@ async function updateProfile(uid, patch) {
 
 // ---- the photo a person chooses ---------------------------------------------
 
-// Stored in the public `avatars` bucket under the person's own folder. The
-// profile keeps the object (photo_path) and the address every byline shows
-// (avatar_url). The previous photo is removed once the profile points at the
-// new one, so a failed save never leaves the profile without a picture.
+// Stored in the public `avatars` bucket under the person's own folder, which
+// holds two files at most:
+//
+//   the photo      the framed square every page shows (photo_path, and its
+//                  public address in avatar_url). Its name carries its frame
+//                  (src/lib/photoFrame.js), so Reframe opens where it was left.
+//   the original   the whole picture it was cut from, kept so the photo can be
+//                  reframed later. Its name is random and has nothing to do
+//                  with the photo's, so the photo's public address never leads
+//                  to it; only its owner can list the folder and find it.
+//
+// Photos chosen before reframing existed have no original: the photo itself
+// is the picture to reframe from, and stays as the original once reframed.
+//
+// Every change uploads the new files under new names (a year of caching means
+// a name is never reused), points the profile at them, and only then clears
+// the rest of the folder, so a failed save never leaves the profile without a
+// picture.
 const AVATARS = 'avatars'
 
-async function setProfilePhoto({ uid, blob, previousPath }) {
-  const path = `${uid}/${crypto.randomUUID()}.jpg`
-  const bucket = supabase.storage.from(AVATARS)
+async function upload(bucket, path, blob) {
   const { error } = await bucket.upload(path, blob, {
     contentType: 'image/jpeg',
     upsert: false,
     cacheControl: '31536000',
   })
   if (error) throw error
+}
+
+// Everything in the person's folder except the files named in `keep`.
+async function clearFolder(bucket, uid, keep = []) {
+  const { data, error } = await bucket.list(uid, { limit: 100 })
+  if (error || !data) return
+  const stale = data.map((o) => `${uid}/${o.name}`).filter((path) => !keep.includes(path))
+  if (stale.length) await bucket.remove(stale).catch(() => {})
+}
+
+// `photo` is the framed square and `frame` where it sits. `original` is a new
+// whole picture to keep; without one (a reframe), `keepOriginal` names the
+// one already kept.
+async function setProfilePhoto({ uid, photo, frame, original, keepOriginal }) {
+  const bucket = supabase.storage.from(AVATARS)
+  const photoPath = `${uid}/${crypto.randomUUID()}${frameSuffix(frame)}.jpg`
+  const originalPath = original ? `${uid}/${crypto.randomUUID()}.jpg` : keepOriginal || null
+  const added = []
   let row
   try {
+    if (original) {
+      await upload(bucket, originalPath, original)
+      added.push(originalPath)
+    }
+    await upload(bucket, photoPath, photo)
+    added.push(photoPath)
     row = await updateProfile(uid, {
-      photo_path: path,
-      avatar_url: bucket.getPublicUrl(path).data.publicUrl,
+      photo_path: photoPath,
+      avatar_url: bucket.getPublicUrl(photoPath).data.publicUrl,
     })
   } catch (err) {
-    await bucket.remove([path]).catch(() => {})
+    if (added.length) await bucket.remove(added).catch(() => {})
     throw err
   }
-  if (previousPath) await bucket.remove([previousPath]).catch(() => {})
+  await clearFolder(bucket, uid, [photoPath, originalPath].filter(Boolean))
   return row
 }
 
-// Back to the picture of the account they sign in with, when it has one.
-async function clearProfilePhoto({ uid, previousPath, fallbackUrl }) {
-  const row = await updateProfile(uid, { photo_path: null, avatar_url: fallbackUrl || null })
-  if (previousPath) await supabase.storage.from(AVATARS).remove([previousPath]).catch(() => {})
+// The whole picture the current photo was cut from, to reframe it: the kept
+// original, or the photo itself when it has none. { blob, path }.
+export async function fetchPhotoOriginal(uid, photoPath) {
+  const bucket = supabase.storage.from(AVATARS)
+  const { data: list, error: listError } = await bucket.list(uid, { limit: 100 })
+  if (listError) throw listError
+  const other = (list || []).map((o) => `${uid}/${o.name}`).find((path) => path !== photoPath)
+  const path = other || photoPath
+  const { data, error } = await bucket.download(path)
+  if (error) throw error
+  return { blob: data, path }
+}
+
+// No photo at all: the site shows them as a grey disc with their first name
+// (src/components/PersonDisc.jsx), never the picture of the account they sign
+// in with. The original goes with the photo.
+async function clearProfilePhoto({ uid }) {
+  const row = await updateProfile(uid, { photo_path: null, avatar_url: null })
+  await clearFolder(supabase.storage.from(AVATARS), uid)
   return row
 }
 

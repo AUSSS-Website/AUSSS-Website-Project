@@ -9,7 +9,6 @@
 export const executiveBoard = [
   {
     name: 'Amr Hesham',
-    photo: '/assets/team/amr-hesham.jpg',
     role: 'President',
     email: 'the.president.ausss@gmail.com',
     alias: 'president',
@@ -20,7 +19,6 @@ export const executiveBoard = [
   },
   {
     name: 'Sara Galal',
-    photo: '/assets/team/sara-galal.jpg',
     role: 'Vice President, Internal Affairs',
     email: 'vpi.ausss@gmail.com',
     alias: 'vpi',
@@ -30,7 +28,6 @@ export const executiveBoard = [
   },
   {
     name: 'Mark Karam',
-    photo: '/assets/team/mark-karam.jpg',
     role: 'Vice President, External Affairs',
     email: 'vpe.ausss@gmail.com',
     alias: 'vpe',
@@ -40,7 +37,6 @@ export const executiveBoard = [
   },
   {
     name: 'Alyaa Ashraf',
-    photo: '/assets/team/alyaa-ashraf.jpg',
     role: 'Secretary General',
     email: 'ausss.secgen@gmail.com',
     alias: 'secgen',
@@ -97,8 +93,8 @@ export const committees = [
     // (order here = display order). Single-officer ones use
     // `officer` (title) + `officerAbbr` + `holder` (the person).
     officers: [
-      { name: 'Reem Serry', abbr: 'LEO-Out', photo: '/assets/team/reem-serry.jpg', email: 'leolore.out.ausss@gmail.com', alias: 'leo-out' },
-      { name: 'Ahmed Abdelfatah', abbr: 'LEO-In', photo: '/assets/team/ahmed-abdelfatah.jpg', email: 'leolore.in.ausss@gmail.com', alias: 'leo-in' },
+      { name: 'Reem Serry', abbr: 'LEO-Out', email: 'leolore.out.ausss@gmail.com', alias: 'leo-out' },
+      { name: 'Ahmed Abdelfatah', abbr: 'LEO-In', email: 'leolore.in.ausss@gmail.com', alias: 'leo-in' },
     ],
     description:
       'Manages clinical clerkship exchanges and incoming/outgoing student logistics.',
@@ -146,7 +142,6 @@ export const committees = [
     holder: 'Hassan Haitham',
     email: 'loreausss@gmail.com',
     alias: 'lore',
-    photo: '/assets/team/hassan-haitham.jpg',
     tagline: 'Research clerkships across the world.',
     description:
       'Runs the IFMSA research exchange, placing students in international research clerkships, both incoming and outgoing.',
@@ -194,7 +189,6 @@ export const committees = [
     holder: 'Sama ElKady',
     email: 'ausss.lome@gmail.com',
     alias: 'lome',
-    photo: '/assets/team/sama-elkady.jpg',
     tagline: 'Students shaping medical education.',
     description:
       'Runs skills workshops, evidence-based medicine sessions, and curriculum advocacy.',
@@ -243,7 +237,6 @@ export const committees = [
     holder: 'Wafaa Rasool',
     email: 'lorpausss@gmail.com',
     alias: 'lorp',
-    photo: '/assets/team/wafaa-rasool.jpg',
     tagline: 'Medicine in the service of human rights and peace.',
     description: 'Advocates for ethics in medicine and humanitarian engagement.',
     about: [
@@ -291,7 +284,6 @@ export const committees = [
     holder: 'Shahi Ezzeldin',
     email: 'lpoausss@gmail.com',
     alias: 'lpo',
-    photo: '/assets/team/shahi-ezzeldin.jpg',
     tagline: 'Building healthier communities.',
     description:
       'Leads community screening campaigns and health-awareness initiatives.',
@@ -339,7 +331,6 @@ export const committees = [
     holder: 'Noha Khalil',
     email: 'loraausss@gmail.com',
     alias: 'lora',
-    photo: '/assets/team/noha-khalil.jpg',
     tagline: 'Peer education for sexual & reproductive health and rights.',
     description:
       'Delivers peer education on sexual & reproductive health and rights, including HIV & AIDS, gender, and bodily autonomy.',
@@ -365,7 +356,6 @@ export const committees = [
     holder: 'Amr Kamel',
     email: 'psddausss@gmail.com',
     alias: 'psdd',
-    photo: '/assets/team/amr-kamel.jpg',
     tagline: 'Quality and impact across every project.',
     description:
       'Oversees the project lifecycle, quality, and impact assessment across committees.',
@@ -389,7 +379,6 @@ export const committees = [
     holder: 'Ahmed Serry',
     email: 'aussspnsdd@gmail.com',
     alias: 'pnsdd',
-    photo: '/assets/team/ahmed-serry.jpg',
     tagline: 'The voice and visual identity of AUSSS.',
     description:
       'Drives AUSSS promotion and corporate identity, publications, promotional materials, social-media strategy, and the society’s official online platforms.',
@@ -413,7 +402,6 @@ export const committees = [
     holder: 'Ahmed Ezzat',
     email: 'aussscbsdd@gmail.com',
     alias: 'cbsdd',
-    photo: '/assets/team/ahmed-ezzat.jpg',
     tagline: 'Trainers, leaders and lifelong skills.',
     description:
       'Certifies trainers and runs leadership, soft-skill, and member development tracks.',
@@ -437,7 +425,6 @@ export const committees = [
     holder: 'Sayma Rahman',
     email: 'rsddausss@gmail.com',
     alias: 'rsdd',
-    photo: '/assets/team/sayma-rahman.jpg',
     tagline: 'Methodology, training and scientific output.',
     description:
       'Supports research methodology, training, and scientific output across the society.',

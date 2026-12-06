@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { initials, normalize, splitPositions } from './text.js'
+import { firstName, initials, normalize, splitPositions } from './text.js'
 
 describe('normalize', () => {
   it('strips accents, case and extra spaces', () => {
@@ -20,5 +20,15 @@ describe('initials', () => {
     expect(initials('Dr. Mona Hassan Ali')).toBe('MH')
     expect(initials('plato')).toBe('P')
     expect(initials('')).toBe('?')
+  })
+})
+
+describe('firstName', () => {
+  it('takes the first word, without a title', () => {
+    expect(firstName('Hassan Haitham')).toBe('Hassan')
+    expect(firstName('Dr. Amr Kamel')).toBe('Amr')
+    expect(firstName('  Sara  ')).toBe('Sara')
+    expect(firstName('')).toBe('')
+    expect(firstName(null)).toBe('')
   })
 })

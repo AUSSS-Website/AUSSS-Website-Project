@@ -1,5 +1,5 @@
 import { useBoard } from '../lib/people.js'
-import { initials } from '../lib/text.js'
+import PersonDisc from './PersonDisc.jsx'
 
 function Member({ m, size = 'md' }) {
   const ring =
@@ -39,20 +39,12 @@ function Member({ m, size = 'md' }) {
             : 'border-forest-600/10 bg-white text-forest-900 hover:border-medical/40 hover:shadow-xl hover:shadow-forest-900/5 dark:border-white/10 dark:bg-forest-900 dark:text-silver dark:hover:border-medical/40'
         }`}
       >
-        <div
-          className={`grid ${avatar} place-items-center overflow-hidden rounded-full bg-gradient-to-br from-forest to-forest-600 font-serif font-semibold text-silver ring-[3px] ${ring}`}
-        >
-          {m.photo ? (
-            <img
-              src={m.photo}
-              alt={m.name}
-              loading="lazy"
-              className="h-full w-full object-cover"
-            />
-          ) : (
-            initials(m.name)
-          )}
-        </div>
+        <PersonDisc
+          name={m.name}
+          src={m.photo}
+          alt={m.name}
+          className={`${avatar} font-serif ring-[3px] ${ring}`}
+        />
         <h3
           className={`heading-serif mt-[1.3125rem] text-[1.3125rem] ${
             m.tier === 'lead' ? 'text-ink' : 'text-forest dark:text-medical-light'
