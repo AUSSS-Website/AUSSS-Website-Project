@@ -47,4 +47,18 @@ describe('the gallery and its archive', () => {
     expect(trailFrom(currentAlbums(albums))).toHaveLength(1)
     expect(trailFrom(albums)).toHaveLength(4)
   })
+
+  it('draws up to 50 photos, each once, in a random order', () => {
+    const many = [
+      { photos: Array.from({ length: 40 }, (_, i) => ({ thumb: `a${i}` })) },
+      { photos: Array.from({ length: 40 }, (_, i) => ({ thumb: `b${i}` })) },
+    ]
+    const first = trailFrom(many)
+    expect(first).toHaveLength(50)
+    expect(new Set(first).size).toBe(50)
+    // Two draws of 50 from 80 in the same order: about one chance in 10^90.
+    expect(trailFrom(many)).not.toEqual(first)
+    // Fewer photos than 50: all of them.
+    expect(new Set(trailFrom([many[0]])).size).toBe(40)
+  })
 })
