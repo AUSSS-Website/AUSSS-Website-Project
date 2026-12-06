@@ -9,8 +9,9 @@ import siteContact from './schemas/siteContact.js'
 import homePage from './schemas/homePage.js'
 import ifmsaPage from './schemas/ifmsaPage.js'
 import constitutionDocuments from './schemas/constitutionDocuments.js'
+import exchangeTeam from './schemas/exchangeTeam.js'
 
-export const contentSchemas = [homePage, joinFaq, exchangeIncomings, exchangeOutgoings, ifmsaPage, constitutionDocuments, siteContact]
+export const contentSchemas = [homePage, joinFaq, exchangeIncomings, exchangeOutgoings, exchangeTeam, ifmsaPage, constitutionDocuments, siteContact]
 
 export function contentSchema(key) {
   return contentSchemas.find((s) => s.key === key) || null

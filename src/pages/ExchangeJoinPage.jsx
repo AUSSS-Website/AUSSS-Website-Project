@@ -1,8 +1,9 @@
 import { Link } from 'react-router-dom'
 import useReveal from '../hooks/useReveal.js'
 import usePageTitle from '../hooks/usePageTitle.js'
-import { exchange } from '../data/society.js'
 import RoleNode from '../components/RoleNode.jsx'
+import { useContentBlock } from '../lib/content.js'
+import teamSchema, { TEAM_COLOURS } from '../content/schemas/exchangeTeam.js'
 
 // /exchange/join, the recruitment page for the exchange team.
 //
@@ -12,6 +13,9 @@ import RoleNode from '../components/RoleNode.jsx'
 // on hover/focus (RoleNode), so the page stays a readable chart rather than
 // seven paragraphs.
 //
+// The positions are the block `exchange.team` (src/content/schemas/exchangeTeam.js),
+// edited from the portal: a tier with no positions is left out.
+//
 // Deliberately no application flow yet, the page shows the shape of the team
 // and what each seat does; joining gets its own treatment separately.
 export default function ExchangeJoinPage() {
@@ -20,7 +24,15 @@ export default function ExchangeJoinPage() {
     'The AUSSS exchange team: the LEO-In, LEO-Out and LORE officer roles, their assistants, and the contact persons who host every arrival.',
   )
   useReveal()
-  const { officers, assistants, contactPersons } = exchange.team
+  const doc = useContentBlock(teamSchema)
+  const officers = doc.officers.map((r) => ({
+    ...r,
+    committee: r.committee || 'SCOPE & SCORE',
+    color: TEAM_COLOURS[r.committee] || TEAM_COLOURS[''],
+  }))
+  const support = (r) => ({ ...r, color: TEAM_COLOURS[''] })
+  const assistants = doc.assistants.map(support)
+  const contacts = doc.contacts.map(support)
 
   return (
     <article className="bg-page">
@@ -58,38 +70,38 @@ export default function ExchangeJoinPage() {
             it for every card at once. */}
         <section className="reveal relative z-20 mx-auto max-w-5xl">
           <TierLabel>Officers</TierLabel>
-          <p className="mx-auto mt-3 max-w-xl text-center text-sm leading-relaxed text-soft/60">
-            Elected roles. Each one owns a direction of the programme outright.
-          </p>
+          <TierIntro>{doc.officersIntro}</TierIntro>
           <div className="mt-8 grid gap-5 lg:grid-cols-3">
-            {officers.map((r) => (
-              <RoleNode key={r.abbr} role={r} tier="officer" />
+            {officers.map((r, i) => (
+              <RoleNode key={`${i}-${r.abbr}`} role={r} tier="officer" />
             ))}
           </div>
 
-          <Connector />
+          {assistants.length > 0 && (
+            <>
+              <Connector />
+              <TierLabel>Assistants</TierLabel>
+              <TierIntro>{doc.assistantsIntro}</TierIntro>
+              <div className="mt-8 grid gap-5 lg:grid-cols-3">
+                {assistants.map((r, i) => (
+                  <RoleNode key={`${i}-${r.abbr}`} role={r} tier="assistant" />
+                ))}
+              </div>
+            </>
+          )}
 
-          <TierLabel>Assistants</TierLabel>
-          <p className="mx-auto mt-3 max-w-xl text-center text-sm leading-relaxed text-soft/60">
-            One for each side of the clinical programme. Both also support the
-            LORE, who runs research exchange in both directions.
-          </p>
-          <div className="mt-8 grid gap-5 lg:grid-cols-3">
-            {assistants.map((r) => (
-              <RoleNode key={r.abbr} role={r} tier="assistant" />
-            ))}
-          </div>
-
-          <Connector />
-
-          <TierLabel>Contact persons</TierLabel>
-          <p className="mx-auto mt-3 max-w-xl text-center text-sm leading-relaxed text-soft/60">
-            The team that is with our incoming students all month. Open to
-            any member each season, and where most people start.
-          </p>
-          <div className="mx-auto mt-8 max-w-xl">
-            <RoleNode role={contactPersons} tier="assistant" />
-          </div>
+          {contacts.length > 0 && (
+            <>
+              <Connector />
+              <TierLabel>Contact persons</TierLabel>
+              <TierIntro>{doc.contactsIntro}</TierIntro>
+              <div className="mx-auto mt-8 grid max-w-xl gap-5">
+                {contacts.map((r, i) => (
+                  <RoleNode key={`${i}-${r.abbr}`} role={r} tier="assistant" />
+                ))}
+              </div>
+            </>
+          )}
         </section>
 
         {/* ── Back out ──────────────────────────────────────────────────── */}
@@ -103,13 +115,13 @@ export default function ExchangeJoinPage() {
               to="/exchange/outgoings"
               className="inline-flex min-h-[44px] items-center gap-2 text-sm font-semibold text-accent transition-colors hover:text-ink"
             >
-              Outgoings instead
+              Outgoings
             </Link>
             <Link
               to="/exchange/incomings"
               className="inline-flex min-h-[44px] items-center gap-2 text-sm font-semibold text-accent transition-colors hover:text-ink"
             >
-              Incomings instead
+              Incomings
             </Link>
           </div>
         </section>
@@ -125,6 +137,15 @@ function TierLabel({ children }) {
       {children}
       <span className="h-px w-10 bg-medical/40" />
     </h2>
+  )
+}
+
+function TierIntro({ children }) {
+  if (!children) return null
+  return (
+    <p className="mx-auto mt-3 max-w-xl text-center text-sm leading-relaxed text-soft/60">
+      {children}
+    </p>
   )
 }
 
