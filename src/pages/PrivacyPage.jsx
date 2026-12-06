@@ -33,7 +33,7 @@ const privacySections = (domainEmails) => [
     body: [
       'You can read every public page without an account and without giving us any information.',
       'We do not use advertising cookies or trackers. Vercel Web Analytics counts page views without cookies and without identifying you.',
-      'If you wake or hide Dash, our mascot, your browser remembers that in its own storage. The choice is never sent to us.',
+      'If you hide Dash, our mascot, your browser remembers that in its own storage; if you wake him, it remembers that until you close the tab. The choice is never sent to us.',
       'Every page embeds a map from Google Maps in its footer, and the magazine page can embed an edition from Canva. When such an embed loads, that provider receives your browser request and may set its own cookies, under its own privacy policy.',
     ],
   },
