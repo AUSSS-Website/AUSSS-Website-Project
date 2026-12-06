@@ -2,9 +2,11 @@ import { useSyncExternalStore } from 'react'
 
 // Where this visitor has put Dash. Kept in this browser only (localStorage),
 // like the theme:
-//   'on'  he roams the page;
-//   'nap' the cross over him sent him to bed: he sleeps in the header until
-//         someone clicks him;
+//   'nap' he sleeps in the header until someone clicks him. Where he starts
+//         for a visitor with nothing saved, and where the cross over him
+//         sends him back to;
+//   'on'  woken by a click: he roams the page, on every page and visit
+//         after, until the cross sends him to bed again;
 //   'off' the footer's link sent him away altogether.
 // The footer's link and the cross set it, and Layout's slot and Dash read it.
 //
@@ -18,9 +20,9 @@ function readMode() {
   if (mode === null) {
     try {
       const saved = localStorage.getItem(STORAGE_KEY)
-      mode = saved === 'off' || saved === 'nap' ? saved : 'on'
+      mode = saved === 'off' || saved === 'on' ? saved : 'nap'
     } catch {
-      mode = 'on'
+      mode = 'nap'
     }
   }
   return mode
@@ -35,7 +37,8 @@ function subscribe(cb) {
 function setMode(next) {
   mode = next
   try {
-    if (next === 'on') localStorage.removeItem(STORAGE_KEY)
+    // Nothing saved means asleep in the header, so that is what is removed.
+    if (next === 'nap') localStorage.removeItem(STORAGE_KEY)
     else localStorage.setItem(STORAGE_KEY, next)
   } catch {
     /* the choice then lasts until the page is closed */
