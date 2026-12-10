@@ -17,6 +17,7 @@ import { mkdirSync, readdirSync, writeFileSync } from 'node:fs'
 import { committees } from '../../src/data/society.js'
 
 const DIR = '_source/Christmas tree'
+const LOGOS = '_source/media/logos/Divisions Logos-20260515T140643Z-3-001/Divisions Logos'
 const files = await Promise.all(readdirSync(DIR).map((f) => loadImage(`${DIR}/${f}`)))
 const treeImg = files.find((i) => i.height > i.width)
 const sheetImg = files.find((i) => i.width > i.height)
@@ -154,7 +155,17 @@ function recolour(box, hex) {
 const blue = sprites.find((s) => s.name === 'blue').box
 for (const c of committees) {
   if (sprites.some((s) => s.name === c.abbr)) continue
-  sprites.push({ name: c.abbr, box: { ...blue }, canvas: recolour(blue, c.color), k: 1 })
+  const canvas = recolour(blue, c.color)
+  // Its own logo in white on the glass, as the drawn baubles carry theirs.
+  const logo = await loadImage(`${LOGOS}/${c.abbr}/${c.abbr} White Logo Vertical.png`).catch(() => null)
+  if (logo) {
+    const g = canvas.getContext('2d')
+    const fit = Math.min((blue.w * 0.6) / logo.width, (blue.h * 0.5) / logo.height)
+    const w = logo.width * fit
+    const h = logo.height * fit
+    g.drawImage(logo, (blue.w - w) / 2, blue.h * 0.6 - h / 2, w, h)
+  } else console.warn(`no logo found for ${c.abbr}: its bauble stays plain`)
+  sprites.push({ name: c.abbr, box: { ...blue }, canvas, k: 1 })
 }
 
 // The atlas: sprites side by side in rows, at the tree's own scale.
