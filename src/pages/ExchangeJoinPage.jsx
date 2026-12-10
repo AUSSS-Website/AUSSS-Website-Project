@@ -4,6 +4,7 @@ import usePageTitle from '../hooks/usePageTitle.js'
 import RoleNode from '../components/RoleNode.jsx'
 import { useContentBlock } from '../lib/content.js'
 import teamSchema, { TEAM_COLOURS } from '../content/schemas/exchangeTeam.js'
+import Seasonal from '../components/christmas/Seasonal.jsx'
 
 // /exchange/join, the recruitment page for the exchange team.
 //
@@ -37,6 +38,7 @@ export default function ExchangeJoinPage() {
   return (
     <article className="bg-page">
       <header className="relative overflow-hidden pb-12 pt-32 sm:pt-40">
+        <Seasonal name="waxSeal" />
         <div
           className="absolute inset-0 opacity-[0.05]"
           style={{

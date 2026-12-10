@@ -9,6 +9,7 @@ import { usePublicEmail } from '../hooks/useSiteSettings.js'
 import { useContentBlock } from '../lib/content.js'
 import { documentFacts, downloadHref } from '../lib/documents.js'
 import constitutionDocuments, { AUSSS_FILE_NAME } from '../content/schemas/constitutionDocuments.js'
+import Seasonal from '../components/christmas/Seasonal.jsx'
 
 // The two documents, and the steps of "How it's amended" (drawn from the
 // society's document, with its section numbers), are the EB's to replace from
@@ -28,6 +29,7 @@ export default function ConstitutionPage() {
   return (
     <article className="bg-page">
       <header className="relative overflow-hidden pb-10 pt-32 sm:pt-40">
+        <Seasonal name="sprig" />
         <div
           className="absolute inset-0 opacity-[0.05]"
           style={{

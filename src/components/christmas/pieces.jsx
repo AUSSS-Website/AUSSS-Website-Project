@@ -7,3 +7,14 @@ export { default as shell } from './HolidayShell.jsx'
 export { default as navLights } from './NavLights.jsx'
 export { default as footerGarland } from './FooterGarland.jsx'
 export { default as tree } from './TreeBand.jsx'
+export {
+  sprig,
+  heroFlourish,
+  hangingBauble,
+  waxSeal,
+  ribbonTag,
+  cartFlourish,
+  upcomingStar,
+  bookmark,
+  quizUnwrap,
+} from './accents/accents.jsx'

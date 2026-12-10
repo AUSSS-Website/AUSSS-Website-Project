@@ -176,5 +176,26 @@ if (what === 'tree') {
   }
 }
 
+
+if (what === 'pages') {
+  const routes = ['/', '/committees/scope', '/committees/scome', '/committees/rsd', '/exchange/outgoings', '/exchange/join', '/merch', '/gallery', '/events', '/magazine', '/sorting', '/members', '/contact', '/constitution']
+  const only = process.argv[3]
+  for (const theme of ['light', 'dark']) {
+    for (const [w, h] of [[390, 844], [820, 1100], [1440, 900]]) {
+      const page = await open(w, h, { theme, holiday: true })
+      for (const path of routes) {
+        if (only && !path.startsWith(only)) continue
+        await page.goto(BASE + path, { waitUntil: 'networkidle' })
+        await page.waitForTimeout(1600)
+        const name = path === '/' ? 'home' : path.slice(1).replace(/\//g, '-')
+        await page.screenshot({ path: `${OUT}/page-${theme}-${w}-${name}.png` })
+        const over = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
+        if (over > 0) problems.push(`${name} ${theme} ${w}: page is ${over}px wider than the screen`)
+      }
+      await page.context().close()
+    }
+  }
+}
+
 await browser.close()
 console.log(problems.length ? problems.join('\n') : 'no problems')

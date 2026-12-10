@@ -8,6 +8,7 @@ import { useContentBlock } from '../lib/content.js'
 import siteContact from '../content/schemas/siteContact.js'
 import { SocialCards } from '../components/ContactDetails.jsx'
 import Button from '../components/ui/Button.jsx'
+import Seasonal from '../components/christmas/Seasonal.jsx'
 
 const isSupport = (g) => /support|division|psd|pnsd|cbsd/i.test(g || '')
 
@@ -91,6 +92,7 @@ export default function ContactPage() {
   return (
     <article className="bg-page">
       <header className="relative overflow-hidden pb-16 pt-32 sm:pt-40">
+        <Seasonal name="sprig" />
         <div className="container-prose relative text-center">
           <span className="eyebrow justify-center">
             <span className="h-px w-8 bg-medical" />

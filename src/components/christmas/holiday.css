@@ -38,6 +38,10 @@ html[data-holiday='leaving'] .hol-piece {
   pointer-events: none;
   --hol-delay: 350ms;
 }
+/* The few flakes nearest the lens fall in front of the page, under the bar. */
+.hol-snow--front {
+  z-index: 45;
+}
 /* A page wrapper that paints the page's own colour again would hide the snow:
    the colour is already under it (Layout's root), so it lets go of it here.
    Sunk bands, cards and panels keep their fill, and no snow falls behind text
@@ -177,5 +181,289 @@ html[data-holiday] #home > .bg-gradient-to-b {
 @media (prefers-reduced-motion: reduce) {
   .hol-tree__tip {
     transition: none;
+  }
+}
+
+/* --- One accent per page (accents/accents.jsx) ----------------------------- */
+
+.hol-spark {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  border-radius: 50%;
+  pointer-events: none;
+  z-index: 5;
+}
+
+/* A divider of fir under a page's heading, at the foot of its header. */
+.hol-sprig {
+  position: absolute;
+  left: 50%;
+  bottom: 0.6rem;
+  width: 7.75rem;
+  margin-left: -3.875rem;
+  pointer-events: none;
+  --hol-delay: 450ms;
+}
+
+/* Home: sprigs tucked behind the anniversary badge's two ends. */
+.hol-flourish {
+  position: absolute;
+  top: -0.95rem;
+  width: 3.4rem;
+  pointer-events: none;
+  --hol-delay: 500ms;
+}
+.hol-flourish--l {
+  left: -1.5rem;
+  transform: rotate(-14deg);
+}
+.hol-flourish--r {
+  right: -1.5rem;
+  transform: rotate(14deg);
+}
+
+/* Home: candlelight round a card under the pointer. */
+html[data-holiday] #board .reveal > :is(article, a):hover,
+html[data-holiday] #officials a.group:hover,
+html[data-holiday] #officials a.group:focus-visible {
+  box-shadow:
+    0 0 0 1px rgb(245 176 65 / 0.5),
+    0 0 26px -2px rgb(245 176 65 / 0.36),
+    0 18px 44px -18px rgb(245 176 65 / 0.4);
+}
+
+/* Committee pages: the bauble hangs from under the bar, left of the logo on a
+   phone (the link above the logo fills the right) and to the right from there. */
+.hol-hang {
+  position: absolute;
+  top: 6rem;
+  left: 0.5rem;
+  width: 3.4rem;
+  overflow: visible;
+  pointer-events: none;
+  --hol-delay: 400ms;
+}
+.hol-hang__swing {
+  pointer-events: auto;
+  cursor: grab;
+  filter: drop-shadow(1px 4px 4px rgb(0 0 0 / 0.28));
+}
+@media (min-width: 640px) {
+  .hol-hang {
+    left: auto;
+    right: 13%;
+    width: 5rem;
+  }
+}
+
+/* Exchange pages: the seal, tipped on the paper; it rights itself a little
+   and catches the light under the pointer. */
+.hol-seal {
+  position: absolute;
+  top: 6.9rem;
+  left: 0.75rem;
+  width: 3.6rem;
+  transform: rotate(-12deg);
+  filter: drop-shadow(1px 3px 3px rgb(40 4 12 / 0.35));
+  transition: transform 500ms cubic-bezier(0.2, 1.3, 0.4, 1), filter 300ms ease-out;
+  --hol-delay: 400ms;
+}
+.hol-seal svg {
+  display: block;
+  overflow: visible;
+}
+.hol-seal__shine {
+  opacity: 0.16;
+  transition: opacity 300ms ease-out, transform 500ms ease-out;
+  transform-origin: center;
+}
+@media (min-width: 640px) {
+  .hol-seal {
+    top: 9.5rem;
+    left: auto;
+    right: 11%;
+    width: 6.25rem;
+  }
+}
+@media (hover: hover) {
+  .hol-seal:hover {
+    transform: rotate(-4deg) scale(1.04);
+    filter: drop-shadow(2px 7px 7px rgb(40 4 12 / 0.34));
+  }
+  .hol-seal:hover .hol-seal__shine {
+    opacity: 0.5;
+    transform: rotate(26deg);
+  }
+}
+
+/* Merch: satin across the corner of a card's picture. */
+.hol-tag {
+  position: absolute;
+  top: 1.15rem;
+  right: -2.6rem;
+  z-index: 1;
+  width: 9rem;
+  transform: rotate(45deg);
+  padding: 0.3rem 0;
+  background: linear-gradient(180deg, #b02a43 0%, #9b1b30 45%, #6e0d1e 100%);
+  box-shadow: 0 2px 6px rgb(40 4 12 / 0.35);
+  color: #fff3cf;
+  font-size: 0.5625rem;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  line-height: 1;
+  text-align: center;
+  text-transform: uppercase;
+  pointer-events: none;
+}
+.hol-tag::before,
+.hol-tag::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  border-top: 1px dashed rgb(232 200 120 / 0.85);
+}
+.hol-tag::before {
+  top: 2px;
+}
+.hol-tag::after {
+  bottom: 2px;
+}
+
+/* Cart drawer: a sprig after the heading. */
+.hol-cart {
+  position: relative;
+  display: inline-block;
+  width: 2.6rem;
+  margin-left: 0.5rem;
+  vertical-align: -0.2em;
+}
+.hol-cart svg {
+  display: block;
+}
+
+/* Events: a star on the picture of what is still to come. */
+.hol-upstar {
+  position: absolute;
+  top: 0.6rem;
+  right: 0.6rem;
+  width: 1.5rem;
+  height: 1.5rem;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgb(245 176 65 / 0.55) 0%, rgb(245 176 65 / 0.18) 45%, rgb(245 176 65 / 0) 70%);
+  filter: drop-shadow(0 0 4px rgb(245 176 65 / 0.8));
+  pointer-events: none;
+}
+.hol-upstar svg {
+  display: block;
+}
+
+/* Magazine: the bookmark dips when the cover is under the pointer. */
+.hol-bookmark {
+  position: absolute;
+  top: -2px;
+  right: 14%;
+  width: 0.85rem;
+  filter: drop-shadow(0 2px 2px rgb(0 0 0 / 0.3));
+  transition: transform 420ms cubic-bezier(0.2, 1.5, 0.4, 1);
+  pointer-events: none;
+}
+@media (hover: hover) {
+  .hol-cover:hover .hol-bookmark {
+    transform: translateY(5px);
+  }
+}
+
+/* Gallery: a photo pinned to a lit string leans a little under the pointer. */
+html[data-holiday] .hol-pin {
+  transition: transform 420ms cubic-bezier(0.2, 1.3, 0.4, 1), box-shadow 300ms ease-out;
+  border-radius: 0.9rem;
+}
+@media (hover: hover) {
+  html[data-holiday] .hol-pin:hover {
+    transform: rotate(-1.4deg) translateY(-3px);
+    box-shadow:
+      0 0 0 1px rgb(245 176 65 / 0.55),
+      0 0 24px -2px rgb(245 176 65 / 0.4);
+  }
+  html[data-holiday] .hol-pin:nth-child(even):hover {
+    transform: rotate(1.4deg) translateY(-3px);
+  }
+}
+
+/* Sorting quiz: two bands of satin over the result's badge fall away, and the
+   sparks follow (accents.jsx). */
+.hol-unwrap {
+  position: absolute;
+  inset: -8px;
+  z-index: 3;
+  pointer-events: none;
+}
+.hol-unwrap__band {
+  position: absolute;
+  background: linear-gradient(180deg, #b02a43, #9b1b30 45%, #6e0d1e);
+  box-shadow: 0 2px 5px rgb(40 4 12 / 0.35);
+}
+.hol-unwrap__band--h {
+  left: 0;
+  right: 0;
+  top: calc(50% - 9px);
+  height: 18px;
+  transform-origin: 0 50%;
+  animation: hol-unwrap-h 620ms 200ms cubic-bezier(0.6, 0, 0.3, 1) both;
+}
+.hol-unwrap__band--v {
+  top: 0;
+  bottom: 0;
+  left: calc(50% - 9px);
+  width: 18px;
+  background: linear-gradient(90deg, #6e0d1e, #b02a43 45%, #9b1b30);
+  transform-origin: 50% 100%;
+  animation: hol-unwrap-v 620ms 260ms cubic-bezier(0.6, 0, 0.3, 1) both;
+}
+.hol-unwrap__knot {
+  position: absolute;
+  left: calc(50% - 11px);
+  top: calc(50% - 11px);
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+  background: radial-gradient(circle at 35% 30%, #fff3cf, #c9a24d 55%, #8a6a22);
+  animation: hol-unwrap-knot 420ms 120ms cubic-bezier(0.5, 0, 0.8, 0.4) both;
+}
+@keyframes hol-unwrap-h {
+  to {
+    transform: scaleX(0);
+    opacity: 0.4;
+  }
+}
+@keyframes hol-unwrap-v {
+  to {
+    transform: scaleY(0);
+    opacity: 0.4;
+  }
+}
+@keyframes hol-unwrap-knot {
+  to {
+    transform: translateY(46px) rotate(50deg) scale(0.4);
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hol-unwrap {
+    display: none;
+  }
+  .hol-seal,
+  .hol-seal__shine,
+  .hol-bookmark,
+  html[data-holiday] .hol-pin {
+    transition: none;
+  }
+  html[data-holiday] .hol-pin:hover,
+  .hol-seal:hover {
+    transform: none;
   }
 }

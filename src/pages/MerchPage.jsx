@@ -7,6 +7,7 @@ import { merchPages, merchPdf } from '../data/merch.js'
 import { useMerchCatalogue } from '../lib/merch.js'
 import { pressCls } from '../lib/motion.js'
 import ProductCard from '../components/ProductCard.jsx'
+import Seasonal from '../components/christmas/Seasonal.jsx'
 
 // The top offset of each desktop booklet column: alternate columns drop, so
 // the four columns keep the two-column zigzag's stagger.
@@ -378,7 +379,7 @@ export default function MerchPage() {
             <div className="flex flex-col gap-3">
               {availableProducts.map((p, idx) =>
                 idx % 2 === 0 ? (
-                  <ProductCard key={p.id} product={p} onOpenSizeChart={setChartFor} />
+                  <ProductCard key={p.id} product={p} onOpenSizeChart={setChartFor} featured={idx === 0} />
                 ) : null,
               )}
             </div>
@@ -393,11 +394,12 @@ export default function MerchPage() {
 
           {/* Desktop: even grid. */}
           <div className="hidden gap-6 sm:grid sm:grid-cols-2 lg:grid-cols-3">
-            {availableProducts.map((p) => (
+            {availableProducts.map((p, idx) => (
               <ProductCard
                 key={p.id}
                 product={p}
                 onOpenSizeChart={setChartFor}
+                featured={idx === 0}
               />
             ))}
           </div>

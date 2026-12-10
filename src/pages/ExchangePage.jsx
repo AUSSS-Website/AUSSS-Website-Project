@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom'
 import useReveal from '../hooks/useReveal.js'
 import usePageTitle from '../hooks/usePageTitle.js'
 import { exchange } from '../data/society.js'
+import Seasonal from '../components/christmas/Seasonal.jsx'
 
 // /exchange is a chooser, not a page about exchange. The navbar's Exchange menu
 // offers the same three routes directly, so anyone landing here arrived from a
@@ -29,6 +30,7 @@ export default function ExchangePage() {
   return (
     <article className="flex min-h-svh flex-col bg-page">
       <header className="relative overflow-hidden pt-32 sm:pt-40">
+        <Seasonal name="waxSeal" />
         <div
           className="absolute inset-0 opacity-[0.05]"
           style={{

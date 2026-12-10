@@ -5,6 +5,7 @@ import { dateTile, eventWhen } from '../lib/eventTime.js'
 import { upcomingEvents, useEvents } from '../lib/events.js'
 import { pressCls } from '../lib/motion.js'
 import { SectionLabel } from './committeeUi.jsx'
+import Seasonal from './christmas/Seasonal.jsx'
 
 // The pieces every list of events shares: the card (on /events, the archive,
 // the home page and the committee pages), and the two "coming up" sections.
@@ -65,12 +66,13 @@ export default function EventCard({ ev, past = false, headingLevel = 3 }) {
               past ? 'grayscale-[35%]' : ''
             }`}
           />
+          {!past && <Seasonal name="upcomingStar" />}
         </div>
       ) : (
         // No picture: the organiser's logo on its own tint, so a row of cards
         // keeps one shape.
         <div
-          className={`grid aspect-[16/9] place-items-center ${tint ? '' : 'bg-medical/10'}`}
+          className={`relative grid aspect-[16/9] place-items-center ${tint ? '' : 'bg-medical/10'}`}
           style={tint ? { background: tint } : undefined}
           aria-hidden="true"
         >
