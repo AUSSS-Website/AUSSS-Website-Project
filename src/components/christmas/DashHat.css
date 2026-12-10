@@ -1,0 +1,66 @@
+/* Where Dash's hat sits (DashHat.jsx), per row of his sheet. `--hx` and `--hy`
+   are the hat's centre in his cell's own pixels (92 by 74), measured off the
+   drawing; `--dash-s` is the size he is drawn at, set by Dash.jsx. */
+.dash-hat {
+  --hx: 46.5;
+  --hy: 30;
+  --hr: 0deg;
+  position: absolute;
+  left: calc(var(--dash-s, 1) * (var(--hx) - 7.5) * 1px);
+  top: calc(var(--dash-s, 1) * (var(--hy) - 6) * 1px);
+  width: calc(var(--dash-s, 1) * 15px);
+  height: calc(var(--dash-s, 1) * 12px);
+  transform: rotate(var(--hr));
+  pointer-events: none;
+  image-rendering: pixelated;
+  animation: dash-hat-on 420ms cubic-bezier(0.2, 1.5, 0.4, 1) both;
+}
+@keyframes dash-hat-on {
+  from {
+    opacity: 0;
+    translate: 0 calc(var(--dash-s, 1) * -10px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .dash-hat {
+    animation: none;
+  }
+}
+
+/* Facing the reader: on his crown, behind the eyes. */
+.dash-layer[data-row='walkDown'] .dash-hat {
+  --hx: 46.5;
+  --hy: 31;
+}
+.dash-layer[data-row='idle'] .dash-hat,
+.dash-layer[data-row='blink'] .dash-hat {
+  --hx: 46.5;
+  --hy: 30;
+}
+/* Walking away: the back of his head, at the top of the cell. */
+.dash-layer[data-row='walkUp'] .dash-hat {
+  --hx: 47;
+  --hy: 13;
+}
+/* Side on: the top of his head, tipped back a little. */
+.dash-layer[data-row='walkRight'] .dash-hat {
+  --hx: 65;
+  --hy: 21.5;
+  --hr: 6deg;
+}
+/* Curled up asleep, head to the left. */
+.dash-layer[data-row='sleep'] .dash-hat {
+  --hx: 34;
+  --hy: 21.5;
+  --hr: 8deg;
+}
+.dash-layer[data-row='walkDownRight'] .dash-hat {
+  --hx: 38.5;
+  --hy: 32.5;
+  --hr: -45deg;
+}
+.dash-layer[data-row='walkUpRight'] .dash-hat {
+  --hx: 74.5;
+  --hy: 19.5;
+  --hr: 45deg;
+}

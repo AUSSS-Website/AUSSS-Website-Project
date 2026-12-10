@@ -29,6 +29,7 @@
 
 .dash-sprite {
   display: block;
+  position: relative; /* his winter hat is placed inside him (christmas/DashHat.css) */
   background-repeat: no-repeat;
   image-rendering: pixelated;
   pointer-events: auto;

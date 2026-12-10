@@ -1,5 +1,7 @@
 import { useEffect, useRef } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
+import { useHolidayActive } from '../lib/holiday.js'
+import DashHat from './christmas/DashHat.jsx'
 import './Dash.css'
 import { DASH_SHEET } from '../lib/dashSheet.js'
 import {
@@ -169,6 +171,7 @@ const CLICKABLE =
   'a[href],button,input,select,textarea,label,summary,iframe,[role="button"],[role="link"],[role="tab"],[role="switch"],[role="checkbox"]'
 
 export default function Dash() {
+  const holiday = useHolidayActive()
   const navigate = useNavigate()
   const navigateRef = useRef(navigate)
   navigateRef.current = navigate
@@ -1024,7 +1027,9 @@ export default function Dash() {
       <div ref={markRef} className="dash-mark" data-open="false" />
       <div ref={moverRef} className="dash-mover">
         <div ref={hopRef} className="dash-hop">
-          <div ref={spriteRef} className="dash-sprite" />
+          {/* His winter hat, while the holiday theme is on. React owns the child
+              and the loop owns the sprite's styles; neither touches the other. */}
+          <div ref={spriteRef} className="dash-sprite">{holiday && <DashHat />}</div>
         </div>
         <button
           type="button"

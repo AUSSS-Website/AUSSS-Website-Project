@@ -98,5 +98,60 @@ if (what === 'ribbon') {
   }
 }
 
+
+if (what === 'shell') {
+  for (const theme of ['light', 'dark']) {
+    for (const [w, h] of [[375, 720], [820, 900], [1440, 900]]) {
+      const page = await open(w, h, { theme, holiday: true })
+      await page.goto(BASE + '/', { waitUntil: 'networkidle' })
+      await page.waitForTimeout(3500)
+      await page.screenshot({ path: `${OUT}/shell-${theme}-${w}-home.png` })
+      if (w === 1440) {
+        await page.screenshot({ path: `${OUT}/shell-${theme}-bar.png`, clip: { x: 700, y: 60, width: 740, height: 150 } })
+        const nap = await page.locator('.dash-sprite').boundingBox()
+        if (nap) await page.screenshot({ path: `${OUT}/shell-${theme}-dash-nap.png`, clip: { x: nap.x - 20, y: nap.y - 20, width: nap.width + 40, height: nap.height + 40 } })
+      }
+      await page.goto(BASE + '/committees/scome', { waitUntil: 'networkidle' })
+      await page.waitForTimeout(2500)
+      await page.screenshot({ path: `${OUT}/shell-${theme}-${w}-scome.png` })
+      await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight))
+      await page.waitForTimeout(1200)
+      await page.screenshot({ path: `${OUT}/shell-${theme}-${w}-footer.png` })
+      const over = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
+      if (over > 0) problems.push(`shell ${theme} ${w}: page is ${over}px wider than the screen`)
+      await page.context().close()
+    }
+  }
+}
+
+// Dash awake, in each of his poses, with his hat: his loop is not driven here;
+// the row is forced on a still sprite so every pose can be looked at.
+if (what === 'hat') {
+  const page = await open(900, 700, { theme: 'light', holiday: true, scale: 3 })
+  await page.goto(BASE + '/privacy', { waitUntil: 'networkidle' })
+  await page.waitForSelector('.dash-hat')
+  const rows = ['walkDown', 'walkUp', 'walkRight', 'idle', 'sleep', 'blink', 'walkDownRight', 'walkUpRight']
+  await page.evaluate((rows) => {
+    const src = getComputedStyle(document.querySelector('.dash-sprite')).backgroundImage
+    const hat = document.querySelector('.dash-hat').outerHTML
+    const box = document.createElement('div')
+    box.style.cssText = 'position:fixed;inset:0;z-index:999;background:#fff;display:flex;flex-wrap:wrap;gap:10px;padding:20px;--dash-s:2'
+    rows.forEach((row, r) => {
+      for (const flip of [false, true]) {
+        const layer = document.createElement('div')
+        layer.className = 'dash-layer'
+        layer.dataset.row = row
+        layer.style.cssText = 'position:static;opacity:1;overflow:visible;width:184px;height:148px'
+        layer.innerHTML = `<div class="dash-sprite" style="width:184px;height:148px;background-image:${src.replace(/"/g, "'")};background-size:1472px 1184px;background-position:0 ${-r * 148}px;${flip ? 'transform:scaleX(-1)' : ''}">${hat}</div>`
+        box.appendChild(layer)
+      }
+    })
+    document.body.appendChild(box)
+  }, rows)
+  await page.waitForTimeout(700)
+  await page.screenshot({ path: `${OUT}/dash-hat-poses.png`, clip: { x: 0, y: 0, width: 900, height: 700 } })
+  await page.context().close()
+}
+
 await browser.close()
 console.log(problems.length ? problems.join('\n') : 'no problems')

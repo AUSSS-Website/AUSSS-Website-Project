@@ -1,0 +1,120 @@
+/* The holiday theme's styles (src/components/christmas). All of it hangs from
+   the mark the shell puts on <html> while the theme is on, so none of it
+   applies to the plain site. This file is part of the seasonal chunk. */
+
+html[data-holiday] {
+  /* Warm light: tungsten on the dark theme, a deeper amber on the light one,
+     where a pale glow would be lost on the white page. */
+  --hol-glow: #f5b041;
+}
+html.dark[data-holiday] {
+  --hol-glow: #ffe1a0;
+}
+
+/* Every piece fades in when the ribbon is pulled and out when it is packed
+   away. `--hol-delay` staggers the arrival. */
+.hol-piece {
+  animation: hol-in 700ms cubic-bezier(0.2, 0, 0, 1) both;
+  animation-delay: var(--hol-delay, 0ms);
+  transition: opacity 420ms ease-out;
+}
+html[data-holiday='leaving'] .hol-piece {
+  opacity: 0;
+}
+@keyframes hol-in {
+  from {
+    opacity: 0;
+  }
+}
+
+/* --- Snow, behind the page ------------------------------------------------ */
+
+.hol-snow {
+  position: fixed;
+  inset: 0;
+  z-index: -10;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  --hol-delay: 350ms;
+}
+/* A page wrapper that paints the page's own colour again would hide the snow:
+   the colour is already under it (Layout's root), so it lets go of it here.
+   Sunk bands, cards and panels keep their fill, and no snow falls behind text
+   there. */
+html[data-holiday] main .bg-page {
+  background-color: transparent;
+}
+/* The home hero's backdrop steps behind the snow instead of over it. */
+html[data-holiday] #home > .bg-gradient-to-b {
+  z-index: -20;
+}
+@media (prefers-contrast: more) {
+  .hol-snow {
+    display: none;
+  }
+}
+
+/* --- Fairy lights under the bar ------------------------------------------- */
+
+.hol-lights {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  right: 0;
+  height: 46px;
+  margin-top: -1px;
+  pointer-events: none;
+  transition: opacity 180ms ease-out, visibility 180ms;
+}
+.hol-lights.is-hidden {
+  opacity: 0;
+  visibility: hidden;
+}
+.hol-lights svg {
+  display: block;
+  overflow: visible;
+}
+.hol-bulb__hit {
+  pointer-events: auto;
+  cursor: pointer;
+}
+.hol-lights.is-hidden .hol-bulb__hit {
+  pointer-events: none;
+}
+/* On, one after another from the right; a clicked bulb fades at once. */
+.hol-bulb__lit {
+  opacity: 0;
+  transition: opacity 520ms ease-out;
+}
+.hol-lights[data-lit='true'] .hol-bulb__lit {
+  opacity: 1;
+  transition-delay: calc(var(--i) * 42ms);
+}
+.hol-lights[data-lit='true'] .hol-bulb[data-off] .hol-bulb__lit {
+  opacity: 0;
+  transition-delay: 0ms;
+}
+.hol-lights[data-lit='true'] .hol-bulb:not([data-off]):active .hol-bulb__lit {
+  transition-delay: 0ms;
+}
+
+/* --- Garland along the footer --------------------------------------------- */
+
+.hol-garland {
+  position: absolute;
+  top: -3px;
+  left: 0;
+  pointer-events: none;
+  --hol-delay: 500ms;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hol-piece {
+    animation: none;
+    transition: none;
+  }
+  .hol-bulb__lit {
+    transition: none !important;
+  }
+}

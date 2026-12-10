@@ -9,6 +9,7 @@ import { committees, slugFor } from '../data/society.js'
 import { pressCls } from '../lib/motion.js'
 import { lockPageScroll } from './ScrollManager.jsx'
 import RibbonPull from './christmas/RibbonPull.jsx'
+import Seasonal from './christmas/Seasonal.jsx'
 
 // `to` may be a route ("/ifmsa") or a home-section hash ("/#about").
 // A `groups` array turns the item into a menu instead of a link, its links in
@@ -483,6 +484,7 @@ export default function Navbar() {
           nav on purpose: Dash takes every control inside the nav as a place he
           cannot lie. The open mobile menu drops from the same edge, so the
           ribbon steps aside for it. */}
+      <Seasonal name="navLights" hidden={open} />
       <RibbonPull hidden={open} />
 
       {/* Mobile menu. It hangs under the bar and opens with a short fade and
