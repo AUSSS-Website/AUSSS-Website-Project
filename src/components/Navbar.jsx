@@ -8,6 +8,7 @@ import { useOrderSectionInView } from '../lib/orderSectionView.js'
 import { committees, slugFor } from '../data/society.js'
 import { pressCls } from '../lib/motion.js'
 import { lockPageScroll } from './ScrollManager.jsx'
+import RibbonPull from './christmas/RibbonPull.jsx'
 
 // `to` may be a route ("/ifmsa") or a home-section hash ("/#about").
 // A `groups` array turns the item into a menu instead of a link, its links in
@@ -477,6 +478,12 @@ export default function Navbar() {
         </button>
         </div>
       </nav>
+
+      {/* The holiday ribbon hangs from the bar's bottom edge. It is outside the
+          nav on purpose: Dash takes every control inside the nav as a place he
+          cannot lie. The open mobile menu drops from the same edge, so the
+          ribbon steps aside for it. */}
+      <RibbonPull hidden={open} />
 
       {/* Mobile menu. It hangs under the bar and opens with a short fade and
           an 8px drop from it (opacity and transform only, so nothing is laid

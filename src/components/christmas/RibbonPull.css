@@ -1,0 +1,158 @@
+/* The holiday ribbon (RibbonPull.jsx). It hangs from the bar's bottom edge at
+   the far right, under the bar's own controls, so it never sits on one. */
+
+.ribbon-pull {
+  --rb-w: 22px; /* the ribbon's width; every other size follows it */
+  position: absolute;
+  top: 100%;
+  right: 0;
+  transition: opacity 180ms ease-out, visibility 180ms;
+}
+.ribbon-pull.is-hidden {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+@media (min-width: 1024px) {
+  .ribbon-pull {
+    --rb-w: 30px;
+    right: 1rem;
+  }
+}
+
+/* The button is the ribbon's 44px target. On a phone it reaches the screen's
+   edge and the ribbon hangs at its right; from the desktop bar up it is
+   centred. Dragging it down must not scroll the page. */
+.ribbon-pull__btn {
+  --pull: 0;
+  position: relative;
+  display: block;
+  width: 44px;
+  height: calc(var(--rb-w) * 3.9);
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: grab;
+  touch-action: none;
+  -webkit-tap-highlight-color: transparent;
+  border-radius: 6px;
+}
+.ribbon-pull__btn:active {
+  cursor: grabbing;
+}
+.ribbon-pull__btn:focus-visible {
+  outline: 2px solid #5b8db8;
+  outline-offset: 2px;
+}
+
+.ribbon-pull__swing,
+.ribbon-pull__clasp {
+  position: absolute;
+  top: 0;
+  right: 3px;
+  width: var(--rb-w);
+}
+@media (min-width: 1024px) {
+  .ribbon-pull__swing,
+  .ribbon-pull__clasp {
+    right: calc((44px - var(--rb-w)) / 2);
+  }
+}
+
+.ribbon-pull__swing {
+  display: block;
+  height: 100%;
+  transform-origin: 50% 0;
+  /* The shadow falls further and softer the further the ribbon is drawn. */
+  filter: drop-shadow(
+    calc(1px + var(--pull) * 0.03px) calc(2px + var(--pull) * 0.09px) calc(2.5px + var(--pull) * 0.07px)
+      rgb(40 4 12 / 0.34)
+  );
+}
+
+/* Only the top is cut off: the length waiting behind the clasp. The bell and
+   the sway are free to leave the box on the other three sides. */
+.ribbon-pull__clip {
+  display: block;
+  position: absolute;
+  inset: 0;
+  clip-path: inset(0 -60px -400px -60px);
+}
+
+/* 270 units long on a 40-unit width. The top 120 wait behind the clasp. */
+.ribbon-pull__ribbon {
+  position: absolute;
+  left: 0;
+  top: calc(var(--rb-w) * -3);
+  width: var(--rb-w);
+  height: calc(var(--rb-w) * 6.75);
+  overflow: visible;
+  will-change: transform;
+}
+
+.ribbon-pull__clasp {
+  height: calc(var(--rb-w) * 0.35);
+  overflow: visible;
+  pointer-events: none;
+}
+
+/* Past the catch: the bell glints and gives a small start. */
+.ribbon-pull__glint {
+  opacity: 0;
+  transform-box: fill-box;
+  transform-origin: center;
+  transform: scale(0.3) rotate(-20deg);
+  transition: opacity 160ms ease-out, transform 260ms cubic-bezier(0.2, 1.4, 0.4, 1);
+}
+.ribbon-pull__bell {
+  transform-box: fill-box;
+  transform-origin: 50% 0;
+  transition: transform 220ms cubic-bezier(0.2, 1.6, 0.4, 1);
+}
+.ribbon-pull__btn[data-armed='true'] .ribbon-pull__glint {
+  opacity: 0.95;
+  transform: scale(1) rotate(0deg);
+}
+.ribbon-pull__btn[data-armed='true'] .ribbon-pull__bell {
+  transform: scale(1.08);
+}
+
+/* The hint, to the left of the ribbon: on hover where there is a pointer, and
+   for the keyboard's focus. */
+.ribbon-pull__tip {
+  position: absolute;
+  top: calc(var(--rb-w) * 1.1);
+  right: calc(100% + 6px);
+  padding: 0.4rem 0.7rem;
+  border-radius: 999px;
+  background: rgb(var(--c-ink) / 0.92);
+  color: rgb(var(--c-page));
+  font-size: 0.6875rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  line-height: 1;
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+  transform: translateX(4px);
+  transition: opacity 160ms ease-out, transform 160ms ease-out;
+}
+@media (hover: hover) {
+  .ribbon-pull__btn:hover + .ribbon-pull__tip {
+    opacity: 1;
+    transform: none;
+  }
+}
+.ribbon-pull__btn:focus-visible + .ribbon-pull__tip {
+  opacity: 1;
+  transform: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ribbon-pull__tip,
+  .ribbon-pull__glint,
+  .ribbon-pull__bell {
+    transition: none;
+    transform: none;
+  }
+}
