@@ -42,12 +42,12 @@ function useStage() {
   return stage
 }
 
-function Slot({ name, ...props }) {
+function Slot({ name, fallback = null, ...props }) {
   const stage = useStage()
   if (stage === 'off') return null
   const Piece = piece(name)
   return (
-    <Suspense fallback={null}>
+    <Suspense fallback={fallback}>
       <Piece leaving={stage === 'leaving'} {...props} />
     </Suspense>
   )

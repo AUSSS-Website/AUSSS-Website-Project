@@ -153,5 +153,28 @@ if (what === 'hat') {
   await page.context().close()
 }
 
+
+if (what === 'tree') {
+  for (const theme of ['light', 'dark']) {
+    for (const [w, h] of [[390, 844], [820, 1100], [1440, 900]]) {
+      const page = await open(w, h, { theme, holiday: true, scale: 2 })
+      await page.goto(BASE + '/', { waitUntil: 'networkidle' })
+      await page.waitForSelector('.hol-tree')
+      await page.locator('.hol-tree').scrollIntoViewIfNeeded()
+      await page.evaluate(() => document.querySelector('.hol-tree').closest('section').scrollIntoView({ block: 'center' }))
+      await page.waitForTimeout(1200)
+      await page.screenshot({ path: `${OUT}/tree-${theme}-${w}-band.png` })
+      if (w === 1440) {
+        const box = await page.locator('.hol-tree').boundingBox()
+        await page.screenshot({ path: `${OUT}/tree-${theme}-closeup.png`, clip: { x: box.x - 20, y: box.y - 20, width: box.width + 40, height: box.height + 40 } })
+        await page.locator('.hol-tree__ornament').nth(4).hover()
+        await page.waitForTimeout(450)
+        await page.screenshot({ path: `${OUT}/tree-${theme}-hover.png`, clip: { x: box.x + box.width * 0.1, y: box.y + box.height * 0.3, width: box.width * 0.8, height: box.height * 0.45 } })
+      }
+      await page.context().close()
+    }
+  }
+}
+
 await browser.close()
 console.log(problems.length ? problems.join('\n') : 'no problems')
