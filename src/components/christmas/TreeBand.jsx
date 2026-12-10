@@ -8,7 +8,7 @@ import Tree from './Tree.jsx'
 export default function TreeBand() {
   const { years } = useTermVars()
   return (
-    <section className="hol-piece container-prose relative flex min-h-[46rem] flex-col items-center justify-center gap-10 py-16 lg:min-h-[40rem] lg:flex-row lg:gap-20">
+    <section className="hol-piece container-prose relative flex min-h-[54rem] flex-col items-center justify-center gap-8 py-16 lg:min-h-[56rem] lg:flex-row lg:gap-16">
       <Tree />
       <div className="max-w-md text-center lg:text-left">
         <span className="eyebrow justify-center lg:justify-start">Season’s greetings</span>
@@ -16,8 +16,9 @@ export default function TreeBand() {
           A tree for {years} years of AUSSS
         </h2>
         <p className="mt-5 text-base leading-relaxed text-soft/75">
-          Every ornament on it belongs to someone: our six standing committees, IFMSA, and Dash.
-          Hover over one, or tap it, to see whose it is. Then tap the star.
+          Every ornament on it belongs to someone: our six standing committees, our four support
+          divisions, the years behind us, and Dash. Hover over one, or tap it, to see whose it is.
+          Then tap the star.
         </p>
       </div>
     </section>

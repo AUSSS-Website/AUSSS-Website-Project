@@ -2,6 +2,7 @@ import { useEffect, useId, useRef } from 'react'
 import { committees } from '../../../data/society.js'
 import { prefersReducedMotion } from '../../../lib/motion.js'
 import { settled, stepSpring } from '../spring.js'
+import { usePointerVars } from '../tilt.js'
 import Bauble from '../ornaments/Bauble.jsx'
 import { ETCH_FOR } from '../ornaments/etchings.jsx'
 
@@ -117,7 +118,9 @@ const HANG = { stiffness: 30, damping: 1.5 }
 export function hangingBauble({ abbr }) {
   const c = committees.find((k) => k.abbr === abbr)
   const ref = useRef(null)
+  const boxRef = useRef(null)
   const sim = useRef({ st: { x: 0, v: 0 }, raf: 0, last: 0 })
+  usePointerVars(boxRef, 420)
 
   const nudge = (e) => {
     const s = sim.current
@@ -149,7 +152,7 @@ export function hangingBauble({ abbr }) {
 
   if (!c) return null
   return (
-    <svg className="hol-hang hol-piece" viewBox="-30 0 60 150" aria-hidden="true" focusable="false">
+    <svg ref={boxRef} className="hol-hang hol-piece" viewBox="-30 0 60 150" aria-hidden="true" focusable="false">
       <g ref={ref} className="hol-hang__swing" onPointerEnter={nudge} onPointerDown={nudge}>
         <Bauble colour={c.color} r={24} etch={ETCH_FOR[c.abbr]} thread={78} />
       </g>
@@ -169,7 +172,7 @@ export function waxSeal() {
     edge += `${i ? 'L' : 'M'}${(Math.cos(a) * r).toFixed(1)} ${(Math.sin(a) * r).toFixed(1)}`
   }
   return (
-    <span className="hol-seal hol-piece" aria-hidden="true">
+    <span className="hol-seal hol-tilt hol-piece" data-tilt="16" aria-hidden="true">
       <svg viewBox="-50 -50 100 100" focusable="false">
         <defs>
           <radialGradient id={`${id}w`} cx="0.36" cy="0.3" r="0.85">
@@ -179,6 +182,8 @@ export function waxSeal() {
           </radialGradient>
           <path id={`${id}c`} d="M-30 0A30 30 0 1 1 30 0A30 30 0 1 1-30 0" />
         </defs>
+        {/* The wax has a thickness: its own shape again, lower and darker. */}
+        <path d={`${edge}Z`} fill="#4A0713" transform="translate(1.2 3)" />
         <path d={`${edge}Z`} fill={`url(#${id}w)`} />
         <circle r="37" fill="#6E0D1E" opacity="0.5" />
         <circle r="36" fill={`url(#${id}w)`} />

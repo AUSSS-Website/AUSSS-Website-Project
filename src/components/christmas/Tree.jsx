@@ -3,141 +3,171 @@ import { committees } from '../../data/society.js'
 import { useTermVars } from '../../hooks/useCurrentTerm.js'
 import { prefersReducedMotion } from '../../lib/motion.js'
 import { settled, stepSpring } from './spring.js'
-import { TREE } from './treeShape.js'
-import Bauble from './ornaments/Bauble.jsx'
-import { ETCH_FOR } from './ornaments/etchings.jsx'
-import { Bow, DashCharm, Globe, Medallion, Pinecone, Stethoscope } from './ornaments/Charms.jsx'
+import { PIXEL_TREE } from './pixelTree.js'
 
-// The home page's Christmas tree, in its own band under the hero: a fir drawn
-// bough by bough (treeShape.js), strung with warm lights that glow onto the
-// needles and flicker each at its own pace, topped with a brass star, and hung
-// with ornaments that belong to the society: the anniversary medallion, a
-// bauble for each standing committee in its own colour, IFMSA's globe, a
-// stethoscope and a small Dash, among plain glass, gold, pinecones and bows.
+// The home page's Christmas tree, in its own band under the hero: pixel art,
+// like Dash. The tree and everything on it are the society's own drawings
+// (`_source/Christmas tree/`, packed by scripts/holiday/pack-pixel-tree.mjs):
+// a star, coloured bulbs, a bauble for each standing committee and support
+// division, the society's logo, one for the anniversary with the years on it,
+// a small Dash, a doctor's things, and sweets, bells, bows and presents.
 //
-// A pointer over an ornament (or a tap) sets it swinging like a pendulum and
-// names it; a click on the star sends a wave of brightness down the lights.
-// The tree is decoration: it is one image to a screen reader, and nothing in
-// it is in the tab order.
+// The tree stands still. A pointer over an ornament (or a tap) sets it
+// swinging like a pendulum and names it; a click on the star sends a wave of
+// brightness down the bulbs. It is decoration: one image to a screen reader,
+// and nothing in it is in the tab order.
 
 const SWING = { stiffness: 34, damping: 1.7 }
-const TONES = ['#0F291E', '#163A2A', '#1B4332']
-
+const { at: AT, atlas: ATLAS, width: W, height: H } = PIXEL_TREE
 const byAbbr = Object.fromEntries(committees.map((c) => [c.abbr, c]))
-const committee = (abbr, x, y) => ({
-  kind: 'bauble',
-  x,
-  y,
-  r: 11.5,
-  colour: byAbbr[abbr]?.color || '#888',
-  etch: ETCH_FOR[abbr],
-  label: `${abbr} · ${byAbbr[abbr]?.name || ''}`,
-})
 
-// Where each ornament hangs, in the drawing's own units (400 by 560).
+// Places are given as they measure on the drawing at 825 by 1100 and turned
+// here into fractions of the trimmed tree.
+const place = (vx, vy) => [(vx / 0.4709 - 162) / 1428, (vy / 0.4709 - 84) / 2202]
+const hang = (sprite, vx, vy, more = {}) => {
+  const [x, y] = place(vx, vy)
+  return { sprite, x, y, ...more }
+}
+const committee = (abbr, vx, vy) => hang(abbr, vx, vy, { label: `${abbr} · ${byAbbr[abbr]?.name || ''}` })
+
 const ORNAMENTS = [
-  { kind: 'bow', x: 186, y: 122 },
-  { kind: 'bauble', x: 226, y: 158, r: 8.5, colour: '#C9A24D', style: 'brushed' },
-  { kind: 'bauble', x: 166, y: 176, r: 8.5, colour: '#D5E3EA', style: 'frost' },
-  { kind: 'medallion', x: 200, y: 208, label: '{years} years of AUSSS' },
-  committee('SCOPE', 150, 262),
-  committee('SCORE', 250, 258),
-  { kind: 'globe', x: 203, y: 290, label: 'IFMSA-Egypt' },
-  committee('SCOME', 120, 322),
-  committee('SCORP', 281, 320),
-  { kind: 'pinecone', x: 162, y: 336 },
-  committee('SCOPH', 176, 388),
-  committee('SCORA', 236, 384),
-  { kind: 'bauble', x: 104, y: 384, r: 9, colour: '#C9A24D', style: 'brushed' },
-  { kind: 'bauble', x: 302, y: 388, r: 9, colour: '#D5E3EA', style: 'frost' },
-  { kind: 'stethoscope', x: 88, y: 432, label: 'Life savers, change makers' },
-  { kind: 'dash', x: 314, y: 436, label: 'Dash, our mascot' },
-  { kind: 'pinecone', x: 262, y: 444 },
-  { kind: 'bow', x: 140, y: 446 },
-  { kind: 'bauble', x: 206, y: 448, r: 9.5, colour: '#8B2635' },
-  { kind: 'bauble', x: 52, y: 470, r: 8, colour: '#D5E3EA', style: 'frost' },
-  { kind: 'bauble', x: 350, y: 472, r: 8, colour: '#C9A24D', style: 'brushed' },
+  hang('ausss', 412, 212, { label: 'AUSSS' }),
+  committee('SCOPE', 316, 336),
+  hang('yellow', 412, 344, { label: '{years} years of AUSSS', years: true }),
+  committee('SCORE', 508, 336),
+  committee('SCOME', 256, 460),
+  hang('dashPlush', 412, 448, { label: 'Dash, our mascot' }),
+  committee('SCORP', 568, 460),
+  hang('cane', 196, 600),
+  committee('SCOPH', 318, 598),
+  hang('wings', 412, 598),
+  committee('SCORA', 506, 598),
+  hang('stocking', 632, 598),
+  hang('bells', 146, 716),
+  committee('PSD', 238, 724),
+  committee('PNSD', 326, 728),
+  hang('gingerbread', 412, 736),
+  committee('CBSD', 498, 728),
+  committee('RSD', 586, 724),
+  hang('bow', 676, 720),
+  hang('stethoscope', 150, 810),
+  hang('coat', 282, 826),
+  hang('kit', 548, 824),
+  hang('badge', 680, 810),
 ]
 
-function Ornament({ o, years }) {
-  switch (o.kind) {
-    case 'bauble':
-      return <Bauble colour={o.colour} r={o.r} etch={o.etch} kind={o.style} />
-    case 'medallion':
-      return <Medallion text={years} />
-    case 'globe':
-      return <Globe />
-    case 'stethoscope':
-      return <Stethoscope />
-    case 'pinecone':
-      return <Pinecone />
-    case 'bow':
-      return <Bow />
-    case 'dash':
-      return <DashCharm />
-    default:
-      return null
+const BULBS = [
+  [352, 196], [468, 196],
+  [290, 300], [412, 318], [536, 300],
+  [240, 420], [356, 440], [470, 440], [588, 420],
+  [196, 556], [290, 574], [412, 580], [540, 574], [632, 556],
+  [152, 676], [300, 698], [520, 698], [672, 676],
+  [112, 800], [226, 826], [412, 838], [604, 826], [716, 800],
+].map(([vx, vy], i) => {
+  const [x, y] = place(vx, vy)
+  const colour = ['Yellow', 'Red', 'Blue'][i % 3]
+  return {
+    x,
+    y,
+    sprite: `bulb${colour}`,
+    glow: { Yellow: '255 214 110', Red: '255 96 86', Blue: '110 190 255' }[colour],
+    // Fixed, unrelated paces: the same flicker on every visit, never in step.
+    phase: (i * 2.399) % 6.283,
+    rate: 0.5 + ((i * 0.618) % 1) * 0.9,
   }
+})
+
+// Presents on the skirt, each standing on its own bottom edge.
+const GIFTS = [
+  ['giftRed', 226, 1040],
+  ['giftBlue', 596, 1044],
+  ['giftGreen', 676, 1062],
+].map(([sprite, vx, vy]) => {
+  const [x, y] = place(vx, vy)
+  return { sprite, x, y }
+})
+const STAR = place(412, 74)
+
+// One drawing off the atlas. The sheet's things were drawn large, to be seen
+// on their own; on the tree they are `k` of that size.
+function spriteStyle(name, k = 0.6) {
+  const [x, y, w, h] = AT[name]
+  return {
+    width: `${(w / W) * k * 100}%`,
+    aspectRatio: `${w} / ${h}`,
+    backgroundImage: `url(${PIXEL_TREE.sprites})`,
+    backgroundSize: `${(ATLAS[0] / w) * 100}% ${(ATLAS[1] / h) * 100}%`,
+    backgroundPosition: `${(x / (ATLAS[0] - w)) * 100}% ${(y / (ATLAS[1] - h)) * 100}%`,
+  }
+}
+
+// The years on the anniversary bauble, in pixels like everything else.
+const DIGITS = {
+  0: '111101101101111', 1: '010110010010111', 2: '111001111100111', 3: '111001111001111', 4: '101101111001001',
+  5: '111100111001111', 6: '111100111101111', 7: '111001010010010', 8: '111101111101111', 9: '111101111001111',
+}
+function PixelNumber({ value }) {
+  const chars = String(value).split('')
+  return (
+    <svg className="hol-ptree__years" viewBox={`0 0 ${chars.length * 4 - 1} 5`} shapeRendering="crispEdges" aria-hidden="true">
+      {chars.map((ch, n) =>
+        (DIGITS[ch] || '').split('').map((on, i) =>
+          on === '1' ? <rect key={`${n}-${i}`} x={n * 4 + (i % 3)} y={Math.floor(i / 3)} width="1" height="1" /> : null,
+        ),
+      )}
+    </svg>
+  )
 }
 
 export default function Tree() {
   const { years } = useTermVars()
-  const [tip, setTip] = useState(null)
-  const swingRefs = useRef([])
-  const lightRefs = useRef([])
-  const haloRefs = useRef([])
   const boxRef = useRef(null)
-  const sim = useRef({ swings: ORNAMENTS.map(() => ({ x: 0, v: 0 })), raf: 0, last: 0, wave: null, seen: false })
+  const glowRefs = useRef([])
+  const swingRefs = useRef([])
+  const starRef = useRef(null)
+  const sim = useRef({ raf: 0, last: 0, wave: null, swings: ORNAMENTS.map(() => ({ x: 0, v: 0, on: false })) })
+  const [tip, setTip] = useState(null)
   const tipTimer = useRef(0)
 
-  // One loop for the lights' flicker, the star's wave and any swinging
-  // ornament. It runs only while the tree is on screen and the tab is in
-  // front; with reduced motion it never starts.
   useEffect(() => {
     const s = sim.current
-    if (prefersReducedMotion()) return undefined
-    let t = 0
+    const still = prefersReducedMotion()
+    let visible = false
     const frame = (now) => {
-      const dt = Math.min((now - s.last) / 1000, 0.05)
+      s.raf = 0
+      const dt = Math.min(0.05, (now - (s.last || now)) / 1000)
       s.last = now
-      t += dt
+      const t = now / 1000
+      BULBS.forEach((b, i) => {
+        let bright = 0.62 + 0.3 * Math.sin(t * b.rate + b.phase) + 0.08 * Math.sin(t * 7.3 + b.phase * 3)
+        if (s.wave !== null) bright += 1.1 * Math.exp(-(((b.y - s.wave) / 0.09) ** 2))
+        if (glowRefs.current[i]) glowRefs.current[i].style.opacity = Math.max(0.2, Math.min(1, bright)).toFixed(3)
+      })
       if (s.wave !== null) {
-        s.wave += dt * 520
-        if (s.wave > 700) s.wave = null
+        s.wave += dt * 1.1
+        if (s.wave > 1.3) s.wave = null
       }
-      TREE.lights.forEach((l, i) => {
-        // Two slow waves at unrelated paces: a flicker that never repeats.
-        let b = 0.8 + 0.14 * Math.sin(t * l.rate + l.phase) + 0.06 * Math.sin(t * l.rate * 2.7 + l.phase * 3)
-        if (s.wave !== null) b += 0.9 * Math.exp(-(((l.y - s.wave) / 46) ** 2))
-        if (lightRefs.current[i]) lightRefs.current[i].style.opacity = Math.min(1, b).toFixed(3)
-        if (haloRefs.current[i]) haloRefs.current[i].style.opacity = Math.min(1.6, b * 0.9).toFixed(3)
-      })
-      s.swings.forEach((st, i) => {
-        if (st.x === 0 && st.v === 0) return
-        const next = stepSpring(st, 0, SWING, dt)
-        if (settled(next, 0, 0.04)) {
-          st.x = 0
-          st.v = 0
-        } else {
-          st.x = next.x
-          st.v = next.v
+      s.swings.forEach((sw, i) => {
+        if (!sw.on) return
+        stepSpring(sw, 0, SWING, dt)
+        const el = swingRefs.current[i]
+        if (settled(sw, 0, 0.05)) {
+          sw.on = false
+          sw.x = 0
+          sw.v = 0
         }
-        swingRefs.current[i]?.setAttribute('transform', `rotate(${st.x.toFixed(2)})`)
+        if (el) el.style.transform = `rotate(${sw.x.toFixed(2)}deg)`
       })
-      s.raf = requestAnimationFrame(frame)
+      if (visible && !document.hidden && !still) s.raf = requestAnimationFrame(frame)
     }
     const sync = () => {
-      const run = s.seen && !document.hidden
-      if (run && !s.raf) {
-        s.last = performance.now()
+      if (visible && !document.hidden && !still && !s.raf) {
+        s.last = 0
         s.raf = requestAnimationFrame(frame)
-      } else if (!run && s.raf) {
-        cancelAnimationFrame(s.raf)
-        s.raf = 0
       }
     }
     const io = new IntersectionObserver(([e]) => {
-      s.seen = e.isIntersecting
+      visible = e.isIntersecting
       sync()
     })
     io.observe(boxRef.current)
@@ -147,164 +177,95 @@ export default function Tree() {
       document.removeEventListener('visibilitychange', sync)
       cancelAnimationFrame(s.raf)
       s.raf = 0
+      clearTimeout(tipTimer.current)
     }
   }, [])
 
-  useEffect(() => () => clearTimeout(tipTimer.current), [])
-
-  const nudge = (i, e) => {
-    const st = sim.current.swings[i]
-    const dir = e?.movementX ? Math.sign(e.movementX) : i % 2 ? 1 : -1
-    if (Math.abs(st.v) < 40) st.v += dir * 85
+  const nudge = (i, by) => {
+    if (prefersReducedMotion()) return
+    const sw = sim.current.swings[i]
+    sw.v += by
+    sw.on = true
   }
-  const show = (i, lasting) => {
+  const name = (o) => (o.label || '').replace('{years}', years)
+  const show = (i) => {
     clearTimeout(tipTimer.current)
-    if (ORNAMENTS[i].label) setTip(i)
-    if (!lasting) tipTimer.current = setTimeout(() => setTip(null), 2600)
+    const o = ORNAMENTS[i]
+    if (o.label) setTip({ x: o.x, y: o.y, text: name(o) })
   }
-  const hide = () => {
+  const hide = (after = 0) => {
     clearTimeout(tipTimer.current)
-    setTip(null)
+    tipTimer.current = setTimeout(() => setTip(null), after)
   }
-
-  const tipped = tip === null ? null : ORNAMENTS[tip]
 
   return (
-    <div ref={boxRef} className="hol-tree" role="img" aria-label="A Christmas tree hung with ornaments for AUSSS, its committees and IFMSA">
-      <svg viewBox="0 18 400 546" aria-hidden="true" focusable="false">
-        <defs>
-          {TONES.map((c, i) => (
-            <linearGradient key={c} id={`ht-tone${i}`} x1="0" x2="0" y1="0" y2="1">
-              <stop offset="0" stopColor="#081A12" />
-              <stop offset="0.45" stopColor={c} />
-              <stop offset="1" stopColor={i === 2 ? '#2A6348' : '#225640'} />
-            </linearGradient>
-          ))}
-          <radialGradient id="ht-halo">
-            <stop offset="0" stopColor="#FFE8B6" stopOpacity="0.75" />
-            <stop offset="0.3" stopColor="#F5B041" stopOpacity="0.32" />
-            <stop offset="1" stopColor="#F5B041" stopOpacity="0" />
-          </radialGradient>
-          <radialGradient id="ht-starhalo">
-            <stop offset="0" stopColor="#FFF3CF" stopOpacity="0.9" />
-            <stop offset="0.35" stopColor="#F5B041" stopOpacity="0.3" />
-            <stop offset="1" stopColor="#F5B041" stopOpacity="0" />
-          </radialGradient>
-          <radialGradient id="ht-floor">
-            <stop offset="0" stopColor="#000" stopOpacity="0.34" />
-            <stop offset="1" stopColor="#000" stopOpacity="0" />
-          </radialGradient>
-          <radialGradient id="ht-warm">
-            <stop offset="0" stopColor="#F5B041" stopOpacity="0.2" />
-            <stop offset="1" stopColor="#F5B041" stopOpacity="0" />
-          </radialGradient>
-          <linearGradient id="ht-basket" x1="0" x2="1" y1="0" y2="0">
-            <stop offset="0" stopColor="#6E5230" />
-            <stop offset="0.35" stopColor="#B8935A" />
-            <stop offset="0.6" stopColor="#A17C48" />
-            <stop offset="1" stopColor="#5E4526" />
-          </linearGradient>
-          <pattern id="ht-weave" width="10" height="8" patternUnits="userSpaceOnUse">
-            <rect width="4.4" height="3.2" x="0.3" y="0.4" rx="1" fill="#000" opacity="0.16" />
-            <rect width="4.4" height="3.2" x="5.3" y="4.4" rx="1" fill="#000" opacity="0.16" />
-            <rect width="4.4" height="1" x="5.3" y="0.6" rx="0.5" fill="#fff" opacity="0.14" />
-            <rect width="4.4" height="1" x="0.3" y="4.6" rx="0.5" fill="#fff" opacity="0.14" />
-          </pattern>
-          <linearGradient id="ht-star" x1="0" x2="1" y1="0" y2="1">
-            <stop offset="0" stopColor="#FFF3CF" />
-            <stop offset="0.5" stopColor="#D9B45C" />
-            <stop offset="1" stopColor="#8A6A22" />
-          </linearGradient>
-        </defs>
+    <div
+      ref={boxRef}
+      className="hol-tree hol-ptree"
+      role="img"
+      aria-label={`A Christmas tree hung with ornaments for ${years} years of AUSSS, its committees, its divisions and Dash`}
+    >
+      <img src={PIXEL_TREE.tree} width={W} height={H} alt="" decoding="async" draggable="false" />
 
-        {/* The floor: a soft shadow, and the lights' warmth pooled on it. */}
-        <ellipse cx="200" cy="548" rx="170" ry="13" fill="url(#ht-floor)" />
-        <ellipse cx="200" cy="546" rx="130" ry="9" fill="url(#ht-warm)" />
-        {/* Trunk and a woven basket for a stand. */}
-        <rect x="190" y="466" width="20" height="40" fill="#3E2A18" />
-        <rect x="190" y="466" width="6" height="40" fill="#6B4A2A" opacity="0.6" />
-        <path d="M148 498H252L241 546H159Z" fill="url(#ht-basket)" />
-        <path d="M148 498H252L241 546H159Z" fill="url(#ht-weave)" />
-        <rect x="144" y="493" width="112" height="9" rx="4.5" fill="#B8935A" />
-        <rect x="144" y="493" width="112" height="3" rx="1.5" fill="#E4C48E" opacity="0.7" />
-        <rect x="144" y="499" width="112" height="3" rx="1.5" fill="#4A3418" opacity="0.4" />
+      {BULBS.map((b, i) => (
+        <span key={i} className="hol-ptree__bulb" style={{ left: `${b.x * 100}%`, top: `${b.y * 100}%`, ...spriteStyle(b.sprite, 0.55) }}>
+          <span ref={(el) => (glowRefs.current[i] = el)} className="hol-ptree__glow" style={{ '--glow': b.glow }} />
+        </span>
+      ))}
 
-        {/* The boughs, lowest tier first, each with its string of lights; the
-            tier above then hangs over part of the string, so the lights run in
-            and out of the tree. */}
-        {TREE.tiers
-          .map((tier, t) => (
-            <g key={t}>
-              {tier.tufts.map((tuft) => (
-                <path key={tuft.d} d={tuft.d} fill={`url(#ht-tone${tuft.tone})`} />
-              ))}
-              <path d={tier.needles} fill="none" stroke="#2E6E51" strokeWidth="0.9" strokeLinecap="round" opacity="0.85" />
-              <path d={tier.glints} fill="none" stroke="#69A586" strokeWidth="0.7" strokeLinecap="round" opacity="0.6" />
-              {tier.wire && <path d={tier.wire} fill="none" stroke="#06140E" strokeWidth="0.9" opacity="0.8" />}
-              {TREE.lights.map((l, i) =>
-                l.tier === t ? (
-                  <g key={i} ref={(el) => (lightRefs.current[i] = el)}>
-                    <rect x={l.x - 1.1} y={l.y - 3.4} width="2.2" height="2.6" rx="0.5" fill="#0B2018" />
-                    <ellipse cx={l.x} cy={l.y + 1} rx="2" ry="2.8" fill="#FFE8B6" />
-                    <ellipse cx={l.x - 0.3} cy={l.y + 0.6} rx="0.9" ry="1.5" fill="#FFFDF4" />
-                  </g>
-                ) : null,
-              )}
-            </g>
-          ))
-          .reverse()}
-
-        {/* Each bulb's pool of light on the needles around it. */}
-        <g style={{ mixBlendMode: 'screen' }}>
-          {TREE.lights.map((l, i) => (
-            <circle key={i} ref={(el) => (haloRefs.current[i] = el)} cx={l.x} cy={l.y + 1} r="19" fill="url(#ht-halo)" />
-          ))}
-        </g>
-
-        {ORNAMENTS.map((o, i) => (
-          <g key={i} transform={`translate(${o.x} ${o.y})`}>
-            <g
-              ref={(el) => (swingRefs.current[i] = el)}
-              className="hol-tree__ornament"
-              onPointerEnter={(e) => {
-                nudge(i, e)
-                if (e.pointerType === 'mouse') show(i, true)
-              }}
-              onPointerLeave={(e) => e.pointerType === 'mouse' && hide()}
-              onClick={(e) => {
-                nudge(i, e)
-                show(i, false)
-              }}
-            >
-              <Ornament o={o} years={years} />
-            </g>
-          </g>
-        ))}
-
-        {/* The star: brass, each point in a lit and a shaded half. */}
-        <g
-          transform="translate(200 62)"
-          className="hol-tree__star"
+      {ORNAMENTS.map((o, i) => (
+        <span
+          key={i}
+          className="hol-ptree__hang"
+          style={{ left: `${o.x * 100}%`, top: `${o.y * 100}%`, width: spriteStyle(o.sprite).width }}
+          onPointerEnter={(e) => {
+            if (e.pointerType === 'touch') return
+            nudge(i, e.movementX < 0 ? -90 : 90)
+            show(i)
+          }}
+          onPointerLeave={(e) => e.pointerType !== 'touch' && hide(120)}
           onClick={() => {
-            if (!prefersReducedMotion()) sim.current.wave = 40
+            nudge(i, 130)
+            show(i)
+            hide(2400)
           }}
         >
-          <circle r="46" fill="url(#ht-starhalo)" style={{ mixBlendMode: 'screen' }} />
-          <circle r="30" fill="url(#ht-starhalo)" opacity="0.6" />
-          <path d="M0-26L6.6-8.6L25-8L10.6 3.6L15.6 21.4L0 11L-15.6 21.4L-10.6 3.6L-25-8L-6.6-8.6Z" fill="url(#ht-star)" />
-          <path d="M0-26L0 0L6.6-8.6ZM25-8L0 0L10.6 3.6ZM15.6 21.4L0 0L0 11ZM-15.6 21.4L0 0L-10.6 3.6ZM-25-8L0 0L-6.6-8.6Z" fill="#fff" opacity="0.28" />
-          <path d="M0-26L6.6-8.6L25-8L10.6 3.6L15.6 21.4L0 11L-15.6 21.4L-10.6 3.6L-25-8L-6.6-8.6Z" fill="none" stroke="#7A5B1B" strokeWidth="0.6" opacity="0.6" />
-          <rect x="-2.4" y="19" width="4.8" height="9" rx="1.5" fill="#8A6A22" />
-        </g>
-      </svg>
+          <span ref={(el) => (swingRefs.current[i] = el)} className="hol-ptree__swing" style={{ ...spriteStyle(o.sprite), width: '100%' }}>
+            {o.years && <PixelNumber value={years} />}
+          </span>
+        </span>
+      ))}
 
-      {/* The name of the ornament under the pointer, on a pane of frosted glass. */}
+      {GIFTS.map((g) => (
+        <span key={g.sprite} className="hol-ptree__gift" style={{ left: `${g.x * 100}%`, top: `${g.y * 100}%`, ...spriteStyle(g.sprite, 0.7) }} />
+      ))}
+
+      <span
+        ref={starRef}
+        className="hol-ptree__star"
+        style={{ left: `${STAR[0] * 100}%`, top: `${STAR[1] * 100}%`, ...spriteStyle('star', 0.8) }}
+        onClick={() => {
+          if (prefersReducedMotion()) return
+          sim.current.wave = -0.05
+          // A hop in four steps, as a sprite would do it.
+          starRef.current?.animate?.(
+            [
+              { transform: 'translate(-50%, -100%)' },
+              { transform: 'translate(-50%, -112%) scale(1.12)' },
+              { transform: 'translate(-50%, -100%)' },
+            ],
+            { duration: 420, easing: 'steps(4, end)' },
+          )
+        }}
+      />
+
       <span
         className="hol-tree__tip"
-        data-open={tipped ? 'true' : 'false'}
-        style={tipped ? { left: `${(tipped.x / 400) * 100}%`, top: `${((tipped.y - 18) / 546) * 100}%` } : undefined}
+        data-open={tip ? 'true' : 'false'}
+        style={tip ? { left: `${tip.x * 100}%`, top: `${tip.y * 100}%` } : undefined}
+        aria-hidden="true"
       >
-        {tipped?.label.replace('{years}', years)}
+        {tip?.text}
       </span>
     </div>
   )

@@ -45,7 +45,7 @@ function Ribbon({ hidden }) {
   const paint = () => {
     const s = sim.current
     if (slideRef.current) slideRef.current.style.transform = `translate3d(0,${s.y.x.toFixed(2)}px,0)`
-    if (swingRef.current) swingRef.current.style.transform = `rotate(${s.a.x.toFixed(2)}deg)`
+    if (swingRef.current) swingRef.current.style.transform = `perspective(260px) rotateY(${(s.a.x * 2.6 + s.y.x * 0.12).toFixed(2)}deg) rotate(${s.a.x.toFixed(2)}deg)`
     btnRef.current?.style.setProperty('--pull', s.y.x.toFixed(1))
   }
 

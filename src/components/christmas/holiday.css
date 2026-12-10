@@ -127,24 +127,11 @@ html[data-holiday] #home > .bg-gradient-to-b {
 
 .hol-tree {
   position: relative;
-  width: min(100%, 23rem);
+  width: min(78%, 24rem);
   flex-shrink: 0;
   /* Dragging over it should not select the page's text. */
   user-select: none;
   -webkit-tap-highlight-color: transparent;
-}
-.hol-tree > svg {
-  display: block;
-  width: 100%;
-  height: auto;
-  overflow: visible;
-}
-.hol-tree__ornament,
-.hol-tree__star {
-  cursor: pointer;
-}
-.hol-tree__ornament {
-  filter: drop-shadow(0.6px 1.6px 1.2px rgb(0 0 0 / 0.35));
 }
 .hol-tree__tip {
   position: absolute;
@@ -286,14 +273,18 @@ html[data-holiday] #officials a.group:focus-visible {
     width: 6.25rem;
   }
 }
+.hol-seal {
+  transform: perspective(520px) rotateX(var(--hol-rx, 0deg)) rotateY(var(--hol-ry, 0deg)) rotate(-12deg);
+  transition: transform 220ms ease-out, filter 300ms ease-out;
+}
 @media (hover: hover) {
   .hol-seal:hover {
-    transform: rotate(-4deg) scale(1.04);
-    filter: drop-shadow(2px 7px 7px rgb(40 4 12 / 0.34));
+    transform: perspective(520px) rotateX(var(--hol-rx, 0deg)) rotateY(var(--hol-ry, 0deg)) rotate(-6deg) scale(1.05);
+    filter: drop-shadow(calc(var(--hol-ry, 0deg) / -2deg * 1px) 8px 8px rgb(40 4 12 / 0.34));
   }
   .hol-seal:hover .hol-seal__shine {
-    opacity: 0.5;
-    transform: rotate(26deg);
+    opacity: 0.55;
+    transform: rotate(calc(var(--hol-ry, 0deg) * 3));
   }
 }
 
@@ -383,13 +374,13 @@ html[data-holiday] .hol-pin {
 }
 @media (hover: hover) {
   html[data-holiday] .hol-pin:hover {
-    transform: rotate(-1.4deg) translateY(-3px);
+    z-index: 1;
+    transform: perspective(700px) rotateX(var(--hol-rx, 0deg)) rotateY(var(--hol-ry, 0deg)) translateY(-3px) scale(1.03);
+    transition: transform 160ms ease-out, box-shadow 300ms ease-out;
     box-shadow:
       0 0 0 1px rgb(245 176 65 / 0.55),
-      0 0 24px -2px rgb(245 176 65 / 0.4);
-  }
-  html[data-holiday] .hol-pin:nth-child(even):hover {
-    transform: rotate(1.4deg) translateY(-3px);
+      0 0 24px -2px rgb(245 176 65 / 0.4),
+      0 16px 26px -14px rgb(0 0 0 / 0.5);
   }
 }
 
@@ -462,8 +453,118 @@ html[data-holiday] .hol-pin {
   html[data-holiday] .hol-pin {
     transition: none;
   }
-  html[data-holiday] .hol-pin:hover,
-  .hol-seal:hover {
+  html[data-holiday] .hol-pin:hover {
     transform: none;
+  }
+}
+
+/* --- Depth (tilt.js) -------------------------------------------------------
+   Flat drawings turn in perspective towards the pointer, their nearer layers
+   slide further than their far ones, and the highlights on glass move as
+   reflections do. None of it runs with reduced motion: the numbers below are
+   then never set and every piece sits square. */
+
+/* The home page's cards lean under the pointer, on top of their own lift. */
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  html[data-holiday] #board .reveal > :is(article, a):hover,
+  html[data-holiday] #officials a.group:hover {
+    transform: perspective(900px) translateY(-6px) rotateX(var(--hol-rx, 0deg)) rotateY(var(--hol-ry, 0deg));
+    transition-duration: 180ms;
+  }
+}
+
+.hol-spec {
+  transform: translate(calc(var(--px, 0) * 2.2px), calc(var(--py, 0) * 1.6px));
+}
+
+/* A committee's bauble turns on its thread to face the pointer. */
+.hol-hang {
+  transform: perspective(420px) rotateY(calc(var(--px, 0) * 22deg));
+  transform-origin: 50% 0;
+}
+.hol-hang .hol-spec {
+  transform: translate(calc(var(--px, 0) * 9px), calc(var(--py, 0) * 5px));
+}
+
+/* The merch tag stands a little off the card. */
+.hol-tag {
+  box-shadow:
+    0 1px 0 rgb(255 255 255 / 0.18) inset,
+    0 -1px 0 rgb(0 0 0 / 0.25) inset,
+    0 4px 8px rgb(40 4 12 / 0.4);
+}
+
+/* The pixel-art tree (Tree.jsx): the drawing, and over it bulbs, ornaments,
+   presents and the star, each placed by a fraction of the drawing's size. */
+.hol-ptree {
+  margin-top: 3.5rem;
+}
+@media (min-width: 1024px) {
+  .hol-ptree {
+    width: min(42%, 30rem);
+  }
+}
+.hol-ptree > img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.hol-ptree :is(.hol-ptree__bulb, .hol-ptree__swing, .hol-ptree__gift, .hol-ptree__star) {
+  background-repeat: no-repeat;
+}
+.hol-ptree__bulb,
+.hol-ptree__hang,
+.hol-ptree__gift,
+.hol-ptree__star {
+  position: absolute;
+}
+.hol-ptree__bulb {
+  transform: translate(-50%, -18%);
+  pointer-events: none;
+}
+.hol-ptree__glow {
+  position: absolute;
+  left: 50%;
+  top: 62%;
+  width: 380%;
+  aspect-ratio: 1;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgb(var(--glow) / 0.78), rgb(var(--glow) / 0.26) 38%, rgb(var(--glow) / 0));
+  mix-blend-mode: screen;
+}
+html:not(.dark) .hol-ptree__glow {
+  mix-blend-mode: normal;
+  background: radial-gradient(closest-side, rgb(var(--glow) / 0.5), rgb(var(--glow) / 0.12) 42%, rgb(var(--glow) / 0));
+}
+.hol-ptree__hang {
+  transform: translateX(-50%);
+  cursor: pointer;
+}
+.hol-ptree__swing {
+  display: block;
+  position: relative;
+  transform-origin: 50% 2%;
+}
+.hol-ptree__years {
+  position: absolute;
+  left: 50%;
+  top: 60%;
+  width: 46%;
+  transform: translate(-50%, -50%);
+  fill: #7a4a12;
+}
+.hol-ptree__gift {
+  transform: translate(-50%, -100%);
+  pointer-events: none;
+}
+.hol-ptree__star {
+  transform: translate(-50%, -100%);
+  cursor: pointer;
+  filter: drop-shadow(0 0 10px rgb(255 214 110 / 0.75));
+}
+@media (prefers-contrast: more) {
+  .hol-ptree__glow {
+    display: none;
   }
 }

@@ -37,6 +37,8 @@ export function Cap({ y = 5 }) {
   )
 }
 
+// The highlight sits in a group of its own (.hol-spec): where a drawing follows
+// the pointer (tilt.js) it slides across the glass, as a reflection would.
 export default function Bauble({ colour, r = 12, etch, kind = 'glass', thread = 5 }) {
   const id = useId().replace(/[^a-zA-Z0-9]/g, '')
   const cy = thread + 4 + r
@@ -95,6 +97,7 @@ export default function Bauble({ colour, r = 12, etch, kind = 'glass', thread = 
         strokeWidth="0.8"
         strokeLinecap="round"
       />
+      <g className="hol-spec">
       <ellipse
         cx={-r * 0.4}
         cy={cy - r * 0.44}
@@ -105,6 +108,7 @@ export default function Bauble({ colour, r = 12, etch, kind = 'glass', thread = 
         transform={`rotate(-38 ${-r * 0.4} ${cy - r * 0.44})`}
       />
       <circle cx={-r * 0.62} cy={cy - r * 0.08} r={r * 0.06} fill="#fff" opacity="0.6" />
+      </g>
       {veryDark && <circle cy={cy} r={r - 0.4} fill="none" stroke="#D8BE7A" strokeOpacity="0.75" strokeWidth="0.8" />}
     </g>
   )

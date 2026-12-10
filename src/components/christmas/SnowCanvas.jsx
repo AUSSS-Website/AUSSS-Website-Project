@@ -12,7 +12,7 @@ import { useTheme } from '../../lib/theme.js'
 // ones nearer, and a few big discs out of focus. Each depth falls, sways and
 // answers the wind at its own rate, and the whole field shifts a little
 // against the pointer, nearer layers more than far ones, which is what gives
-// it depth. It stops while the tab is hidden, draws one still frame for a
+// it depth, and the snow scrolls with the page it falls behind. It stops while the tab is hidden, draws one still frame for a
 // reader who asked for less motion, and thins out on a phone.
 //
 // White snow does not show on the light theme's near-white page. There each
@@ -37,7 +37,7 @@ const rnd = (a, b) => a + Math.random() * (b - a)
 function stamps(dark) {
   const S = 128
   const core = dark ? '255,255,255' : '255,255,255'
-  const edge = dark ? '200,225,255' : '58,104,150'
+  const edge = dark ? '200,225,255' : '118,158,196'
   const make = (paint) => {
     const c = document.createElement('canvas')
     c.width = c.height = S
@@ -80,7 +80,7 @@ function stamps(dark) {
       }
     }
     // On the light page a blue under-stroke gives the white crystal its edge.
-    if (!dark) pass(`rgba(${edge},0.95)`, 9, 6)
+    if (!dark) pass(`rgba(${edge},0.95)`, 8, 4)
     pass(`rgba(${core},1)`, dark ? 5 : 4.5, dark ? 10 : 0)
     if (variant === 1) {
       g.shadowBlur = 0
@@ -95,9 +95,9 @@ function stamps(dark) {
   }
   return [
     [make(disc(dark ? [[0, `rgba(${core},1)`], [0.5, `rgba(${core},0.9)`], [1, `rgba(${core},0)`]] : [[0, `rgba(${edge},1)`], [0.55, `rgba(${edge},0.95)`], [1, `rgba(${edge},0)`]]))],
-    [make(disc(dark ? [[0, `rgba(${core},1)`], [0.3, `rgba(${core},0.85)`], [1, `rgba(${core},0)`]] : [[0, `rgba(${core},1)`], [0.18, `rgba(${core},0.9)`], [0.42, `rgba(${edge},0.9)`], [1, `rgba(${edge},0)`]]))],
+    [make(disc(dark ? [[0, `rgba(${core},1)`], [0.3, `rgba(${core},0.85)`], [1, `rgba(${core},0)`]] : [[0, `rgba(${edge},1)`], [0.4, `rgba(${edge},0.85)`], [1, `rgba(${edge},0)`]]))],
     [make(crystal(0)), make(crystal(1))],
-    [make(disc(dark ? [[0, `rgba(${core},0.9)`], [0.55, `rgba(${core},0.8)`], [0.8, `rgba(${core},0.35)`], [1, `rgba(${core},0)`]] : [[0, `rgba(${edge},0.75)`], [0.6, `rgba(${edge},0.7)`], [0.82, `rgba(${edge},0.3)`], [1, `rgba(${edge},0)`]]))],
+    [make(disc(dark ? [[0, `rgba(${core},0.9)`], [0.55, `rgba(${core},0.8)`], [0.8, `rgba(${core},0.35)`], [1, `rgba(${core},0)`]] : [[0, `rgba(${edge},0.6)`], [0.6, `rgba(${edge},0.55)`], [0.82, `rgba(${edge},0.25)`], [1, `rgba(${edge},0)`]]))],
   ]
 }
 
@@ -149,6 +149,7 @@ function Field({ front }) {
     }
 
     function draw(dt) {
+      const scrollY = window.scrollY
       g.clearRect(0, 0, w, h)
       wind += (windAim - wind) * Math.min(1, dt * 1.5)
       windAim *= Math.max(0, 1 - dt * 0.8)
@@ -169,7 +170,13 @@ function Field({ front }) {
         else if (f.x > w + pad) f.x = -pad
         // Nearer flakes slide further against the pointer than far ones.
         const x = f.x - lookX * d * 26
-        const y = f.y - lookY * d * 14
+        // The snow belongs to the scene and not to the glass: when the page
+        // scrolls, the flakes go with it, the nearest ones all the way and the
+        // far ones less, as things do at a distance. One that leaves at one
+        // edge comes back in at the other.
+        const span = h + pad * 2
+        const held = f.y - scrollY * Math.min(1.15, 0.3 + d * 0.7) - lookY * d * 14
+        const y = ((((held + pad) % span) + span) % span) - pad
         g.globalAlpha = f.a
         if (f.L.kind === 2) {
           g.setTransform(dpr, 0, 0, dpr, x * dpr, y * dpr)
@@ -184,14 +191,17 @@ function Field({ front }) {
     }
 
     let dpr = 1
+    // A phone's address bar sliding away on a scroll changes the height alone:
+    // the same snow carries on, and only a new width scatters it afresh.
     const size = () => {
       dpr = Math.min(window.devicePixelRatio || 1, 2)
+      const sameWidth = w === window.innerWidth && flakes.length > 0
       w = window.innerWidth
       h = window.innerHeight
       canvas.width = Math.round(w * dpr)
       canvas.height = Math.round(h * dpr)
       g.setTransform(dpr, 0, 0, dpr, 0, 0)
-      seed()
+      if (!sameWidth) seed()
       draw(0)
     }
 
