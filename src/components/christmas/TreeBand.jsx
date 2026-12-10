@@ -8,7 +8,7 @@ import Tree from './Tree.jsx'
 export default function TreeBand() {
   const { years } = useTermVars()
   return (
-    <section className="hol-piece container-prose relative flex min-h-[54rem] flex-col items-center justify-center gap-8 py-16 lg:min-h-[56rem] lg:flex-row lg:gap-16">
+    <section className="hol-piece container-prose relative flex min-h-[55rem] min-[480px]:min-h-[63.5rem] flex-col items-center justify-center gap-8 py-16 lg:min-h-[60rem] lg:flex-row lg:gap-16">
       <Tree />
       <div className="max-w-md text-center lg:text-left">
         <span className="eyebrow justify-center lg:justify-start">Season’s greetings</span>

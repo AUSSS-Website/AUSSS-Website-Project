@@ -16,7 +16,7 @@ export default function Home() {
           holds its height open while its code arrives. */}
       <Seasonal
         name="tree"
-        fallback={<div aria-hidden="true" className="min-h-[54rem] lg:min-h-[56rem]" />}
+        fallback={<div aria-hidden="true" className="min-h-[55rem] min-[480px]:min-h-[63.5rem] lg:min-h-[60rem]" />}
       />
       {/* Breathing room between the sections. The hero already ends in the
           page's own colour in both themes, so no seam is needed. */}

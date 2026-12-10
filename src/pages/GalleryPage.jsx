@@ -20,7 +20,6 @@ import { useTermVars } from '../hooks/useCurrentTerm.js'
 import { pressCls } from '../lib/motion.js'
 import { releaseSpeed, restingPlace, rubberband, springAt, wrap } from '../lib/photoStrip.js'
 import NotFoundPage from './NotFoundPage.jsx'
-import Seasonal from '../components/christmas/Seasonal.jsx'
 
 // The albums come from the database (the PNSD officers edit them in the portal);
 // src/lib/gallery.js decides what to show while the live document loads. A photo
