@@ -1,8 +1,14 @@
 import { defineConfig } from 'vite'
+import { configDefaults } from 'vitest/config'
 import react from '@vitejs/plugin-react'
 
 export default defineConfig({
   plugins: [react()],
+  // .claude/ holds third-party skills that ship their own Bun tests; they are
+  // not this site's tests and do not run under Vitest.
+  test: {
+    exclude: [...configDefaults.exclude, '.claude/**'],
+  },
   // Bind to the LAN IP and allow temporary demo tunnels, but keep Vite's
   // Host-header check on (a bare `allowedHosts: true` disables it, opening a
   // DNS-rebinding path to the dev server). Scope it to localhost + the tunnel
