@@ -50,7 +50,7 @@ function Member({ m, size = 'md' }) {
             m.tier === 'lead' ? 'text-ink' : 'text-forest dark:text-medical-light'
           }`}
         >
-          {m.name}
+          {m.name?.trim() || 'Name TBA'}
         </h3>
         <p
           className={`mt-1 text-[0.7875rem] font-semibold uppercase tracking-[0.18em] ${

@@ -57,9 +57,9 @@ function setMeta(html, attr, name, value) {
 }
 
 // The holders the pages were rendered with, as a data block the browser reads
-// before its first paint (src/lib/people.js). Without it a first visit starts
-// from society.js and shows last term's officer until the live answer lands,
-// or for good where that request is blocked. A data block, not a script: the
+// before its first paint (src/lib/people.js). Without it a first visit shows
+// the roles without names until the live answer lands, or for good where
+// that request is blocked. A data block, not a script: the
 // Content-Security-Policy allows no inline scripts (vercel.json).
 const peopleBlock = (people) =>
   `<script type="application/json" id="ausss-people">${JSON.stringify(people).replace(/</g, '\\u003c')}</script>`
@@ -236,17 +236,19 @@ async function loadStories(vite) {
 
 // And who holds each officer and board position this term (src/lib/people.js),
 // so the board, the committee cards and the contact page are pre-rendered with
-// the names and photos from the portal. An empty list renders society.js.
+// the names and photos from the portal. They are the only source of those
+// names, so a failed fetch stops the build (the last good one stays live)
+// where it would otherwise publish every officer without a name.
 async function loadPeople(vite) {
   const mod = await vite.ssrLoadModule('/src/lib/people.js')
+  let live
   try {
-    const live = await mod.fetchPeople()
-    console.log('prerender: ' + live.length + ' position holders from the database')
-    return live
+    live = await mod.fetchPeople()
   } catch (err) {
-    console.warn('prerender: could not fetch the position holders (' + err.message + '); the pages use society.js this build')
-    return []
+    throw new Error('prerender: could not fetch the position holders (' + err.message + '); not building pages without their names', { cause: err })
   }
+  console.log('prerender: ' + live.length + ' position holders from the database')
+  return live
 }
 
 // And the documents published from the portal's content editor

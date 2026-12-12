@@ -1,10 +1,10 @@
 // Who holds each officer and board position this term: one snapshot, live from
 // the database.
 //
-// The names and photos on the public pages used to come from
-// src/data/society.js alone. Now the profile of whoever holds the position is
-// the source (they edit their name and photo in the portal), and the file is
-// the fallback for a position nobody has claimed with an account yet. The
+// The names and photos on the public pages come from one place: the portal
+// profile of whoever holds the position (they edit their name and photo
+// there). src/data/society.js lists the positions and names nobody; a
+// position nobody holds has no name and no photo, and the pages say so. The
 // site reads rpc/people_public(): position key, name, chosen photo, nothing
 // else. The build bakes a snapshot into every pre-rendered page; the browser
 // starts from the last one it saw live, else from the page's, and the live
@@ -67,7 +67,7 @@ export function peopleFromPage(doc = typeof document !== 'undefined' ? document 
 }
 
 // Newest first: what this browser last saw live, else what the page was built
-// with, else nothing (every page then shows society.js).
+// with, else nothing (the roles without names, until the live answer).
 function initialPeople() {
   const baked = typeof globalThis !== 'undefined' ? globalThis[GLOBAL_KEY] : null
   if (Array.isArray(baked)) return baked
@@ -75,8 +75,8 @@ function initialPeople() {
   return cached.length ? cached : peopleFromPage() || []
 }
 
-// The holders, refreshed live. An empty list simply means every page shows
-// the entries of society.js.
+// The holders, refreshed live. An empty list means nobody holds a position:
+// every page shows the roles without names.
 export function usePeople() {
   const [people, setPeople] = useState(initialPeople)
 
@@ -104,9 +104,9 @@ export function usePeople() {
   return people
 }
 
-// The same person under two spellings ("Hassan Haitham" in the file, "Hassan
-// Haitham Abdelkader" on the profile): the first name agrees and so does the
-// second, where both have one.
+// The same person under two spellings ("Amr Hesham" in the file, "Amr Hesham
+// Shaker" on the profile): the first name agrees and so does the second,
+// where both have one.
 function samePerson(a, b) {
   const x = normalize(a).split(' ').filter(Boolean)
   const y = normalize(b).split(' ').filter(Boolean)
@@ -114,21 +114,15 @@ function samePerson(a, b) {
   return x.length < 2 || y.length < 2 || x[1] === y[1]
 }
 
-// One static entry with its holder laid over it. The holder's name always
-// wins. The photo is the one they chose; without one, the officer's photo in
-// the file counts as theirs while it is still the same person (user decision
-// 2026-12-06: the officers' old photos stay, as if they had uploaded them).
-// A new holder never appears under their predecessor's face: they get a grey
-// disc with their first name (src/components/PersonDisc.jsx). `personal`
-// lists the fields of the static entry that belong to the person, not the
-// role, and go when the person changes.
-function withHolder(entry, holder, personal = []) {
-  if (!holder) return entry
-  const same = samePerson(entry.name, holder.name)
-  const next = { ...entry, name: holder.name }
-  if (holder.photo) next.photo = holder.photo
-  else if (!same) next.photo = ''
-  if (!same) for (const field of personal) delete next[field]
+// One position of the file with its holder laid over it: their name and the
+// photo they chose, both '' while nobody holds it (the pages then show the
+// role alone, and a grey disc: src/components/PersonDisc.jsx). A candidature
+// PDF is one person's document: it stays only while `candidatureOf` is still
+// the holder.
+function withHolder(entry, holder) {
+  const { candidatureOf, candidature, ...role } = entry
+  const next = { ...role, name: holder ? holder.name : '', photo: holder ? holder.photo : '' }
+  if (candidature && holder && samePerson(candidatureOf, holder.name)) next.candidature = candidature
   return next
 }
 
@@ -136,34 +130,29 @@ const firstHolder = (people, key) => people.find((p) => p.key === key)
 
 // The Executive Board of society.js with this term's holders laid over it.
 export function resolveBoard(people) {
-  if (!people.length) return executiveBoard
-  return executiveBoard.map((m) =>
-    withHolder(m, firstHolder(people, BOARD_KEYS[m.alias]), ['candidature']),
-  )
+  return executiveBoard.map((m) => withHolder(m, firstHolder(people, BOARD_KEYS[m.alias])))
 }
 
 // A committee's officers as the pages render them: [{ name, abbr, photo,
 // email, alias, role }]. Multi-officer committees list them in `officers`;
-// single ones are described by `officer` / `officerAbbr` / `holder`.
+// single ones are described by `officer` / `officerAbbr`.
 export function committeeOfficers(c, people = []) {
   const slug = slugFor(c)
   const base =
     Array.isArray(c.officers) && c.officers.length > 0
       ? c.officers
-      : [{ name: c.holder, abbr: c.officerAbbr, photo: c.photo, email: c.email, alias: c.alias, role: c.officer }]
+      : [{ abbr: c.officerAbbr, email: c.email, alias: c.alias, role: c.officer }]
   return base.map((o) => withHolder(o, o.alias ? firstHolder(people, `${slug}.${o.alias}`) : null))
 }
 
 // A card of the membership lookup (src/lib/teamIndex.js names its position in
-// `personKey`) with this term's holder laid over it, by the same rule as the
-// pages: their name, their chosen photo, the file's photo only while it is
-// still the same person.
+// `personKey`) with this term's holder: their name and chosen photo, neither
+// while nobody holds the position.
 export function resolveTeamEntry(entry, people = []) {
   if (!entry || !entry.personKey) return entry
   const holder = firstHolder(people, entry.personKey)
   if (!holder) return entry
-  const { name, photo } = withHolder({ name: entry.holderName, photo: entry.holderPhoto }, holder)
-  return { ...entry, holderName: name, holderPhoto: photo }
+  return { ...entry, holderName: holder.name, holderPhoto: holder.photo }
 }
 
 export function useBoard() {
