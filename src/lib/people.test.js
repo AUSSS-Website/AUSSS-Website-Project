@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { committeeOfficers, peopleFromPage, resolveBoard, resolveTeamEntry } from './people.js'
+import { committeeOfficers, peopleFromPage, resolveBoard, resolveTeamEntry, startingPeople } from './people.js'
 import { matchPosition } from './teamIndex.js'
 import { committees, executiveBoard, slugFor } from '../data/society.js'
 
@@ -118,5 +118,20 @@ describe('peopleFromPage (the holders a pre-rendered page carries)', () => {
     expect(peopleFromPage(page('{"people":1}'))).toBeNull()
     expect(peopleFromPage(page('not json'))).toBeNull()
     expect(peopleFromPage(null)).toBeNull()
+  })
+})
+
+describe('startingPeople (what the first paint shows)', () => {
+  const built = [{ key: 'eb.president', name: 'Amr Hesham', photo: PHOTO }]
+  const saved = [{ key: 'scope.leo-out', name: 'Hassan Haitham', photo: '' }]
+
+  it('starts from the page, however old the browser’s saved list is', () => {
+    expect(startingPeople(built, saved)).toBe(built)
+    expect(startingPeople([], saved)).toEqual([])
+  })
+
+  it('falls back to the saved list only on a page that carries none', () => {
+    expect(startingPeople(null, saved)).toBe(saved)
+    expect(startingPeople(null, null)).toEqual([])
   })
 })

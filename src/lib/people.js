@@ -7,8 +7,8 @@
 // position nobody holds has no name and no photo, and the pages say so. The
 // site reads rpc/people_public(): position key, name, chosen photo, nothing
 // else. The build bakes a snapshot into every pre-rendered page; the browser
-// starts from the last one it saw live, else from the page's, and the live
-// document then replaces both.
+// starts from it (from the last one it saw live where a page has none), and
+// the live document then replaces it.
 //
 // A position is matched by its key in the database (`positions.key`):
 //   the board      eb.president, eb.vp-internal, eb.vp-external, eb.secretary-general
@@ -66,13 +66,20 @@ export function peopleFromPage(doc = typeof document !== 'undefined' ? document 
   }
 }
 
-// Newest first: what this browser last saw live, else what the page was built
-// with, else nothing (the roles without names, until the live answer).
+// Where the first paint starts: the list the page was built with, and what
+// this browser last saw live only on a page that carries none (the portal).
+// The page's list comes first because a saved one can be far older: one from
+// before a position was taken would show it without a name until the live
+// answer, and for good where that request fails.
+export function startingPeople(pageList, cached) {
+  if (Array.isArray(pageList)) return pageList
+  return Array.isArray(cached) ? cached : []
+}
+
 function initialPeople() {
   const baked = typeof globalThis !== 'undefined' ? globalThis[GLOBAL_KEY] : null
   if (Array.isArray(baked)) return baked
-  const cached = readJson(CACHE_KEY, [])
-  return cached.length ? cached : peopleFromPage() || []
+  return startingPeople(peopleFromPage(), readJson(CACHE_KEY, []))
 }
 
 // The holders, refreshed live. An empty list means nobody holds a position:
