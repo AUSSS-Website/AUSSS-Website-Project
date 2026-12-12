@@ -5,12 +5,12 @@ import { prefersReducedMotion } from '../../lib/motion.js'
 import { rubberBand, settled, stepSpring } from './spring.js'
 import './RibbonPull.css'
 
-// The red satin ribbon that hangs from the bar's bottom edge at the top right:
+// The red satin ribbon held to the bar's bottom edge by a brass bar, top right:
 // the one seasonal thing a visitor sees before they ask for more. Pulling it
 // down past its catch (or a click, a tap, Enter or Space) turns the holiday
 // theme on, and the same again packs it away.
 //
-// It is a pull cord: more ribbon slides out from behind a small brass clasp as
+// It is a pull cord: more ribbon slides out from behind the brass bar as
 // it is drawn down, with a rubber band's resistance, and it springs back when
 // let go. Two springs run it, one for the pull and one for the sway, stepped
 // in a frame loop that only runs while something is moving. Styles are written
@@ -45,7 +45,7 @@ function Ribbon({ hidden }) {
   const paint = () => {
     const s = sim.current
     if (slideRef.current) slideRef.current.style.transform = `translate3d(0,${s.y.x.toFixed(2)}px,0)`
-    if (swingRef.current) swingRef.current.style.transform = `perspective(260px) rotateY(${(s.a.x * 2.6 + s.y.x * 0.12).toFixed(2)}deg) rotate(${s.a.x.toFixed(2)}deg)`
+    if (swingRef.current) swingRef.current.style.transform = `rotate(${s.a.x.toFixed(2)}deg)`
     btnRef.current?.style.setProperty('--pull', s.y.x.toFixed(1))
   }
 
@@ -77,7 +77,7 @@ function Ribbon({ hidden }) {
     const s = sim.current
     if (prefersReducedMotion()) return undefined
     const t = setTimeout(() => {
-      s.a.v += 34
+      s.a.v += 22
       kick()
     }, 1400)
     return () => {
@@ -112,8 +112,8 @@ function Ribbon({ hidden }) {
     // The ribbon gives less the further it is drawn, and never more than the
     // length tucked behind the clasp.
     s.y = { x: rubberBand(dy, s.w * 3), v: 0 }
-    s.aimA = Math.max(-11, Math.min(11, -dx * 0.12))
-    const nowArmed = s.y.x >= s.w * 1.4
+    s.aimA = Math.max(-6, Math.min(6, -dx * 0.08))
+    const nowArmed = s.y.x >= s.w * 1.1
     if (nowArmed !== s.armed) {
       s.armed = nowArmed
       setArmed(nowArmed)
@@ -181,100 +181,68 @@ function Ribbon({ hidden }) {
             <svg
               ref={slideRef}
               className="ribbon-pull__ribbon"
-              viewBox="0 0 40 270"
+              viewBox="0 0 40 240"
               aria-hidden="true"
               focusable="false"
             >
               <defs>
-                {/* Satin across its width: dark at the edges where it curls
-                    away, one bright band of sheen left of centre. */}
+                {/* Satin across its width: dark where the edges turn away, one
+                    soft band of sheen left of centre. */}
                 <linearGradient id="rb-satin" x1="0" x2="1" y1="0" y2="0">
-                  <stop offset="0" stopColor="#55081A" />
-                  <stop offset="0.12" stopColor="#8B1528" />
-                  <stop offset="0.3" stopColor="#B02A43" />
-                  <stop offset="0.4" stopColor="#D2566B" />
-                  <stop offset="0.5" stopColor="#A62139" />
-                  <stop offset="0.8" stopColor="#7A1022" />
-                  <stop offset="1" stopColor="#4F0717" />
+                  <stop offset="0" stopColor="#6A0C1F" />
+                  <stop offset="0.16" stopColor="#A01D36" />
+                  <stop offset="0.38" stopColor="#C8405A" />
+                  <stop offset="0.6" stopColor="#A01D36" />
+                  <stop offset="1" stopColor="#640A1C" />
                 </linearGradient>
-                {/* And down its length: the soft ripples of hanging cloth. */}
+                {/* Down its length: shade under the bar, shade at the tails. */}
                 <linearGradient id="rb-fall" x1="0" x2="0" y1="0" y2="1">
-                  <stop offset="0" stopColor="#000" stopOpacity="0.28" />
-                  <stop offset="0.3" stopColor="#000" stopOpacity="0" />
-                  <stop offset="0.52" stopColor="#fff" stopOpacity="0.13" />
-                  <stop offset="0.68" stopColor="#000" stopOpacity="0.1" />
-                  <stop offset="0.84" stopColor="#fff" stopOpacity="0.08" />
-                  <stop offset="1" stopColor="#000" stopOpacity="0.22" />
-                </linearGradient>
-                <linearGradient id="rb-gold" x1="0" x2="0" y1="0" y2="1">
-                  <stop offset="0" stopColor="#F3DDA0" />
-                  <stop offset="1" stopColor="#B58A32" />
+                  <stop offset="0.5" stopColor="#000" stopOpacity="0.22" />
+                  <stop offset="0.62" stopColor="#000" stopOpacity="0" />
+                  <stop offset="0.8" stopColor="#000" stopOpacity="0" />
+                  <stop offset="0.9" stopColor="#000" stopOpacity="0.16" />
                 </linearGradient>
                 <radialGradient id="rb-brass" cx="0.36" cy="0.3" r="0.8">
-                  <stop offset="0" stopColor="#FFF6DC" />
-                  <stop offset="0.22" stopColor="#F2D382" />
-                  <stop offset="0.6" stopColor="#C9A24D" />
-                  <stop offset="1" stopColor="#6B4C16" />
+                  <stop offset="0" stopColor="#FFF3CF" />
+                  <stop offset="0.3" stopColor="#EBC76C" />
+                  <stop offset="1" stopColor="#8A641C" />
                 </radialGradient>
-                <pattern id="rb-weave" width="2.4" height="2.4" patternUnits="userSpaceOnUse" patternTransform="rotate(38)">
-                  <rect width="2.4" height="1" fill="#fff" opacity="0.05" />
-                </pattern>
-                <path id="rb-shape" d="M7 0H33V236L20 222L7 236Z" />
+                <path id="rb-shape" d="M3 0H37V214L20 197L3 214Z" />
               </defs>
 
               <use href="#rb-shape" fill="url(#rb-satin)" />
-              <use href="#rb-shape" fill="url(#rb-weave)" />
               <use href="#rb-shape" fill="url(#rb-fall)" />
-              {/* The cut of the swallowtail catches a little shadow. */}
-              <path d="M7 236L20 222L33 236L33 226L20 213L7 226Z" fill="#2A030B" opacity="0.2" />
-              {/* Gold thread stitched down each edge. */}
-              <path
-                d="M10.2 0V231M29.8 0V231"
-                fill="none"
-                stroke="url(#rb-gold)"
-                strokeWidth="0.7"
-                strokeDasharray="2.1 1.5"
-                strokeLinecap="round"
-              />
-              <path d="M7.4 0V235M32.6 0V235" fill="none" stroke="#fff" strokeOpacity="0.12" strokeWidth="0.4" />
+              {/* A gold band down each edge. */}
+              <path d="M7 0V208M33 0V208" fill="none" stroke="#E2BC62" strokeWidth="1.6" />
 
-              {/* The bell on its thread, hung from the notch. */}
-              <path d="M20 222V243" stroke="#B58A32" strokeWidth="0.8" />
-              <circle cx="20" cy="244.2" r="2.1" fill="none" stroke="url(#rb-gold)" strokeWidth="1.1" />
+              {/* The bell, hung from the notch. */}
+              <path d="M20 197V214" stroke="#B58A32" strokeWidth="1.2" />
               <g className="ribbon-pull__bell">
-                <circle cx="20" cy="254" r="8" fill="url(#rb-brass)" />
-                <circle cx="20" cy="254" r="7.6" fill="none" stroke="#FFE8B6" strokeOpacity="0.45" strokeWidth="0.5" />
-                <path d="M13.2 256.2Q20 259.6 26.8 256.2" fill="none" stroke="#3E2A0A" strokeWidth="1.1" strokeLinecap="round" />
-                <circle cx="13.6" cy="256.3" r="1.15" fill="#3E2A0A" />
-                <circle cx="26.4" cy="256.3" r="1.15" fill="#3E2A0A" />
-                <ellipse cx="16.8" cy="250.2" rx="2.6" ry="1.5" fill="#fff" opacity="0.75" transform="rotate(-32 16.8 250.2)" />
+                <circle cx="20" cy="223" r="10" fill="url(#rb-brass)" />
+                <path d="M12.4 226Q20 230 27.6 226" fill="none" stroke="#4A330C" strokeWidth="1.5" strokeLinecap="round" />
+                <ellipse cx="16" cy="218.4" rx="3" ry="1.7" fill="#fff" opacity="0.7" transform="rotate(-32 16 218.4)" />
                 <path
                   className="ribbon-pull__glint"
-                  d="M16.5 244.5L17.4 249.1L22 250L17.4 250.9L16.5 255.5L15.6 250.9L11 250L15.6 249.1Z"
+                  d="M15.5 211.5L16.6 217.4L22.5 218.5L16.6 219.6L15.5 225.5L14.4 219.6L8.5 218.5L14.4 217.4Z"
                   fill="#fff"
                 />
               </g>
             </svg>
           </span>
         </span>
-        {/* The clasp the ribbon runs through, and the shadow it throws. */}
-        <svg className="ribbon-pull__clasp" viewBox="0 0 40 14" aria-hidden="true" focusable="false">
+        {/* The brass bar that holds the ribbon to the bar's edge. It is wider
+            than the ribbon and never moves, so the ribbon's top always meets
+            the header however it sways. */}
+        <svg className="ribbon-pull__clasp" viewBox="0 0 48 9" aria-hidden="true" focusable="false">
           <defs>
             <linearGradient id="rb-plate" x1="0" x2="0" y1="0" y2="1">
-              <stop offset="0" stopColor="#F6E4AE" />
-              <stop offset="0.45" stopColor="#C9A24D" />
-              <stop offset="1" stopColor="#7C5D1C" />
-            </linearGradient>
-            <linearGradient id="rb-under" x1="0" x2="0" y1="0" y2="1">
-              <stop offset="0" stopColor="#1B0207" stopOpacity="0.55" />
-              <stop offset="1" stopColor="#1B0207" stopOpacity="0" />
+              <stop offset="0" stopColor="#F4DE9E" />
+              <stop offset="0.5" stopColor="#CDA650" />
+              <stop offset="1" stopColor="#86641E" />
             </linearGradient>
           </defs>
-          <rect x="7" y="5" width="26" height="9" fill="url(#rb-under)" />
-          <rect x="3" y="0" width="34" height="5.6" rx="2" fill="url(#rb-plate)" />
-          <rect x="3.6" y="0.6" width="32.8" height="1" rx="0.5" fill="#fff" opacity="0.45" />
-          <circle cx="6.6" cy="2.9" r="0.9" fill="#6B4C16" />
-          <circle cx="33.4" cy="2.9" r="0.9" fill="#6B4C16" />
+          <rect x="0" y="0" width="48" height="9" rx="2.5" fill="url(#rb-plate)" />
+          <rect x="1.5" y="1.2" width="45" height="1.2" rx="0.6" fill="#fff" opacity="0.5" />
         </svg>
       </button>
       <span id="ribbon-pull-tip" role="tooltip" className="ribbon-pull__tip">

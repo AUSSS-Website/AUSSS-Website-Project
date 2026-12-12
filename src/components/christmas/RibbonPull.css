@@ -2,7 +2,7 @@
    the far right, under the bar's own controls, so it never sits on one. */
 
 .ribbon-pull {
-  --rb-w: 22px; /* the ribbon's width; every other size follows it */
+  --rb-w: 32px; /* the ribbon's width; every other size follows it */
   position: absolute;
   top: 100%;
   right: 0;
@@ -15,20 +15,20 @@
 }
 @media (min-width: 1024px) {
   .ribbon-pull {
-    --rb-w: 30px;
+    --rb-w: 40px;
     right: 1rem;
   }
 }
 
-/* The button is the ribbon's 44px target. On a phone it reaches the screen's
-   edge and the ribbon hangs at its right; from the desktop bar up it is
-   centred. Dragging it down must not scroll the page. */
+/* The button is the ribbon's target, never under 44px wide, with the ribbon
+   centred in it and a little room at the screen's edge. Dragging it down must
+   not scroll the page. */
 .ribbon-pull__btn {
   --pull: 0;
   position: relative;
   display: block;
-  width: 44px;
-  height: calc(var(--rb-w) * 3.9);
+  width: calc(var(--rb-w) + 12px);
+  height: calc(var(--rb-w) * 2.95);
   padding: 0;
   border: 0;
   background: none;
@@ -45,18 +45,11 @@
   outline-offset: 2px;
 }
 
-.ribbon-pull__swing,
-.ribbon-pull__clasp {
+.ribbon-pull__swing {
   position: absolute;
   top: 0;
-  right: 3px;
+  left: 6px;
   width: var(--rb-w);
-}
-@media (min-width: 1024px) {
-  .ribbon-pull__swing,
-  .ribbon-pull__clasp {
-    right: calc((44px - var(--rb-w)) / 2);
-  }
 }
 
 .ribbon-pull__swing {
@@ -76,24 +69,29 @@
   display: block;
   position: absolute;
   inset: 0;
-  clip-path: inset(0 -60px -400px -60px);
+  clip-path: inset(calc(var(--rb-w) * 0.1) -60px -400px -60px);
 }
 
-/* 270 units long on a 40-unit width. The top 120 wait behind the clasp. */
+/* 240 units long on a 40-unit width. The top 120 wait behind the bar. */
 .ribbon-pull__ribbon {
   position: absolute;
   left: 0;
   top: calc(var(--rb-w) * -3);
   width: var(--rb-w);
-  height: calc(var(--rb-w) * 6.75);
+  height: calc(var(--rb-w) * 6);
   overflow: visible;
   will-change: transform;
 }
 
+/* The bar is a fifth wider than the ribbon and sits on the header's edge. */
 .ribbon-pull__clasp {
-  height: calc(var(--rb-w) * 0.35);
-  overflow: visible;
+  position: absolute;
+  top: 0;
+  left: calc(6px - var(--rb-w) * 0.1);
+  width: calc(var(--rb-w) * 1.2);
+  height: calc(var(--rb-w) * 0.225);
   pointer-events: none;
+  filter: drop-shadow(0 1.5px 1.5px rgb(40 4 12 / 0.4));
 }
 
 /* Past the catch: the bell glints and gives a small start. */
@@ -121,7 +119,7 @@
    for the keyboard's focus. */
 .ribbon-pull__tip {
   position: absolute;
-  top: calc(var(--rb-w) * 1.1);
+  top: calc(var(--rb-w) * 0.9);
   right: calc(100% + 6px);
   padding: 0.4rem 0.7rem;
   border-radius: 999px;
