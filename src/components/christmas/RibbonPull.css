@@ -31,7 +31,7 @@
   position: relative;
   display: block;
   width: calc(var(--rb-w) + 12px);
-  height: calc(var(--rb-w) * 1.95);
+  height: calc(var(--rb-w) * 2.75);
   padding: 0;
   border: 0;
   background: none;
@@ -78,13 +78,13 @@
   clip-path: inset(4px -60px -400px -60px);
 }
 
-/* 364 units long on a 120-unit width. The top 120 wait behind the bar. */
+/* 460 units long on a 120-unit width. The top 120 wait behind the bar. */
 .ribbon-pull__ribbon {
   position: absolute;
   left: 0;
   top: calc(var(--rb-w) * -1);
   width: var(--rb-w);
-  height: calc(var(--rb-w) * 364 / 120);
+  height: calc(var(--rb-w) * 460 / 120);
   overflow: visible;
   will-change: transform;
 }
@@ -168,7 +168,7 @@
 }
 @keyframes rb-unroll {
   from {
-    translate: 0 -66%;
+    translate: 0 -74%;
   }
 }
 

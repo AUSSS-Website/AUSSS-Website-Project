@@ -5,7 +5,7 @@ import { prefersReducedMotion } from '../../lib/motion.js'
 import { rubberBand, settled, stepSpring } from './spring.js'
 import './RibbonPull.css'
 
-// A red Christmas banner (snow along its top, snowflakes, MERRY read down it)
+// A red Christmas banner (snow along its top, snowflakes, CHRISTMAS read down it)
 // held to the bar's bottom edge by a rod, top right:
 // the one seasonal thing a visitor sees before they ask for more. Pulling it
 // down past its catch (or a click, a tap, Enter or Space) turns the holiday
@@ -29,7 +29,7 @@ const SWAY = { stiffness: 58, damping: 4.2 }
 // Rolling up and unrolling is slower and softer than the snap back from a pull.
 const ROLL = { stiffness: 90, damping: 13 }
 // Of the ribbon's width: its full hanging length, and the tab left when rolled.
-const LENGTH = 234 / 120
+const LENGTH = 330 / 120
 const TAB = 1
 
 function Ribbon({ hidden }) {
@@ -243,7 +243,7 @@ function Ribbon({ hidden }) {
             <svg
               ref={slideRef}
               className="ribbon-pull__ribbon"
-              viewBox="0 0 120 364"
+              viewBox="0 0 120 460"
               aria-hidden="true"
               focusable="false"
             >
@@ -263,48 +263,62 @@ function Ribbon({ hidden }) {
                 </g>
               </defs>
 
-              <path d="M0 0H120V354H0Z" fill="url(#rb-satin)" />
+              <path d="M0 0H120V450H0Z" fill="url(#rb-satin)" />
               {/* Snow lying along the top (it starts where the ribbon comes
                   out, 120 units down), and drifted at the foot. */}
               <path
                 d="M0 120H120V150Q113 160 105 151Q98 143 90 153Q81 164 71 152Q64 144 56 154Q47 164 38 153Q31 145 23 155Q12 166 0 152Z"
                 fill="#fff"
               />
-              <path d="M0 354V346Q10 338 22 344Q36 351 50 343Q64 336 78 344Q92 352 104 343Q112 338 120 345V354Z" fill="#fff" />
+              <path d="M0 450V442Q10 434 22 440Q36 447 50 439Q64 432 78 440Q92 448 104 439Q112 434 120 441V450Z" fill="#fff" />
               <use href="#rb-flake" transform="translate(22 172) scale(7)" />
               <use href="#rb-flake" transform="translate(98 166) scale(5.5)" />
-              <use href="#rb-flake" transform="translate(100 222) scale(7.5)" />
-              <use href="#rb-flake" transform="translate(18 246) scale(6)" />
-              <use href="#rb-flake" transform="translate(102 292) scale(6)" />
-              <use href="#rb-flake" transform="translate(20 312) scale(7.5)" />
-              <use href="#rb-flake" transform="translate(96 330) scale(4.5)" />
+              <use href="#rb-flake" transform="translate(100 216) scale(7.5)" />
+              <use href="#rb-flake" transform="translate(18 240) scale(6)" />
+              <use href="#rb-flake" transform="translate(102 276) scale(5.5)" />
+              <use href="#rb-flake" transform="translate(19 300) scale(7.5)" />
+              <use href="#rb-flake" transform="translate(100 334) scale(7)" />
+              <use href="#rb-flake" transform="translate(20 362) scale(5.5)" />
+              <use href="#rb-flake" transform="translate(101 392) scale(6.5)" />
+              <use href="#rb-flake" transform="translate(18 418) scale(6)" />
               <g fill="#fff" opacity="0.9">
                 <circle cx="40" cy="160" r="1.6" />
                 <circle cx="82" cy="176" r="1.3" />
                 <circle cx="14" cy="204" r="1.5" />
-                <circle cx="106" cy="256" r="1.4" />
-                <circle cx="12" cy="280" r="1.6" />
-                <circle cx="108" cy="312" r="1.3" />
-                <circle cx="34" cy="338" r="1.4" />
+                <circle cx="106" cy="246" r="1.4" />
+                <circle cx="12" cy="270" r="1.6" />
+                <circle cx="108" cy="306" r="1.3" />
+                <circle cx="14" cy="332" r="1.4" />
+                <circle cx="106" cy="362" r="1.5" />
+                <circle cx="12" cy="392" r="1.4" />
+                <circle cx="104" cy="424" r="1.3" />
               </g>
               {/* The greeting, read down the banner, each letter with the
                   printed shadow of the cloth ones. */}
               <g
                 fontFamily="Georgia, 'Times New Roman', serif"
                 fontWeight="700"
-                fontSize="32"
+                fontSize="29"
                 textAnchor="middle"
               >
-                <text x="61.6" y="207.4" fill="#6E0F14">M</text>
-                <text x="60" y="206" fill="#fff">M</text>
-                <text x="61.6" y="238.4" fill="#6E0F14">E</text>
-                <text x="60" y="237" fill="#fff">E</text>
-                <text x="61.6" y="269.4" fill="#6E0F14">R</text>
-                <text x="60" y="268" fill="#fff">R</text>
-                <text x="61.6" y="300.4" fill="#6E0F14">R</text>
-                <text x="60" y="299" fill="#fff">R</text>
-                <text x="61.6" y="331.4" fill="#6E0F14">Y</text>
-                <text x="60" y="330" fill="#fff">Y</text>
+                <text x="61.5" y="197.3" fill="#6E0F14">C</text>
+                <text x="60" y="196" fill="#fff">C</text>
+                <text x="61.5" y="226.3" fill="#6E0F14">H</text>
+                <text x="60" y="225" fill="#fff">H</text>
+                <text x="61.5" y="255.3" fill="#6E0F14">R</text>
+                <text x="60" y="254" fill="#fff">R</text>
+                <text x="61.5" y="284.3" fill="#6E0F14">I</text>
+                <text x="60" y="283" fill="#fff">I</text>
+                <text x="61.5" y="313.3" fill="#6E0F14">S</text>
+                <text x="60" y="312" fill="#fff">S</text>
+                <text x="61.5" y="342.3" fill="#6E0F14">T</text>
+                <text x="60" y="341" fill="#fff">T</text>
+                <text x="61.5" y="371.3" fill="#6E0F14">M</text>
+                <text x="60" y="370" fill="#fff">M</text>
+                <text x="61.5" y="400.3" fill="#6E0F14">A</text>
+                <text x="60" y="399" fill="#fff">A</text>
+                <text x="61.5" y="429.3" fill="#6E0F14">S</text>
+                <text x="60" y="428" fill="#fff">S</text>
               </g>
             </svg>
           </span>

@@ -42,7 +42,7 @@ if (what === 'ribbon') {
         await page.goto(BASE + path, { waitUntil: 'networkidle' })
         await page.waitForTimeout(3200) // the opening sway has come to rest
         const name = `${theme}-${w}-${path === '/' ? 'home' : 'scope'}`
-        await page.screenshot({ path: `${OUT}/ribbon-${name}.png`, clip: { x: 0, y: 0, width: w, height: 300 } })
+        await page.screenshot({ path: `${OUT}/ribbon-${name}.png`, clip: { x: 0, y: 0, width: w, height: 420 } })
         const box = await page.locator('.ribbon-pull__btn').boundingBox()
         // Does it sit on any control of the bar? (Not the membership button:
         // on the desktop bar the ribbon hangs from behind that one.)
