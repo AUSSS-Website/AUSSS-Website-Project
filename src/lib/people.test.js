@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { committeeOfficers, resolveBoard, resolveTeamEntry } from './people.js'
+import { committeeOfficers, peopleFromPage, resolveBoard, resolveTeamEntry } from './people.js'
 import { matchPosition } from './teamIndex.js'
 import { committees, executiveBoard, slugFor } from '../data/society.js'
 
@@ -18,8 +18,8 @@ describe('committeeOfficers', () => {
   })
 
   it('never puts a predecessor’s face over a new holder without a photo', () => {
-    const [leo] = committeeOfficers(scope, [{ key: 'scope.leo-out', name: 'Hassan Haitham', photo: '' }])
-    expect(leo.name).toBe('Hassan Haitham')
+    const [leo] = committeeOfficers(scope, [{ key: 'scope.leo-out', name: 'Someone Else', photo: '' }])
+    expect(leo.name).toBe('Someone Else')
     expect(leo.photo).toBe('')
   })
 
@@ -66,12 +66,28 @@ describe('resolveTeamEntry (the membership lookup card)', () => {
 
   it('drops the file’s photo when the holder is someone else', () => {
     const { entry } = matchPosition('LEO-Out')
-    const resolved = resolveTeamEntry(entry, [{ key: 'scope.leo-out', name: 'Hassan Haitham', photo: '' }])
+    const resolved = resolveTeamEntry(entry, [{ key: 'scope.leo-out', name: 'Someone Else', photo: '' }])
     expect(resolved.holderPhoto).toBe('')
   })
 
   it('leaves the entry alone when nobody holds the position', () => {
     const { entry } = matchPosition('LEO-Out')
     expect(resolveTeamEntry(entry, [])).toBe(entry)
+  })
+})
+
+describe('peopleFromPage (the holders a pre-rendered page carries)', () => {
+  const page = (text) => ({ getElementById: (id) => (id === 'ausss-people' && text != null ? { textContent: text } : null) })
+
+  it('reads the list the build wrote into the page', () => {
+    const list = [{ key: 'scope.leo-out', name: 'Hassan Haitham', photo: PHOTO }]
+    expect(peopleFromPage(page(JSON.stringify(list)))).toEqual(list)
+  })
+
+  it('is null without a block, or with one that is not a list', () => {
+    expect(peopleFromPage(page(null))).toBeNull()
+    expect(peopleFromPage(page('{"people":1}'))).toBeNull()
+    expect(peopleFromPage(page('not json'))).toBeNull()
+    expect(peopleFromPage(null)).toBeNull()
   })
 })

@@ -6,9 +6,9 @@
 // the source (they edit their name and photo in the portal), and the file is
 // the fallback for a position nobody has claimed with an account yet. The
 // site reads rpc/people_public(): position key, name, chosen photo, nothing
-// else. Same loading order as the gallery (src/lib/gallery.js): the snapshot
-// the build baked in, else the last one this browser saw, then the live
-// document replaces both.
+// else. The build bakes a snapshot into every pre-rendered page; the browser
+// starts from the last one it saw live, else from the page's, and the live
+// document then replaces both.
 //
 // A position is matched by its key in the database (`positions.key`):
 //   the board      eb.president, eb.vp-internal, eb.vp-external, eb.secretary-general
@@ -21,6 +21,7 @@ import { normalize } from './text.js'
 
 const CACHE_KEY = 'ausss-people-snapshot'
 const GLOBAL_KEY = '__AUSSS_PEOPLE__'
+const BLOCK_ID = 'ausss-people'
 const AVATARS_BASE = `${(import.meta.env.VITE_SUPABASE_URL || '').replace(/\/$/, '')}/storage/v1/object/public/avatars/`
 
 export const BOARD_KEYS = {
@@ -52,10 +53,26 @@ export function setBakedPeople(people) {
   globalThis[GLOBAL_KEY] = people
 }
 
+// The holders a pre-rendered page was built with: scripts/prerender.mjs writes
+// them into the page as a data block. null where there is none (the portal,
+// the dev server) or it does not read as a list.
+export function peopleFromPage(doc = typeof document !== 'undefined' ? document : null) {
+  try {
+    const block = doc && doc.getElementById(BLOCK_ID)
+    const list = block ? JSON.parse(block.textContent) : null
+    return Array.isArray(list) ? list.filter((p) => p && p.key && p.name) : null
+  } catch {
+    return null
+  }
+}
+
+// Newest first: what this browser last saw live, else what the page was built
+// with, else nothing (every page then shows society.js).
 function initialPeople() {
   const baked = typeof globalThis !== 'undefined' ? globalThis[GLOBAL_KEY] : null
   if (Array.isArray(baked)) return baked
-  return readJson(CACHE_KEY, [])
+  const cached = readJson(CACHE_KEY, [])
+  return cached.length ? cached : peopleFromPage() || []
 }
 
 // The holders, refreshed live. An empty list simply means every page shows

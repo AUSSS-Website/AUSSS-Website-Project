@@ -97,7 +97,7 @@ export const committees = [
     // (order here = display order). Single-officer ones use
     // `officer` (title) + `officerAbbr` + `holder` (the person).
     officers: [
-      { name: 'Reem Serry', abbr: 'LEO-Out', photo: '/assets/team/reem-serry.jpg', email: 'leolore.out.ausss@gmail.com', alias: 'leo-out' },
+      { name: 'Hassan Haitham', abbr: 'LEO-Out', photo: '/assets/team/hassan-haitham.jpg', email: 'leolore.out.ausss@gmail.com', alias: 'leo-out' },
       { name: 'Ahmed Abdelfatah', abbr: 'LEO-In', photo: '/assets/team/ahmed-abdelfatah.jpg', email: 'leolore.in.ausss@gmail.com', alias: 'leo-in' },
     ],
     description:
