@@ -234,8 +234,6 @@ html[data-holiday] #officials a.group:focus-visible {
 .hol-hang__swing {
   display: block;
   transform-origin: 50% 0;
-  pointer-events: auto;
-  cursor: grab;
   filter: drop-shadow(1px 4px 4px rgb(0 0 0 / 0.28));
 }
 /* On the dark theme the black baubles (SCOME, CBSD) need a rim of light to be
@@ -250,9 +248,13 @@ html.dark .hol-hang__swing {
   margin: 0 auto -2px;
   background: #b58a32;
 }
+/* Only the bauble itself catches the pointer; the air beside its thread lets
+   clicks through to the page. */
 .hol-hang__art {
   display: block;
   width: 100%;
+  pointer-events: auto;
+  cursor: grab;
 }
 @media (min-width: 640px) {
   .hol-hang {
