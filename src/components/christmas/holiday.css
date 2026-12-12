@@ -79,6 +79,16 @@ html[data-holiday] #home > .bg-gradient-to-b {
   display: block;
   overflow: visible;
 }
+/* Each bulb throws a shadow on the page behind it, so it stands off it. */
+.hol-bulb__body {
+  filter: drop-shadow(1.5px 4px 3px rgb(0 0 0 / 0.38));
+}
+html.dark .hol-bulb__body {
+  filter: drop-shadow(1.5px 4px 3px rgb(0 0 0 / 0.7));
+}
+.hol-bulb__lit svg {
+  filter: saturate(1.25) brightness(1.06);
+}
 .hol-bulb__hit {
   pointer-events: auto;
   cursor: pointer;

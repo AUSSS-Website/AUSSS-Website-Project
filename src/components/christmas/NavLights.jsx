@@ -3,7 +3,8 @@ import { prefersReducedMotion } from '../../lib/motion.js'
 import { settled, stepSpring } from './spring.js'
 import sheet from '../../assets/christmas/bulbs.webp'
 
-// Coloured Christmas lights along the bar's bottom edge: two dark-green wires
+// Coloured Christmas lights hung from the two ends of the bar's bottom edge,
+// sagging towards the middle as a hung string does: two dark-green wires
 // twisted around each other, and at every turn a glass bulb in its socket,
 // red, green, blue and yellow in turn, each glowing in its own colour and
 // twinkling out of step with its neighbours. The bulbs are 3D renders
@@ -16,7 +17,6 @@ import sheet from '../../assets/christmas/bulbs.webp'
 // hidden from a screen reader. Everything but the bulbs lets clicks through.
 
 const SWING = { stiffness: 46, damping: 2.4 }
-const H = 58
 
 // In the sheet's column order. glow: the halo, as "r g b".
 const COLOURS = [
@@ -27,7 +27,7 @@ const COLOURS = [
 ]
 // One bulb's cell on the sheet, and its size on the bar.
 const CELL = [104, 256]
-const BULB = [15, 15 * (256 / 104)]
+const BULB = [20, 20 * (256 / 104)]
 
 // One bulb off the sheet, its socket's top at the origin.
 function Render({ colour, lit }) {
@@ -47,26 +47,33 @@ const MID = 6 // the line the two wires twist about
 const AMP = 4.2 // how far each swings from it
 
 function layout(w) {
-  const left = 10
+  const left = 6
   const span = Math.max(0, w - left * 2)
-  // One half-turn of the twist is about 30px, fitted to the bar's width.
-  const turns = Math.max(4, Math.round(span / 30))
+  // How far the middle of the string hangs below its two ends.
+  const sag = Math.max(10, Math.min(30, w * 0.022))
+  const drop = (x) => {
+    const t = span ? (x - left) / span : 0
+    return sag * 4 * t * (1 - t)
+  }
+  // One half-turn of the twist is about 38px, fitted to the bar's width.
+  const turns = Math.max(4, Math.round(span / 38))
   const step = span / turns
   let over = `M${left} ${MID}`
   let under = over
   const bulbs = []
   for (let i = 0; i < turns; i++) {
     const x0 = left + i * step
-    const cx = (x0 + step / 2).toFixed(1)
-    const x1 = (x0 + step).toFixed(1)
+    const xc = x0 + step / 2
+    const x1 = x0 + step
     const dir = i % 2 ? -1 : 1
-    over += `Q${cx} ${MID + dir * AMP * 2} ${x1} ${MID}`
-    under += `Q${cx} ${MID - dir * AMP * 2} ${x1} ${MID}`
+    const end = `${x1.toFixed(1)} ${(MID + drop(x1)).toFixed(1)}`
+    over += `Q${xc.toFixed(1)} ${(MID + drop(xc) + dir * AMP * 2).toFixed(1)} ${end}`
+    under += `Q${xc.toFixed(1)} ${(MID + drop(xc) - dir * AMP * 2).toFixed(1)} ${end}`
     // A bulb hangs from whichever wire is the lower one on this turn, tipped
     // a little one way and then the other.
-    bulbs.push({ x: x0 + step / 2, y: MID + AMP - 2, tilt: (i % 3) * 7 - 7, colour: i % COLOURS.length })
+    bulbs.push({ x: xc, y: MID + drop(xc) + AMP - 2, tilt: (i % 3) * 7 - 7, colour: i % COLOURS.length })
   }
-  return { over, under, bulbs }
+  return { over, under, bulbs, height: Math.ceil(MID + AMP + sag + BULB[1] + 16) }
 }
 
 export default function NavLights({ leaving, hidden = false }) {
@@ -89,7 +96,7 @@ export default function NavLights({ leaving, hidden = false }) {
     }
   }, [])
 
-  const { over, under, bulbs } = useMemo(() => layout(w), [w])
+  const { over, under, bulbs, height: H } = useMemo(() => layout(w), [w])
 
   useEffect(() => {
     const s = sim.current
@@ -128,7 +135,7 @@ export default function NavLights({ leaving, hidden = false }) {
       const box = boxRef.current?.getBoundingClientRect()
       const dx = px === null ? 0 : e.clientX - px
       px = e.clientX
-      if (!box || !dx || e.clientY < box.top - 30 || e.clientY > box.bottom + 24) return
+      if (!box || !dx || e.clientY < box.top - 30 || e.clientY > box.top + H + 10) return
       const push = Math.max(-40, Math.min(40, dx * 3))
       let any = false
       bulbs.forEach((b, i) => {
@@ -167,16 +174,16 @@ export default function NavLights({ leaving, hidden = false }) {
           <defs>
             {COLOURS.map((c) => (
               <radialGradient key={c.id} id={`hl-halo-${c.id}`}>
-                <stop offset="0" stopColor={`rgb(${c.glow})`} stopOpacity="0.7" />
-                <stop offset="0.4" stopColor={`rgb(${c.glow})`} stopOpacity="0.24" />
+                <stop offset="0" stopColor={`rgb(${c.glow})`} stopOpacity="0.95" />
+                <stop offset="0.35" stopColor={`rgb(${c.glow})`} stopOpacity="0.45" />
                 <stop offset="1" stopColor={`rgb(${c.glow})`} stopOpacity="0" />
               </radialGradient>
             ))}
           </defs>
           {/* The wire behind, then the one in front, a shade apart so the
               twist reads. */}
-          <path d={under} fill="none" stroke="#0B2117" strokeWidth="1.7" strokeLinecap="round" />
-          <path d={over} fill="none" stroke="#1F5A40" strokeWidth="1.7" strokeLinecap="round" />
+          <path d={under} fill="none" stroke="#0B2117" strokeWidth="2.2" strokeLinecap="round" />
+          <path d={over} fill="none" stroke="#1F5A40" strokeWidth="2.2" strokeLinecap="round" />
           {bulbs.map((b, i) => {
             const c = COLOURS[b.colour]
             return (
@@ -189,12 +196,14 @@ export default function NavLights({ leaving, hidden = false }) {
                 style={{ '--i': bulbs.length - 1 - i, '--c': b.colour }}
                 onClick={() => flip(i)}
               >
-                <Render colour={b.colour} lit={false} />
+                <g className="hol-bulb__body">
+                  <Render colour={b.colour} lit={false} />
+                </g>
                 <g className="hol-bulb__lit">
-                  <circle className="hol-bulb__halo" cy="21" r="28" fill={`url(#hl-halo-${c.id})`} />
+                  <circle className="hol-bulb__halo" cy="28" r="42" fill={`url(#hl-halo-${c.id})`} />
                   <Render colour={b.colour} lit />
                 </g>
-                <circle cy="18" r="14" fill="transparent" className="hol-bulb__hit" />
+                <ellipse cy="26" rx="9" ry="20" fill="transparent" className="hol-bulb__hit" />
               </g>
             )
           })}
