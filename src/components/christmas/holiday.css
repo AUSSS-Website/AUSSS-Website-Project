@@ -232,9 +232,27 @@ html[data-holiday] #officials a.group:focus-visible {
   --hol-delay: 400ms;
 }
 .hol-hang__swing {
+  display: block;
+  transform-origin: 50% 0;
   pointer-events: auto;
   cursor: grab;
   filter: drop-shadow(1px 4px 4px rgb(0 0 0 / 0.28));
+}
+/* On the dark theme the black baubles (SCOME, CBSD) need a rim of light to be
+   seen at all. */
+html.dark .hol-hang__swing {
+  filter: drop-shadow(0 0 1px rgb(255 255 255 / 0.55)) drop-shadow(0 0 7px rgb(255 240 200 / 0.3));
+}
+.hol-hang__thread {
+  display: block;
+  width: 2px;
+  height: 4.6rem;
+  margin: 0 auto -2px;
+  background: #b58a32;
+}
+.hol-hang__art {
+  display: block;
+  width: 100%;
 }
 @media (min-width: 640px) {
   .hol-hang {
@@ -473,17 +491,10 @@ html[data-holiday] .hol-pin {
   }
 }
 
-.hol-spec {
-  transform: translate(calc(var(--px, 0) * 2.2px), calc(var(--py, 0) * 1.6px));
-}
-
 /* A committee's bauble turns on its thread to face the pointer. */
 .hol-hang {
   transform: perspective(420px) rotateY(calc(var(--px, 0) * 22deg));
   transform-origin: 50% 0;
-}
-.hol-hang .hol-spec {
-  transform: translate(calc(var(--px, 0) * 9px), calc(var(--py, 0) * 5px));
 }
 
 /* The merch tag stands a little off the card. */

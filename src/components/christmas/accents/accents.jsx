@@ -3,8 +3,8 @@ import { committees } from '../../../data/society.js'
 import { prefersReducedMotion } from '../../../lib/motion.js'
 import { settled, stepSpring } from '../spring.js'
 import { usePointerVars } from '../tilt.js'
-import Bauble from '../ornaments/Bauble.jsx'
-import { ETCH_FOR } from '../ornaments/etchings.jsx'
+import { PIXEL_TREE } from '../pixelTree.js'
+import { spriteBackground } from '../sprite.js'
 
 // The one small seasonal touch each page gets. Every piece is placed by its
 // own absolute box (holiday.css), takes no room in the page, and lets clicks
@@ -111,7 +111,7 @@ export function heroFlourish() {
   )
 }
 
-// --- Committee pages: a bauble in the committee's colour --------------------
+// --- Committee pages: the committee's own bauble off the tree ---------------
 
 const HANG = { stiffness: 30, damping: 1.5 }
 
@@ -133,7 +133,7 @@ export function hangingBauble({ abbr }) {
       s.last = now
       const still = settled(s.st, 0, 0.04)
       if (still) s.st = { x: 0, v: 0 }
-      ref.current?.setAttribute('transform', `rotate(${s.st.x.toFixed(2)})`)
+      if (ref.current) ref.current.style.transform = `rotate(${s.st.x.toFixed(2)}deg)`
       s.raf = still ? 0 : requestAnimationFrame(frame)
     }
     s.raf = requestAnimationFrame(frame)
@@ -150,13 +150,14 @@ export function hangingBauble({ abbr }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [abbr])
 
-  if (!c) return null
+  if (!c || !PIXEL_TREE.at[c.abbr]) return null
   return (
-    <svg ref={boxRef} className="hol-hang hol-piece" viewBox="-30 0 60 150" aria-hidden="true" focusable="false">
-      <g ref={ref} className="hol-hang__swing" onPointerEnter={nudge} onPointerDown={nudge}>
-        <Bauble colour={c.color} r={24} etch={ETCH_FOR[c.abbr]} thread={78} />
-      </g>
-    </svg>
+    <span ref={boxRef} className="hol-hang hol-piece" aria-hidden="true">
+      <span ref={ref} className="hol-hang__swing" onPointerEnter={nudge} onPointerDown={nudge}>
+        <span className="hol-hang__thread" />
+        <span className="hol-hang__art" style={spriteBackground(c.abbr)} />
+      </span>
+    </span>
   )
 }
 

@@ -178,7 +178,7 @@ if (what === 'tree') {
 
 
 if (what === 'pages') {
-  const routes = ['/', '/committees/scope', '/committees/scome', '/committees/rsd', '/exchange/outgoings', '/exchange/join', '/merch', '/gallery', '/events', '/magazine', '/sorting', '/members', '/contact', '/constitution']
+  const routes = ['/', ...['scope', 'score', 'scome', 'scorp', 'scoph', 'scora', 'psd', 'pnsd', 'cbsd', 'rsd'].map((c) => `/committees/${c}`), '/exchange/outgoings', '/exchange/join', '/merch', '/gallery', '/events', '/magazine', '/sorting', '/members', '/contact', '/constitution']
   const only = process.argv[3]
   for (const theme of ['light', 'dark']) {
     for (const [w, h] of [[390, 844], [820, 1100], [1440, 900]]) {

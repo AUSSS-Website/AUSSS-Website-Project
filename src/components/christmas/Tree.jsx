@@ -4,6 +4,7 @@ import { useTermVars } from '../../hooks/useCurrentTerm.js'
 import { prefersReducedMotion } from '../../lib/motion.js'
 import { settled, stepSpring } from './spring.js'
 import { PIXEL_TREE } from './pixelTree.js'
+import { spriteStyle } from './sprite.js'
 
 // The home page's Christmas tree, in its own band under the hero: pixel art,
 // like Dash. The tree and everything on it are the society's own drawings
@@ -18,7 +19,7 @@ import { PIXEL_TREE } from './pixelTree.js'
 // and nothing in it is in the tab order.
 
 const SWING = { stiffness: 34, damping: 1.7 }
-const { at: AT, atlas: ATLAS, width: W, height: H } = PIXEL_TREE
+const { width: W, height: H } = PIXEL_TREE
 const byAbbr = Object.fromEntries(committees.map((c) => [c.abbr, c]))
 
 // Places are given as they measure on the drawing at 825 by 1100 and turned
@@ -87,19 +88,6 @@ const GIFTS = [
   return { sprite, x, y }
 })
 const STAR = place(412, 74)
-
-// One drawing off the atlas. The sheet's things were drawn large, to be seen
-// on their own; on the tree they are `k` of that size.
-function spriteStyle(name, k = 0.6) {
-  const [x, y, w, h] = AT[name]
-  return {
-    width: `${(w / W) * k * 100}%`,
-    aspectRatio: `${w} / ${h}`,
-    backgroundImage: `url(${PIXEL_TREE.sprites})`,
-    backgroundSize: `${(ATLAS[0] / w) * 100}% ${(ATLAS[1] / h) * 100}%`,
-    backgroundPosition: `${(x / (ATLAS[0] - w)) * 100}% ${(y / (ATLAS[1] - h)) * 100}%`,
-  }
-}
 
 // The years on the anniversary bauble, in pixels like everything else.
 const DIGITS = {
