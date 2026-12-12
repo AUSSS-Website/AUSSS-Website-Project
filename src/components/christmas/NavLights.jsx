@@ -69,9 +69,11 @@ function layout(w) {
     const end = `${x1.toFixed(1)} ${(MID + drop(x1)).toFixed(1)}`
     over += `Q${xc.toFixed(1)} ${(MID + drop(xc) + dir * AMP * 2).toFixed(1)} ${end}`
     under += `Q${xc.toFixed(1)} ${(MID + drop(xc) - dir * AMP * 2).toFixed(1)} ${end}`
-    // A bulb hangs from whichever wire is the lower one on this turn, tipped
-    // a little one way and then the other.
-    bulbs.push({ x: xc, y: MID + drop(xc) + AMP - 2, tilt: (i % 3) * 7 - 7, colour: i % COLOURS.length })
+    // A bulb hangs from the lower wire on every other turn, tipped a little
+    // one way and then the other.
+    if (i % 2) continue
+    const n = bulbs.length
+    bulbs.push({ x: xc, y: MID + drop(xc) + AMP - 2, tilt: (n % 3) * 7 - 7, colour: n % COLOURS.length })
   }
   return { over, under, bulbs, height: Math.ceil(MID + AMP + sag + BULB[1] + 16) }
 }
