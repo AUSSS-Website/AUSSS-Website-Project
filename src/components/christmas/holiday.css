@@ -66,7 +66,7 @@ html[data-holiday] #home > .bg-gradient-to-b {
   top: 100%;
   left: 0;
   right: 0;
-  height: 46px;
+  height: 58px;
   margin-top: -1px;
   pointer-events: none;
   transition: opacity 180ms ease-out, visibility 180ms;
@@ -75,7 +75,7 @@ html[data-holiday] #home > .bg-gradient-to-b {
   opacity: 0;
   visibility: hidden;
 }
-.hol-lights svg {
+.hol-lights > svg {
   display: block;
   overflow: visible;
 }
