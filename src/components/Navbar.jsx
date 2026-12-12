@@ -334,7 +334,9 @@ export default function Navbar() {
         }
       }}
       className={`fixed inset-x-0 top-0 z-50 border-b transition-colors duration-300 ${
-        solid ? 'border-line/10 bg-page' : 'border-transparent bg-transparent'
+        // The phone and tablet bar always has the page's colour behind it; only
+        // the desktop bar is clear over the top of the home page.
+        solid ? 'border-line/10 bg-page' : 'border-transparent bg-transparent max-lg:border-line/10 max-lg:bg-page'
       }`}
     >
       <nav

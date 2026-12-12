@@ -6,12 +6,12 @@ import { rubberBand, settled, stepSpring } from './spring.js'
 import './RibbonPull.css'
 
 // A red Christmas banner (snow along its top, snowflakes, CHRISTMAS read down it)
-// held to the bar's bottom edge by a rod, top right:
+// that comes out from behind the bar, top right:
 // the one seasonal thing a visitor sees before they ask for more. Pulling it
 // down past its catch (or a click, a tap, Enter or Space) turns the holiday
 // theme on, and the same again packs it away.
 //
-// It is a pull cord: more ribbon slides out from behind the brass bar as
+// It is a pull cord: more ribbon slides out from behind the bar as
 // it is drawn down, with a rubber band's resistance, and it springs back when
 // let go. Two springs run it, one for the pull and one for the sway, stepped
 // in a frame loop that only runs while something is moving. Styles are written
@@ -105,7 +105,7 @@ function Ribbon({ hidden }) {
 
   // On the desktop bar the ribbon hangs from behind the "Check membership"
   // button: centred on it, its top out of sight behind the button (the ribbon
-  // sits under the bar's controls there, and its brass bar is not drawn),
+  // sits under the bar's controls there),
   // wherever the bar's width puts that. Where the button is not shown (the
   // phone bar) the stylesheet's place, under the bar at the right edge, stands.
   useEffect(() => {
@@ -323,10 +323,6 @@ function Ribbon({ hidden }) {
             </svg>
           </span>
         </span>
-        {/* The brass bar that holds the ribbon to the bar's edge. It is wider
-            than the ribbon and never moves, so the ribbon's top always meets
-            the header however it sways. */}
-        <span className="ribbon-pull__clasp" aria-hidden="true" />
       </button>
       <span id="ribbon-pull-tip" role="tooltip" className="ribbon-pull__tip">
         {active ? 'Pull to pack away' : 'Pull for holiday mode'}
