@@ -102,9 +102,10 @@ function Ribbon({ hidden }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
-  // On the desktop bar the ribbon hangs centred under the "Check membership"
-  // button, wherever the bar's width puts it. Where that button is not shown
-  // (the phone bar) the stylesheet's place at the right edge stands.
+  // On the desktop bar the ribbon hangs from the "Check membership" button:
+  // centred under it, its bar on two short threads just below the button,
+  // wherever the bar's width puts that. Where the button is not shown (the
+  // phone bar) the stylesheet's place, under the bar at the right edge, stands.
   useEffect(() => {
     const root = rootRef.current
     const anchor = document.querySelector('[data-ribbon-anchor]')
@@ -113,8 +114,13 @@ function Ribbon({ hidden }) {
       const r = anchor.getBoundingClientRect()
       if (!r.width) {
         root.style.right = ''
+        root.style.top = ''
+        delete root.dataset.hung
         return
       }
+      const bar = root.offsetParent?.getBoundingClientRect().top ?? 0
+      root.style.top = `${(r.bottom - bar + 6).toFixed(1)}px`
+      root.dataset.hung = 'true'
       const right = document.documentElement.clientWidth - (r.left + r.right) / 2 - root.offsetWidth / 2
       root.style.right = `${Math.max(0, right).toFixed(1)}px`
     }
