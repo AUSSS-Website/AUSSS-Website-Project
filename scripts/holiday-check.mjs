@@ -44,11 +44,12 @@ if (what === 'ribbon') {
         const name = `${theme}-${w}-${path === '/' ? 'home' : 'scope'}`
         await page.screenshot({ path: `${OUT}/ribbon-${name}.png`, clip: { x: 0, y: 0, width: w, height: 300 } })
         const box = await page.locator('.ribbon-pull__btn').boundingBox()
-        // Does it sit on any control of the bar?
+        // Does it sit on any control of the bar? (Not the membership button:
+        // on the desktop bar the ribbon hangs from behind that one.)
         const hit = await page.evaluate(() => {
           const r = document.querySelector('.ribbon-pull__swing').getBoundingClientRect()
           return [...document.querySelectorAll('header nav a, header nav button')]
-            .filter((el) => el.getClientRects().length)
+            .filter((el) => el.getClientRects().length && !el.hasAttribute('data-ribbon-anchor'))
             .filter((el) => {
               const b = el.getBoundingClientRect()
               return b.left < r.right && b.right > r.left && b.top < r.bottom && b.bottom > r.top
@@ -71,9 +72,11 @@ if (what === 'ribbon') {
           })
           // A real drag: down past the catch, held, then let go.
           const cx = box.x + box.width / 2
-          await page.mouse.move(cx, box.y + 40)
+          // Take hold of it below the bar: its top is behind the bar's controls.
+          const grab = (await page.locator('header').boundingBox()).height + 30
+          await page.mouse.move(cx, grab)
           await page.mouse.down()
-          await page.mouse.move(cx - 6, box.y + 140, { steps: 12 })
+          await page.mouse.move(cx - 6, grab + 100, { steps: 12 })
           await page.waitForTimeout(350)
           await page.screenshot({
             path: `${OUT}/ribbon-${theme}-pulled.png`,

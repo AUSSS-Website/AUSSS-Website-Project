@@ -29,7 +29,7 @@ const SWAY = { stiffness: 58, damping: 4.2 }
 const ROLL = { stiffness: 90, damping: 13 }
 // Of the ribbon's width: its full hanging length, and the tab left when rolled.
 const LENGTH = 234 / 120
-const TAB = 0.75
+const TAB = 1
 
 function Ribbon({ hidden }) {
   const active = useHolidayActive()
@@ -102,8 +102,9 @@ function Ribbon({ hidden }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
-  // On the desktop bar the ribbon hangs from the "Check membership" button:
-  // centred under it, its bar on two short threads just below the button,
+  // On the desktop bar the ribbon hangs from behind the "Check membership"
+  // button: centred on it, its top out of sight behind the button (the ribbon
+  // sits under the bar's controls there, and its brass bar is not drawn),
   // wherever the bar's width puts that. Where the button is not shown (the
   // phone bar) the stylesheet's place, under the bar at the right edge, stands.
   useEffect(() => {
@@ -119,7 +120,7 @@ function Ribbon({ hidden }) {
         return
       }
       const bar = root.offsetParent?.getBoundingClientRect().top ?? 0
-      root.style.top = `${(r.bottom - bar + 6).toFixed(1)}px`
+      root.style.top = `${((r.top + r.bottom) / 2 - bar).toFixed(1)}px`
       root.dataset.hung = 'true'
       const right = document.documentElement.clientWidth - (r.left + r.right) / 2 - root.offsetWidth / 2
       root.style.right = `${Math.max(0, right).toFixed(1)}px`

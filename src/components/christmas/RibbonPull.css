@@ -1,8 +1,8 @@
 /* The holiday ribbon (RibbonPull.jsx). It hangs from the bar's bottom edge,
    under the bar's own controls, so it never sits on one: at the far right on
    a phone, and centred under "Check membership" on the desktop bar (the
-   component sets `right` and `top` there, and the bar hangs from the button
-   on two short threads). */
+   component sets `right` and `top` there, and the ribbon's top is hidden
+   behind the button). */
 
 .ribbon-pull {
   --rb-w: 72px; /* the ribbon's width; every other size follows it */
@@ -42,7 +42,7 @@
 }
 /* Rolled up (the theme is on), only the tab that is left takes clicks. */
 .ribbon-pull__btn[aria-pressed='true'] {
-  height: calc(var(--rb-w) * 0.75);
+  height: var(--rb-w);
 }
 .ribbon-pull__btn:active {
   cursor: grabbing;
@@ -174,20 +174,11 @@
   }
 }
 
-/* Hung from the membership button: two gold threads from the button's bottom
-   edge down to the bar. */
-.ribbon-pull[data-hung] .ribbon-pull__clasp::before,
-.ribbon-pull[data-hung] .ribbon-pull__clasp::after {
-  content: '';
-  position: absolute;
-  bottom: 100%;
-  width: 2px;
-  height: 7px;
-  background: #b58a32;
+/* Hung from behind the membership button: under the bar's controls, over the
+   bar's own background, and without the brass bar. */
+.ribbon-pull[data-hung] {
+  z-index: -1;
 }
-.ribbon-pull[data-hung] .ribbon-pull__clasp::before {
-  left: 16%;
-}
-.ribbon-pull[data-hung] .ribbon-pull__clasp::after {
-  right: 16%;
+.ribbon-pull[data-hung] .ribbon-pull__clasp {
+  display: none;
 }
