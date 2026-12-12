@@ -442,9 +442,11 @@ export default function Navbar() {
               data-ribbon-anchor=""
               className={({ isActive }) =>
                 `block whitespace-nowrap rounded-full px-5 py-2 text-sm font-semibold min-[1920px]:px-6 min-[1920px]:py-2.5 min-[1920px]:text-base ${PILL_TAP} ${pressCls} ${
+                  // A thin line just inside the pill's edge, drawn as a shadow so
+                  // it adds nothing to the pill's size and leaves the ring free.
                   solid
-                    ? 'bg-leaf text-white hover:bg-leaf-hover dark:bg-forest-600 dark:text-silver-light dark:hover:bg-forest-500'
-                    : 'bg-leaf text-white hover:bg-leaf-hover dark:bg-white dark:text-forest dark:hover:bg-silver-light'
+                    ? 'bg-leaf text-white shadow-[inset_0_0_0_1px_rgb(255_255_255/0.7)] hover:bg-leaf-hover dark:bg-forest-600 dark:text-silver-light dark:shadow-[inset_0_0_0_1px_rgb(255_255_255/0.35)] dark:hover:bg-forest-500'
+                    : 'bg-leaf text-white shadow-[inset_0_0_0_1px_rgb(255_255_255/0.7)] hover:bg-leaf-hover dark:bg-white dark:text-forest dark:shadow-[inset_0_0_0_1px_rgb(6_44_30/0.35)] dark:hover:bg-silver-light'
                 } ${isActive ? PILL_HERE : ''}`
               }
             >
