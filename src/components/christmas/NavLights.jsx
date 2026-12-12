@@ -2,11 +2,12 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { prefersReducedMotion } from '../../lib/motion.js'
 import { settled, stepSpring } from './spring.js'
 
-// A string of warm fairy lights draped along the bar's bottom edge: a matt
-// dark-green wire hung in shallow swags, a small socket and a glass bulb at
-// each drop. They come on one after another from the right, where the ribbon
-// was pulled. The pointer passing by sets the nearest bulbs swinging, and a
-// click on a bulb turns it off or on.
+// Coloured Christmas lights along the bar's bottom edge: two dark-green wires
+// twisted around each other, and at every turn a small socket and a glass
+// bulb, red, green, blue and yellow in turn, each glowing in its own colour
+// and twinkling out of step with its neighbours. They come on one after
+// another from the right. The pointer passing by sets the nearest bulbs
+// swinging, and a click on a bulb turns it off or on.
 //
 // The bulbs are a toy, not a control: they are out of the tab order and
 // hidden from a screen reader. Everything but the bulbs lets clicks through.
@@ -14,26 +15,37 @@ import { settled, stepSpring } from './spring.js'
 const SWING = { stiffness: 46, damping: 2.4 }
 const H = 46
 
+// glass: light centre, body, dark rim; glow: the halo, as "r g b".
+const COLOURS = [
+  { id: 'r', glass: ['#FFD3CC', '#F0392B', '#A3150C'], glow: '255 70 56' },
+  { id: 'g', glass: ['#D6FFD9', '#25B84A', '#0C7426'], glow: '52 214 96' },
+  { id: 'b', glass: ['#D3E8FF', '#2B7BF0', '#0F47A8'], glow: '70 150 255' },
+  { id: 'y', glass: ['#FFF8D0', '#FFC629', '#C98A06'], glow: '255 204 60' },
+]
+const MID = 6 // the line the two wires twist about
+const AMP = 4.2 // how far each swings from it
+
 function layout(w) {
-  const left = 14
-  const right = w >= 1024 ? 78 : 50 // the ribbon's corner
-  const span = Math.max(0, w - left - right)
-  const swags = Math.max(2, Math.round(span / 150))
-  const step = span / swags
-  const sag = Math.min(12, step * 0.09)
-  let wire = `M${left} 1.5`
+  const left = 10
+  const span = Math.max(0, w - left * 2)
+  // One half-turn of the twist is about 30px, fitted to the bar's width.
+  const turns = Math.max(4, Math.round(span / 30))
+  const step = span / turns
+  let over = `M${left} ${MID}`
+  let under = over
   const bulbs = []
-  for (let i = 0; i < swags; i++) {
+  for (let i = 0; i < turns; i++) {
     const x0 = left + i * step
-    const x1 = x0 + step
-    wire += `Q${(x0 + x1) / 2} ${1.5 + sag * 2} ${x1} 1.5`
-    for (const t of [0.22, 0.5, 0.78]) {
-      // A point on the swag: the same curve the wire is drawn with.
-      const y = 1.5 + 2 * (1 - t) * t * sag * 2
-      bulbs.push({ x: x0 + t * step, y })
-    }
+    const cx = (x0 + step / 2).toFixed(1)
+    const x1 = (x0 + step).toFixed(1)
+    const dir = i % 2 ? -1 : 1
+    over += `Q${cx} ${MID + dir * AMP * 2} ${x1} ${MID}`
+    under += `Q${cx} ${MID - dir * AMP * 2} ${x1} ${MID}`
+    // A bulb hangs from whichever wire is the lower one on this turn, tipped
+    // a little one way and then the other.
+    bulbs.push({ x: x0 + step / 2, y: MID + AMP - 1, tilt: (i % 3) * 7 - 7, colour: i % COLOURS.length })
   }
-  return { wire, bulbs }
+  return { over, under, bulbs }
 }
 
 export default function NavLights({ leaving, hidden = false }) {
@@ -56,7 +68,7 @@ export default function NavLights({ leaving, hidden = false }) {
     }
   }, [])
 
-  const { wire, bulbs } = useMemo(() => layout(w), [w])
+  const { over, under, bulbs } = useMemo(() => layout(w), [w])
 
   useEffect(() => {
     const s = sim.current
@@ -80,7 +92,7 @@ export default function NavLights({ leaving, hidden = false }) {
         }
         nodes.current[i]?.setAttribute(
           'transform',
-          `translate(${bulbs[i].x.toFixed(1)} ${bulbs[i].y.toFixed(1)}) rotate(${st.x.toFixed(2)})`,
+          `translate(${bulbs[i].x.toFixed(1)} ${bulbs[i].y.toFixed(1)}) rotate(${(bulbs[i].tilt + st.x).toFixed(2)})`,
         )
       })
       s.raf = moving ? requestAnimationFrame(frame) : 0
@@ -132,48 +144,50 @@ export default function NavLights({ leaving, hidden = false }) {
       {w > 0 && (
         <svg width={w} height={H} viewBox={`0 0 ${w} ${H}`} focusable="false">
           <defs>
-            <radialGradient id="hl-glass" cx="0.4" cy="0.42" r="0.75">
-              <stop offset="0" stopColor="#FFFDF4" />
-              <stop offset="0.38" stopColor="#FFE8B6" />
-              <stop offset="1" stopColor="#F5B041" />
-            </radialGradient>
-            <radialGradient id="hl-dark" cx="0.4" cy="0.35" r="0.8">
-              <stop offset="0" stopColor="#D9CDA6" />
-              <stop offset="1" stopColor="#7E6E45" />
-            </radialGradient>
-            <radialGradient id="hl-halo">
-              <stop offset="0" stopColor="var(--hol-glow)" stopOpacity="0.62" />
-              <stop offset="0.35" stopColor="var(--hol-glow)" stopOpacity="0.2" />
-              <stop offset="1" stopColor="var(--hol-glow)" stopOpacity="0" />
-            </radialGradient>
-            <g id="hl-bulb-off">
-              <path d="M-2 5C-5.6 7.6-5.1 15 0 16.6C5.1 15 5.6 7.6 2 5Z" fill="url(#hl-dark)" />
-            </g>
+            {COLOURS.map((c) => (
+              <radialGradient key={c.id} id={`hl-glass-${c.id}`} cx="0.4" cy="0.4" r="0.8">
+                <stop offset="0" stopColor={c.glass[0]} />
+                <stop offset="0.45" stopColor={c.glass[1]} />
+                <stop offset="1" stopColor={c.glass[2]} />
+              </radialGradient>
+            ))}
+            {COLOURS.map((c) => (
+              <radialGradient key={c.id} id={`hl-halo-${c.id}`}>
+                <stop offset="0" stopColor={`rgb(${c.glow})`} stopOpacity="0.7" />
+                <stop offset="0.4" stopColor={`rgb(${c.glow})`} stopOpacity="0.24" />
+                <stop offset="1" stopColor={`rgb(${c.glow})`} stopOpacity="0" />
+              </radialGradient>
+            ))}
           </defs>
-          <path d={wire} fill="none" stroke="#0F291E" strokeWidth="1.5" strokeLinecap="round" />
-          <path d={wire} fill="none" stroke="#3F6B56" strokeWidth="0.5" strokeLinecap="round" transform="translate(0 -0.4)" opacity="0.7" />
-          {bulbs.map((b, i) => (
-            <g
-              key={i}
-              ref={(el) => (nodes.current[i] = el)}
-              transform={`translate(${b.x.toFixed(1)} ${b.y.toFixed(1)})`}
-              className="hol-bulb"
-              data-off={off.has(i) ? 'true' : undefined}
-              style={{ '--i': bulbs.length - 1 - i }}
-              onClick={() => flip(i)}
-            >
-              <use href="#hl-bulb-off" />
-              <g className="hol-bulb__lit">
-                <circle cy="11" r="17" fill="url(#hl-halo)" />
-                <path d="M-2 5C-5.6 7.6-5.1 15 0 16.6C5.1 15 5.6 7.6 2 5Z" fill="url(#hl-glass)" />
-                <ellipse cy="10.6" rx="1.3" ry="2.6" fill="#fff" opacity="0.9" />
+          {/* The wire behind, then the one in front, a shade apart so the
+              twist reads. */}
+          <path d={under} fill="none" stroke="#0B2117" strokeWidth="1.7" strokeLinecap="round" />
+          <path d={over} fill="none" stroke="#1F5A40" strokeWidth="1.7" strokeLinecap="round" />
+          {bulbs.map((b, i) => {
+            const c = COLOURS[b.colour]
+            return (
+              <g
+                key={i}
+                ref={(el) => (nodes.current[i] = el)}
+                transform={`translate(${b.x.toFixed(1)} ${b.y.toFixed(1)}) rotate(${b.tilt})`}
+                className="hol-bulb"
+                data-off={off.has(i) ? 'true' : undefined}
+                style={{ '--i': bulbs.length - 1 - i, '--c': b.colour }}
+                onClick={() => flip(i)}
+              >
+                {/* Unlit: the same glass, dull. */}
+                <path d="M-2.4 5C-6.4 8-5.8 16.4 0 18.4C5.8 16.4 6.4 8 2.4 5Z" fill={c.glass[2]} opacity="0.55" />
+                <g className="hol-bulb__lit">
+                  <circle className="hol-bulb__halo" cy="12" r="20" fill={`url(#hl-halo-${c.id})`} />
+                  <path d="M-2.4 5C-6.4 8-5.8 16.4 0 18.4C5.8 16.4 6.4 8 2.4 5Z" fill={`url(#hl-glass-${c.id})`} />
+                  <ellipse cx="-1.6" cy="10" rx="1.1" ry="2.6" fill="#fff" opacity="0.8" />
+                </g>
+                <rect x="-2.6" y="0" width="5.2" height="5.6" rx="1" fill="#12382A" />
+                <rect x="-2.6" y="0.9" width="5.2" height="0.9" fill="#3F6B56" opacity="0.7" />
+                <circle cy="10" r="11" fill="transparent" className="hol-bulb__hit" />
               </g>
-              <path d="M-3.6 7.6C-4.6 9.6-4.4 12-3.4 13.6" fill="none" stroke="#fff" strokeOpacity="0.55" strokeWidth="0.6" strokeLinecap="round" />
-              <rect x="-2.3" y="0" width="4.6" height="5.4" rx="1" fill="#12382A" />
-              <rect x="-2.3" y="0.8" width="4.6" height="0.8" fill="#3F6B56" opacity="0.7" />
-              <circle cy="9" r="10" fill="transparent" className="hol-bulb__hit" />
-            </g>
-          ))}
+            )
+          })}
         </svg>
       )}
     </div>

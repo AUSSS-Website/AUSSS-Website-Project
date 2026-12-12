@@ -93,7 +93,32 @@ html[data-holiday] #home > .bg-gradient-to-b {
 }
 .hol-lights[data-lit='true'] .hol-bulb__lit {
   opacity: 1;
-  transition-delay: calc(var(--i) * 42ms);
+  transition-delay: calc(var(--i) * 26ms);
+}
+/* Each colour's glow swells and fades on its own beat, so the string
+   twinkles in turn and never all at once. */
+@media (prefers-reduced-motion: no-preference) {
+  .hol-bulb__halo {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: hol-twinkle 2.8s ease-in-out infinite;
+    animation-delay: calc(var(--c) * -0.7s);
+  }
+}
+@keyframes hol-twinkle {
+  0%,
+  100% {
+    opacity: 1;
+    transform: scale(1.1);
+  }
+  50% {
+    opacity: 0.35;
+    transform: scale(0.75);
+  }
+}
+/* On the light page the halos need more body to show. */
+html:not(.dark) .hol-bulb__halo {
+  mix-blend-mode: multiply;
 }
 .hol-lights[data-lit='true'] .hol-bulb[data-off] .hol-bulb__lit {
   opacity: 0;
