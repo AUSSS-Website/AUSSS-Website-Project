@@ -16,10 +16,20 @@ import './RibbonPull.css'
 // in a frame loop that only runs while something is moving. Styles are written
 // straight to the elements, so a drag never re-renders React.
 //
-// With reduced motion nothing moves: a click switches the theme and that is all.
+// While the theme is on the ribbon is rolled up behind the bar, out of the
+// page's way, with a short tab left hanging; pulling the tab packs the theme
+// away and the ribbon unrolls to its full length again.
+//
+// With reduced motion nothing springs: a click switches the theme and the
+// ribbon is simply short or long.
 
 const PULL = { stiffness: 260, damping: 11 }
 const SWAY = { stiffness: 58, damping: 4.2 }
+// Rolling up and unrolling is slower and softer than the snap back from a pull.
+const ROLL = { stiffness: 90, damping: 13 }
+// Of the ribbon's width: its full hanging length, and the tab left when rolled.
+const LENGTH = 234 / 120
+const TAB = 0.75
 
 function Ribbon({ hidden }) {
   const active = useHolidayActive()
@@ -30,6 +40,8 @@ function Ribbon({ hidden }) {
   const slideRef = useRef(null)
   const sim = useRef({
     y: { x: 0, v: 0 },
+    rest: 0,
+    rolling: false,
     a: { x: 0, v: 0 },
     aimA: 0,
     raf: 0,
@@ -47,7 +59,7 @@ function Ribbon({ hidden }) {
     const s = sim.current
     if (slideRef.current) slideRef.current.style.transform = `translate3d(0,${s.y.x.toFixed(2)}px,0)`
     if (swingRef.current) swingRef.current.style.transform = `rotate(${s.a.x.toFixed(2)}deg)`
-    btnRef.current?.style.setProperty('--pull', s.y.x.toFixed(1))
+    btnRef.current?.style.setProperty('--pull', Math.max(0, s.y.x - s.rest).toFixed(1))
   }
 
   const kick = () => {
@@ -57,11 +69,12 @@ function Ribbon({ hidden }) {
     const frame = (now) => {
       const dt = (now - s.last) / 1000
       s.last = now
-      if (!s.dragging) s.y = stepSpring(s.y, 0, PULL, dt)
+      if (!s.dragging) s.y = stepSpring(s.y, s.rest, s.rolling ? ROLL : PULL, dt)
       s.a = stepSpring(s.a, s.aimA, SWAY, dt)
       paint()
-      if (!s.dragging && settled(s.y, 0) && settled(s.a, 0)) {
-        s.y = { x: 0, v: 0 }
+      if (!s.dragging && settled(s.y, s.rest) && settled(s.a, 0)) {
+        s.rolling = false
+        s.y = { x: s.rest, v: 0 }
         s.a = { x: 0, v: 0 }
         paint()
         s.raf = 0
@@ -112,6 +125,22 @@ function Ribbon({ hidden }) {
     return () => ro.disconnect()
   }, [])
 
+  // Rolled up while the theme is on, let down while it is off.
+  useEffect(() => {
+    const s = sim.current
+    const w = slideRef.current?.getBoundingClientRect().width || s.w
+    s.w = w
+    s.rest = active ? -w * (LENGTH - TAB) : 0
+    if (prefersReducedMotion()) {
+      s.y = { x: s.rest, v: 0 }
+      paint()
+      return
+    }
+    s.rolling = true
+    kick()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [active])
+
   const toggle = () => setHolidayActive(!active)
 
   const onPointerDown = (e) => {
@@ -120,6 +149,7 @@ function Ribbon({ hidden }) {
     if (e.button !== 0 || prefersReducedMotion()) return
     s.w = slideRef.current?.getBoundingClientRect().width || 30
     s.dragging = true
+    s.rolling = false
     s.moved = false
     s.startX = e.clientX
     s.startY = e.clientY
@@ -135,9 +165,9 @@ function Ribbon({ hidden }) {
     if (Math.abs(dy) > 4 || Math.abs(dx) > 4) s.moved = true
     // The ribbon gives less the further it is drawn, and never more than the
     // length tucked behind the bar.
-    s.y = { x: rubberBand(dy, s.w), v: 0 }
+    s.y = { x: s.rest + rubberBand(dy, s.w), v: 0 }
     s.aimA = Math.max(-6, Math.min(6, -dx * 0.08))
-    const nowArmed = s.y.x >= s.w * 0.4
+    const nowArmed = s.y.x - s.rest >= s.w * 0.4
     if (nowArmed !== s.armed) {
       s.armed = nowArmed
       setArmed(nowArmed)
@@ -178,7 +208,7 @@ function Ribbon({ hidden }) {
     toggle()
     if (prefersReducedMotion()) return
     const w = slideRef.current?.getBoundingClientRect().width || 30
-    s.y.v += w * 8
+    s.y.v += w * 6
     s.a.v += 14
     kick()
   }

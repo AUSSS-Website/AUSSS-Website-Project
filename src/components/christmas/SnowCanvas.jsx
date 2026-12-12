@@ -12,8 +12,10 @@ import { useTheme } from '../../lib/theme.js'
 // ones nearer, and a few big discs out of focus. Each depth falls, sways and
 // answers the wind at its own rate, and the whole field shifts a little
 // against the pointer, nearer layers more than far ones, which is what gives
-// it depth, and the snow scrolls with the page it falls behind. It stops while the tab is hidden, draws one still frame for a
-// reader who asked for less motion, and thins out on a phone.
+// it depth, and the snow scrolls with the page it falls behind. When the theme
+// comes on the snow starts at the top of the screen and falls into place, the
+// nearest flakes first. It stops while the tab is hidden, draws one still
+// frame for a reader who asked for less motion, and thins out on a phone.
 //
 // White snow does not show on the light theme's near-white page. There each
 // flake is white with a cool blue edge and shadow, so it reads as snow and
@@ -32,6 +34,7 @@ const FRONT = [
 ]
 
 const rnd = (a, b) => a + Math.random() * (b - a)
+const easeOut = (p) => 1 - (1 - p) ** 2
 
 // Each kind of flake is drawn once, large, and stamped many times.
 function stamps(dark) {
@@ -104,6 +107,9 @@ function stamps(dark) {
 function Field({ front }) {
   const ref = useRef(null)
   const theme = useTheme()
+  // The fall from the top happens once, not again when the theme of the page
+  // (light or dark) changes and the flakes are redrawn.
+  const arrived = useRef(false)
 
   useEffect(() => {
     const canvas = ref.current
@@ -122,6 +128,9 @@ function Field({ front }) {
     let lookY = 0
     let aimX = 0
     let aimY = 0
+    // Seconds since the snow began to arrive, or null once it is all in place.
+    let arriving = arrived.current || prefersReducedMotion() ? null : 0
+    arrived.current = true
 
     const seed = () => {
       const thin = w < 768 ? 0.5 : w < 1280 ? 0.8 : 1
@@ -151,6 +160,10 @@ function Field({ front }) {
     function draw(dt) {
       const scrollY = window.scrollY
       g.clearRect(0, 0, w, h)
+      if (arriving !== null) {
+        arriving += dt
+        if (arriving > 5) arriving = null
+      }
       wind += (windAim - wind) * Math.min(1, dt * 1.5)
       windAim *= Math.max(0, 1 - dt * 0.8)
       lookX += (aimX - lookX) * Math.min(1, dt * 3)
@@ -176,7 +189,13 @@ function Field({ front }) {
         // edge comes back in at the other.
         const span = h + pad * 2
         const held = f.y - scrollY * Math.min(1.15, 0.3 + d * 0.7) - lookY * d * 14
-        const y = ((((held + pad) % span) + span) % span) - pad
+        let y = ((((held + pad) % span) + span) % span) - pad
+        if (arriving !== null) {
+          // Still on its way down from above the screen: far flakes take longer.
+          const p = Math.min(1, arriving / (2.2 + (1.6 - Math.min(d, 1.6)) * 1.6))
+          y -= (1 - easeOut(p)) * span
+          if (y < -pad) continue
+        }
         g.globalAlpha = f.a
         if (f.L.kind === 2) {
           g.setTransform(dpr, 0, 0, dpr, x * dpr, y * dpr)

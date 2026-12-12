@@ -263,6 +263,13 @@ html.dark .hol-hang__swing {
     width: 5rem;
   }
 }
+/* On the desktop bar the ribbon hangs under "Check membership", so the bauble
+   keeps further left of it. */
+@media (min-width: 1024px) {
+  .hol-hang {
+    right: 24%;
+  }
+}
 
 /* Exchange pages: the seal, tipped on the paper; it rights itself a little
    and catches the light under the pointer. */
@@ -579,5 +586,135 @@ html:not(.dark) .hol-ptree__glow {
 @media (prefers-contrast: more) {
   .hol-ptree__glow {
     display: none;
+  }
+}
+
+/* --- Arrivals ---------------------------------------------------------------
+   Each piece comes in its own way when the ribbon is pulled, over the fade
+   every piece has. The moves are written with translate, scale and rotate on
+   their own, so they add to whatever transform places or tilts the piece and
+   never replace it. Nothing here runs for a reader who asked for less motion. */
+@media (prefers-reduced-motion: no-preference) {
+  /* The string of lights drops from the bar; the footer's garland rises. */
+  .hol-lights {
+    animation-name: hol-drop;
+  }
+  .hol-garland {
+    animation-name: hol-rise;
+  }
+  /* Sprigs grow out from where they are tucked. */
+  .hol-sprig,
+  .hol-flourish {
+    animation-name: hol-grow;
+    animation-duration: 620ms;
+    animation-timing-function: cubic-bezier(0.2, 1.4, 0.4, 1);
+  }
+  /* A committee's bauble and the magazine's bookmark are let down from above. */
+  .hol-hang,
+  .hol-bookmark {
+    animation-name: hol-lower;
+    animation-duration: 900ms;
+    animation-timing-function: cubic-bezier(0.2, 1.2, 0.4, 1);
+  }
+  /* The seal is pressed onto the paper. */
+  .hol-seal {
+    animation-name: hol-stamp;
+    animation-duration: 380ms;
+    animation-timing-function: cubic-bezier(0.5, 0, 0.9, 0.6);
+  }
+  /* The merch tag swings in on its string. */
+  .hol-tag {
+    animation-name: hol-swing-in;
+    animation-duration: 760ms;
+    animation-timing-function: cubic-bezier(0.2, 1.5, 0.4, 1);
+  }
+  /* Small things pop. */
+  .hol-cart,
+  .hol-upstar {
+    animation-name: hol-pop;
+    animation-duration: 520ms;
+    animation-timing-function: cubic-bezier(0.2, 1.6, 0.4, 1);
+  }
+
+  /* The tree waits bare until it is first seen, then stands up and is
+     dressed from the top down: bulbs, ornaments, presents, and the star last. */
+  .hol-ptree:not(.is-in) > :not(.hol-tree__tip) {
+    opacity: 0;
+  }
+  .hol-ptree.is-in > img {
+    animation: hol-rise 700ms cubic-bezier(0.2, 0, 0, 1) both;
+  }
+  .hol-ptree.is-in .hol-ptree__bulb {
+    animation: hol-pop 320ms var(--d, 0ms) steps(4, end) both;
+  }
+  .hol-ptree.is-in .hol-ptree__hang {
+    animation: hol-hang-on 620ms var(--d, 0ms) cubic-bezier(0.2, 1.5, 0.4, 1) both;
+  }
+  .hol-ptree.is-in .hol-ptree__gift {
+    animation: hol-pop 420ms var(--d, 0ms) cubic-bezier(0.2, 1.6, 0.4, 1) both;
+    transform-origin: 50% 100%;
+  }
+  .hol-ptree.is-in .hol-ptree__star {
+    animation: hol-star 760ms 1900ms cubic-bezier(0.2, 1.5, 0.4, 1) both;
+  }
+}
+@keyframes hol-drop {
+  from {
+    opacity: 0;
+    translate: 0 -14px;
+  }
+}
+@keyframes hol-rise {
+  from {
+    opacity: 0;
+    translate: 0 16px;
+  }
+}
+@keyframes hol-grow {
+  from {
+    opacity: 0;
+    scale: 0.4;
+  }
+}
+@keyframes hol-lower {
+  from {
+    opacity: 0;
+    translate: 0 -110%;
+  }
+  30% {
+    opacity: 1;
+  }
+}
+@keyframes hol-stamp {
+  from {
+    opacity: 0;
+    scale: 1.8;
+  }
+}
+@keyframes hol-swing-in {
+  from {
+    opacity: 0;
+    rotate: -26deg;
+    translate: 0 -10px;
+  }
+}
+@keyframes hol-pop {
+  from {
+    opacity: 0;
+    scale: 0;
+  }
+}
+@keyframes hol-hang-on {
+  from {
+    opacity: 0;
+    translate: 0 -40%;
+    rotate: -16deg;
+  }
+}
+@keyframes hol-star {
+  from {
+    opacity: 0;
+    scale: 0;
+    rotate: -180deg;
   }
 }

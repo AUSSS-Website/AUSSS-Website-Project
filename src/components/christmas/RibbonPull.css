@@ -39,6 +39,10 @@
   -webkit-tap-highlight-color: transparent;
   border-radius: 6px;
 }
+/* Rolled up (the theme is on), only the tab that is left takes clicks. */
+.ribbon-pull__btn[aria-pressed='true'] {
+  height: calc(var(--rb-w) * 0.75);
+}
 .ribbon-pull__btn:active {
   cursor: grabbing;
 }
@@ -143,5 +147,28 @@
   .ribbon-pull__tip {
     transition: none;
     transform: none;
+  }
+}
+
+/* The ribbon's own arrival, once, when the page opens: the bar appears and the
+   ribbon unrolls from behind it. `translate` on its own adds to the transform
+   the pull writes. */
+@media (prefers-reduced-motion: no-preference) {
+  .ribbon-pull__clasp {
+    animation: rb-bar 420ms 350ms ease-out both;
+  }
+  .ribbon-pull__ribbon {
+    animation: rb-unroll 950ms 600ms cubic-bezier(0.2, 1.15, 0.4, 1) both;
+  }
+}
+@keyframes rb-bar {
+  from {
+    opacity: 0;
+    scale: 0.4 1;
+  }
+}
+@keyframes rb-unroll {
+  from {
+    translate: 0 -66%;
   }
 }

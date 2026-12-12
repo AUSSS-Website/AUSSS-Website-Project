@@ -115,6 +115,8 @@ export default function Tree() {
   const starRef = useRef(null)
   const sim = useRef({ raf: 0, last: 0, wave: null, swings: ORNAMENTS.map(() => ({ x: 0, v: 0, on: false })) })
   const [tip, setTip] = useState(null)
+  // The tree dresses itself the first time it is scrolled into view.
+  const [seen, setSeen] = useState(false)
   const tipTimer = useRef(0)
 
   useEffect(() => {
@@ -156,6 +158,7 @@ export default function Tree() {
     }
     const io = new IntersectionObserver(([e]) => {
       visible = e.isIntersecting
+      if (visible) setSeen(true)
       sync()
     })
     io.observe(boxRef.current)
@@ -189,14 +192,14 @@ export default function Tree() {
   return (
     <div
       ref={boxRef}
-      className="hol-tree hol-ptree"
+      className={`hol-tree hol-ptree ${seen ? 'is-in' : ''}`}
       role="img"
       aria-label={`A Christmas tree hung with ornaments for ${years} years of AUSSS, its committees, its divisions and Dash`}
     >
       <img src={PIXEL_TREE.tree} width={W} height={H} alt="" decoding="async" draggable="false" />
 
       {BULBS.map((b, i) => (
-        <span key={i} className="hol-ptree__bulb" style={{ left: `${b.x * 100}%`, top: `${b.y * 100}%`, ...spriteStyle(b.sprite, 0.55) }}>
+        <span key={i} className="hol-ptree__bulb" style={{ left: `${b.x * 100}%`, top: `${b.y * 100}%`, '--d': `${Math.round(350 + b.y * 800)}ms`, ...spriteStyle(b.sprite, 0.55) }}>
           <span ref={(el) => (glowRefs.current[i] = el)} className="hol-ptree__glow" style={{ '--glow': b.glow }} />
         </span>
       ))}
@@ -205,7 +208,7 @@ export default function Tree() {
         <span
           key={i}
           className="hol-ptree__hang"
-          style={{ left: `${o.x * 100}%`, top: `${o.y * 100}%`, width: spriteStyle(o.sprite).width }}
+          style={{ left: `${o.x * 100}%`, top: `${o.y * 100}%`, '--d': `${Math.round(600 + o.y * 1000 + (i % 3) * 60)}ms`, width: spriteStyle(o.sprite).width }}
           onPointerEnter={(e) => {
             if (e.pointerType === 'touch') return
             nudge(i, e.movementX < 0 ? -90 : 90)
@@ -224,8 +227,8 @@ export default function Tree() {
         </span>
       ))}
 
-      {GIFTS.map((g) => (
-        <span key={g.sprite} className="hol-ptree__gift" style={{ left: `${g.x * 100}%`, top: `${g.y * 100}%`, ...spriteStyle(g.sprite, 0.7) }} />
+      {GIFTS.map((g, i) => (
+        <span key={g.sprite} className="hol-ptree__gift" style={{ left: `${g.x * 100}%`, top: `${g.y * 100}%`, '--d': `${1500 + i * 120}ms`, ...spriteStyle(g.sprite, 0.7) }} />
       ))}
 
       <span
