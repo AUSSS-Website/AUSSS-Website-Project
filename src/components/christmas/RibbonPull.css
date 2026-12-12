@@ -1,5 +1,7 @@
-/* The holiday ribbon (RibbonPull.jsx). It hangs from the bar's bottom edge at
-   the far right, under the bar's own controls, so it never sits on one. */
+/* The holiday ribbon (RibbonPull.jsx). It hangs from the bar's bottom edge,
+   under the bar's own controls, so it never sits on one: at the far right on
+   a phone, and centred under "Check membership" on the desktop bar (the
+   component sets `right` there). */
 
 .ribbon-pull {
   --rb-w: 72px; /* the ribbon's width; every other size follows it */
@@ -28,7 +30,7 @@
   position: relative;
   display: block;
   width: calc(var(--rb-w) + 12px);
-  height: calc(var(--rb-w) * 1.1);
+  height: calc(var(--rb-w) * 1.95);
   padding: 0;
   border: 0;
   background: none;
@@ -71,13 +73,13 @@
   clip-path: inset(4px -60px -400px -60px);
 }
 
-/* 260 units long on a 120-unit width. The top 120 wait behind the bar. */
+/* 364 units long on a 120-unit width. The top 120 wait behind the bar. */
 .ribbon-pull__ribbon {
   position: absolute;
   left: 0;
   top: calc(var(--rb-w) * -1);
   width: var(--rb-w);
-  height: calc(var(--rb-w) * 260 / 120);
+  height: calc(var(--rb-w) * 364 / 120);
   overflow: visible;
   will-change: transform;
 }

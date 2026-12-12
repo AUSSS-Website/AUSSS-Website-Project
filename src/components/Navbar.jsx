@@ -439,6 +439,7 @@ export default function Navbar() {
                 read as the way in to the portal, which is a different page. */}
             <NavLink
               to="/members"
+              data-ribbon-anchor=""
               className={({ isActive }) =>
                 `block whitespace-nowrap rounded-full px-5 py-2 text-sm font-semibold min-[1920px]:px-6 min-[1920px]:py-2.5 min-[1920px]:text-base ${PILL_TAP} ${pressCls} ${
                   solid

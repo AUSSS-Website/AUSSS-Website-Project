@@ -24,6 +24,7 @@ const SWAY = { stiffness: 58, damping: 4.2 }
 function Ribbon({ hidden }) {
   const active = useHolidayActive()
   const [armed, setArmed] = useState(false)
+  const rootRef = useRef(null)
   const btnRef = useRef(null)
   const swingRef = useRef(null)
   const slideRef = useRef(null)
@@ -86,6 +87,29 @@ function Ribbon({ hidden }) {
       s.raf = 0
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
+  // On the desktop bar the ribbon hangs centred under the "Check membership"
+  // button, wherever the bar's width puts it. Where that button is not shown
+  // (the phone bar) the stylesheet's place at the right edge stands.
+  useEffect(() => {
+    const root = rootRef.current
+    const anchor = document.querySelector('[data-ribbon-anchor]')
+    if (!root || !anchor) return undefined
+    const place = () => {
+      const r = anchor.getBoundingClientRect()
+      if (!r.width) {
+        root.style.right = ''
+        return
+      }
+      const right = document.documentElement.clientWidth - (r.left + r.right) / 2 - root.offsetWidth / 2
+      root.style.right = `${Math.max(0, right).toFixed(1)}px`
+    }
+    place()
+    const ro = new ResizeObserver(place)
+    ro.observe(anchor)
+    ro.observe(document.documentElement)
+    return () => ro.disconnect()
   }, [])
 
   const toggle = () => setHolidayActive(!active)
@@ -160,7 +184,7 @@ function Ribbon({ hidden }) {
   }
 
   return (
-    <div className={`ribbon-pull ${hidden ? 'is-hidden' : ''}`}>
+    <div ref={rootRef} className={`ribbon-pull ${hidden ? 'is-hidden' : ''}`}>
       <button
         ref={btnRef}
         type="button"
@@ -181,7 +205,7 @@ function Ribbon({ hidden }) {
             <svg
               ref={slideRef}
               className="ribbon-pull__ribbon"
-              viewBox="0 0 120 260"
+              viewBox="0 0 120 364"
               aria-hidden="true"
               focusable="false"
             >
@@ -197,18 +221,18 @@ function Ribbon({ hidden }) {
                 </linearGradient>
                 {/* Down its length: shade under the bar, shade at the tails. */}
                 <linearGradient id="rb-fall" x1="0" x2="0" y1="0" y2="1">
-                  <stop offset="0.48" stopColor="#000" stopOpacity="0.24" />
-                  <stop offset="0.62" stopColor="#000" stopOpacity="0" />
-                  <stop offset="0.82" stopColor="#000" stopOpacity="0" />
-                  <stop offset="0.98" stopColor="#000" stopOpacity="0.16" />
+                  <stop offset="0.34" stopColor="#000" stopOpacity="0.24" />
+                  <stop offset="0.44" stopColor="#000" stopOpacity="0" />
+                  <stop offset="0.86" stopColor="#000" stopOpacity="0" />
+                  <stop offset="0.99" stopColor="#000" stopOpacity="0.16" />
                 </linearGradient>
-                <path id="rb-shape" d="M0 0H120V250L60 214L0 250Z" />
+                <path id="rb-shape" d="M0 0H120V354L60 318L0 354Z" />
               </defs>
 
               <use href="#rb-shape" fill="url(#rb-satin)" />
               <use href="#rb-shape" fill="url(#rb-fall)" />
               {/* A gold band down each edge. */}
-              <path d="M9 0V240M111 0V240" fill="none" stroke="#E2BC62" strokeWidth="2.6" />
+              <path d="M9 0V344M111 0V344" fill="none" stroke="#E2BC62" strokeWidth="2.6" />
 
             </svg>
           </span>
