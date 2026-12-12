@@ -5,7 +5,8 @@ import { prefersReducedMotion } from '../../lib/motion.js'
 import { rubberBand, settled, stepSpring } from './spring.js'
 import './RibbonPull.css'
 
-// The red satin ribbon held to the bar's bottom edge by a brass bar, top right:
+// A red Christmas banner (snow along its top, snowflakes, MERRY read down it)
+// held to the bar's bottom edge by a rod, top right:
 // the one seasonal thing a visitor sees before they ask for more. Pulling it
 // down past its catch (or a click, a tap, Enter or Space) turns the holiday
 // theme on, and the same again packs it away.
@@ -247,30 +248,64 @@ function Ribbon({ hidden }) {
               focusable="false"
             >
               <defs>
-                {/* Satin across its width: dark where the edges turn away, one
-                    soft band of sheen left of centre. */}
+                {/* Printed cloth: a flat Christmas red, a shade darker where
+                    the edges turn away. */}
                 <linearGradient id="rb-satin" x1="0" x2="1" y1="0" y2="0">
-                  <stop offset="0" stopColor="#6A0C1F" />
-                  <stop offset="0.16" stopColor="#A01D36" />
-                  <stop offset="0.38" stopColor="#C8405A" />
-                  <stop offset="0.6" stopColor="#A01D36" />
-                  <stop offset="1" stopColor="#640A1C" />
+                  <stop offset="0" stopColor="#8E1519" />
+                  <stop offset="0.12" stopColor="#A81F24" />
+                  <stop offset="0.5" stopColor="#B4262B" />
+                  <stop offset="0.88" stopColor="#A81F24" />
+                  <stop offset="1" stopColor="#8A1418" />
                 </linearGradient>
-                {/* Down its length: shade under the bar, shade at the tails. */}
-                <linearGradient id="rb-fall" x1="0" x2="0" y1="0" y2="1">
-                  <stop offset="0.34" stopColor="#000" stopOpacity="0.24" />
-                  <stop offset="0.44" stopColor="#000" stopOpacity="0" />
-                  <stop offset="0.86" stopColor="#000" stopOpacity="0" />
-                  <stop offset="0.99" stopColor="#000" stopOpacity="0.16" />
-                </linearGradient>
-                <path id="rb-shape" d="M0 0H120V354L60 318L0 354Z" />
+                <g id="rb-flake" fill="none" stroke="#fff" strokeWidth="0.16" strokeLinecap="round">
+                  <path d="M0-1V1M-0.87-0.5L0.87 0.5M-0.87 0.5L0.87-0.5" />
+                  <path d="M-0.3-0.72L0-0.5L0.3-0.72M-0.3 0.72L0 0.5L0.3 0.72M-0.77-0.1L-0.43-0.25L-0.47-0.62M0.77-0.1L0.43-0.25L0.47-0.62M-0.77 0.1L-0.43 0.25L-0.47 0.62M0.77 0.1L0.43 0.25L0.47 0.62" />
+                </g>
               </defs>
 
-              <use href="#rb-shape" fill="url(#rb-satin)" />
-              <use href="#rb-shape" fill="url(#rb-fall)" />
-              {/* A gold band down each edge. */}
-              <path d="M9 0V344M111 0V344" fill="none" stroke="#E2BC62" strokeWidth="2.6" />
-
+              <path d="M0 0H120V354H0Z" fill="url(#rb-satin)" />
+              {/* Snow lying along the top (it starts where the ribbon comes
+                  out, 120 units down), and drifted at the foot. */}
+              <path
+                d="M0 120H120V150Q113 160 105 151Q98 143 90 153Q81 164 71 152Q64 144 56 154Q47 164 38 153Q31 145 23 155Q12 166 0 152Z"
+                fill="#fff"
+              />
+              <path d="M0 354V346Q10 338 22 344Q36 351 50 343Q64 336 78 344Q92 352 104 343Q112 338 120 345V354Z" fill="#fff" />
+              <use href="#rb-flake" transform="translate(22 172) scale(7)" />
+              <use href="#rb-flake" transform="translate(98 166) scale(5.5)" />
+              <use href="#rb-flake" transform="translate(100 222) scale(7.5)" />
+              <use href="#rb-flake" transform="translate(18 246) scale(6)" />
+              <use href="#rb-flake" transform="translate(102 292) scale(6)" />
+              <use href="#rb-flake" transform="translate(20 312) scale(7.5)" />
+              <use href="#rb-flake" transform="translate(96 330) scale(4.5)" />
+              <g fill="#fff" opacity="0.9">
+                <circle cx="40" cy="160" r="1.6" />
+                <circle cx="82" cy="176" r="1.3" />
+                <circle cx="14" cy="204" r="1.5" />
+                <circle cx="106" cy="256" r="1.4" />
+                <circle cx="12" cy="280" r="1.6" />
+                <circle cx="108" cy="312" r="1.3" />
+                <circle cx="34" cy="338" r="1.4" />
+              </g>
+              {/* The greeting, read down the banner, each letter with the
+                  printed shadow of the cloth ones. */}
+              <g
+                fontFamily="Georgia, 'Times New Roman', serif"
+                fontWeight="700"
+                fontSize="32"
+                textAnchor="middle"
+              >
+                <text x="61.6" y="207.4" fill="#6E0F14">M</text>
+                <text x="60" y="206" fill="#fff">M</text>
+                <text x="61.6" y="238.4" fill="#6E0F14">E</text>
+                <text x="60" y="237" fill="#fff">E</text>
+                <text x="61.6" y="269.4" fill="#6E0F14">R</text>
+                <text x="60" y="268" fill="#fff">R</text>
+                <text x="61.6" y="300.4" fill="#6E0F14">R</text>
+                <text x="60" y="299" fill="#fff">R</text>
+                <text x="61.6" y="331.4" fill="#6E0F14">Y</text>
+                <text x="60" y="330" fill="#fff">Y</text>
+              </g>
             </svg>
           </span>
         </span>
