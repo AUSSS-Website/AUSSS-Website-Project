@@ -110,10 +110,10 @@ function Ribbon({ hidden }) {
     const dx = e.clientX - s.startX
     if (Math.abs(dy) > 4 || Math.abs(dx) > 4) s.moved = true
     // The ribbon gives less the further it is drawn, and never more than the
-    // length tucked behind the clasp.
-    s.y = { x: rubberBand(dy, s.w * 3), v: 0 }
+    // length tucked behind the bar.
+    s.y = { x: rubberBand(dy, s.w), v: 0 }
     s.aimA = Math.max(-6, Math.min(6, -dx * 0.08))
-    const nowArmed = s.y.x >= s.w * 1.1
+    const nowArmed = s.y.x >= s.w * 0.4
     if (nowArmed !== s.armed) {
       s.armed = nowArmed
       setArmed(nowArmed)
@@ -154,7 +154,7 @@ function Ribbon({ hidden }) {
     toggle()
     if (prefersReducedMotion()) return
     const w = slideRef.current?.getBoundingClientRect().width || 30
-    s.y.v += w * 23
+    s.y.v += w * 8
     s.a.v += 14
     kick()
   }
@@ -181,7 +181,7 @@ function Ribbon({ hidden }) {
             <svg
               ref={slideRef}
               className="ribbon-pull__ribbon"
-              viewBox="0 0 40 240"
+              viewBox="0 0 120 260"
               aria-hidden="true"
               focusable="false"
             >
@@ -197,53 +197,26 @@ function Ribbon({ hidden }) {
                 </linearGradient>
                 {/* Down its length: shade under the bar, shade at the tails. */}
                 <linearGradient id="rb-fall" x1="0" x2="0" y1="0" y2="1">
-                  <stop offset="0.5" stopColor="#000" stopOpacity="0.22" />
+                  <stop offset="0.48" stopColor="#000" stopOpacity="0.24" />
                   <stop offset="0.62" stopColor="#000" stopOpacity="0" />
-                  <stop offset="0.8" stopColor="#000" stopOpacity="0" />
-                  <stop offset="0.9" stopColor="#000" stopOpacity="0.16" />
+                  <stop offset="0.82" stopColor="#000" stopOpacity="0" />
+                  <stop offset="0.98" stopColor="#000" stopOpacity="0.16" />
                 </linearGradient>
-                <radialGradient id="rb-brass" cx="0.36" cy="0.3" r="0.8">
-                  <stop offset="0" stopColor="#FFF3CF" />
-                  <stop offset="0.3" stopColor="#EBC76C" />
-                  <stop offset="1" stopColor="#8A641C" />
-                </radialGradient>
-                <path id="rb-shape" d="M3 0H37V214L20 197L3 214Z" />
+                <path id="rb-shape" d="M0 0H120V250L60 214L0 250Z" />
               </defs>
 
               <use href="#rb-shape" fill="url(#rb-satin)" />
               <use href="#rb-shape" fill="url(#rb-fall)" />
               {/* A gold band down each edge. */}
-              <path d="M7 0V208M33 0V208" fill="none" stroke="#E2BC62" strokeWidth="1.6" />
+              <path d="M9 0V240M111 0V240" fill="none" stroke="#E2BC62" strokeWidth="2.6" />
 
-              {/* The bell, hung from the notch. */}
-              <path d="M20 197V214" stroke="#B58A32" strokeWidth="1.2" />
-              <g className="ribbon-pull__bell">
-                <circle cx="20" cy="223" r="10" fill="url(#rb-brass)" />
-                <path d="M12.4 226Q20 230 27.6 226" fill="none" stroke="#4A330C" strokeWidth="1.5" strokeLinecap="round" />
-                <ellipse cx="16" cy="218.4" rx="3" ry="1.7" fill="#fff" opacity="0.7" transform="rotate(-32 16 218.4)" />
-                <path
-                  className="ribbon-pull__glint"
-                  d="M15.5 211.5L16.6 217.4L22.5 218.5L16.6 219.6L15.5 225.5L14.4 219.6L8.5 218.5L14.4 217.4Z"
-                  fill="#fff"
-                />
-              </g>
             </svg>
           </span>
         </span>
         {/* The brass bar that holds the ribbon to the bar's edge. It is wider
             than the ribbon and never moves, so the ribbon's top always meets
             the header however it sways. */}
-        <svg className="ribbon-pull__clasp" viewBox="0 0 48 9" aria-hidden="true" focusable="false">
-          <defs>
-            <linearGradient id="rb-plate" x1="0" x2="0" y1="0" y2="1">
-              <stop offset="0" stopColor="#F4DE9E" />
-              <stop offset="0.5" stopColor="#CDA650" />
-              <stop offset="1" stopColor="#86641E" />
-            </linearGradient>
-          </defs>
-          <rect x="0" y="0" width="48" height="9" rx="2.5" fill="url(#rb-plate)" />
-          <rect x="1.5" y="1.2" width="45" height="1.2" rx="0.6" fill="#fff" opacity="0.5" />
-        </svg>
+        <span className="ribbon-pull__clasp" aria-hidden="true" />
       </button>
       <span id="ribbon-pull-tip" role="tooltip" className="ribbon-pull__tip">
         {active ? 'Pull to pack away' : 'Pull for holiday mode'}
