@@ -68,10 +68,11 @@ emergencies; otherwise merge to `main` and let CI apply.
 ### 1.2 Through the Supabase MCP server (no database password at hand)
 
 Call `apply_migration` once per file, in filename order, passing the file's
-contents as `query` and the filename stem (for example
-`20260913100002_core_tables`) as `name`. It records the migration in
-`supabase_migrations.schema_migrations` under that name, so `npm run db:list`
-afterwards shows it as applied. Do not paste the same SQL through
+contents as `query` and the part of the filename after the timestamp (for
+example `core_tables`, not `20260913100002_core_tables`) as `name`. It records
+the migration in `supabase_migrations.schema_migrations` under that name, with
+the time of the apply as its version, so rename the file to the recorded version
+afterwards; `npm run db:list` then shows it as applied. Do not paste the same SQL through
 `execute_sql`; that applies the change but records nothing, and the CLI will
 try to re-apply the file later.
 

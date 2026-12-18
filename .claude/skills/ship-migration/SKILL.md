@@ -56,15 +56,19 @@ user so this file gets fixed.
 
 ## 3. Get db-ci green
 
-- Commit, push, and open or update the PR with `gh` (in Git Bash, first
+- Commit locally. The push and the PR wait for `/wrap-up`: the push guard
+  (`.claude/hooks/guard-push.mjs`) refuses them before that. Draft the PR text as
+  `pr-<name>-body.md` in the session's scratchpad, where `/wrap-up` looks for it, and tell the
+  user that `db-ci` starts once they type `/wrap-up`. The rest of this step, and steps 4 to 8,
+  wait for that run (for `gh` in Git Bash, first
   `export PATH="$PATH:/c/Program Files/GitHub CLI"`).
 - Find and watch the run: `gh run list --workflow db-ci.yml --branch <branch> --limit 1 --json databaseId`,
   then `gh run watch <id> --exit-status`.
 - Failed with steps: read `gh run view <id> --log-failed`, fix the file (it is not applied yet,
-  so the edit is fine; the hook asks the user), push again.
+  so the edit is fine; the hook asks the user), commit, and push under the same rule.
 - Failed after about 15 minutes with zero steps and no runner: a GitHub runner outage, not the
   migration. Prove it (`gh api repos/AUSSS-Website/AUSSS-Website-Project/actions/runs/<id>/jobs --jq '.jobs[0] | .conclusion, (.steps|length), .runner_name'`)
-  and `gh run rerun <id>`. Never apply or merge on a `db-ci` that did not run.
+  and `gh run rerun <id>` (the push guard refuses this too outside `/wrap-up`). Never apply or merge on a `db-ci` that did not run.
 
 ## 4. Ask the user how it goes live
 
@@ -97,8 +101,8 @@ user so this file gets fixed.
   Use `git mv` rather than `mv`: it stages the new name, so the guard hook protects it.
 - Search for the old file name and version (`grep -rn <old version> docs supabase src scripts`)
   and update every mention.
-- Commit, for example "<name> migration carries the version the hosted database recorded", and
-  push. `db-ci` runs again.
+- Commit, for example "<name> migration carries the version the hosted database recorded". It
+  goes up with the next `/wrap-up` push, and `db-ci` runs again then.
 - Any later fix to this migration goes in a new file, applied by `db-deploy` at merge.
 
 ## 7. Check the database

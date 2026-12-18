@@ -16,9 +16,12 @@ to a database. There is no Docker here, so you cannot run pgTAP: trace the tests
 - The helpers they call, in earlier migrations: `app.is_eb`, `app.is_officer_of` (EB or an
   officer of that committee this term; with a null committee it is the EB alone),
   `app.is_webmaster`, `app.current_term_id` (`20260913100003_auth_helpers.sql`), `app.slugify`
-  (`20260924120001_gallery.sql`), `app.touch_site`, `app.touch_site_row`,
-  `app.request_site_rebuild` (`20261005103724_people.sql`), `app.audit`, `app.set_updated_at`,
-  `app.jtext` (`20260919160002_committee_pages.sql`).
+  (`20261008120001_term_rollover.sql`), `app.touch_site`, `app.touch_site_row`,
+  `app.request_site_rebuild` (`20261005103724_people.sql`), `app.audit`
+  (`20261005210001_content_blocks.sql`), `app.set_updated_at`
+  (`20260913100001_extensions_and_app_schema.sql`), `app.jtext`
+  (`20260919160002_committee_pages.sql`). A later migration may redefine any of them: grep for
+  `create or replace function app.<name>` and read the newest.
 - Test helpers in `supabase/seed.sql`: `tests.create_user`, `tests.assign` (security definer,
   so it bypasses the work-email policy), `tests.authenticate_as`, `tests.authenticate_as_anon`,
   `tests.clear_auth` (back to the owner), `tests.roster`, `tests.invite`, `tests.work_email`.
