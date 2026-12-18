@@ -10,6 +10,8 @@ Break a plan, spec, or conversation into a set of **tickets**: tracer-bullet ver
 
 The issue tracker and triage label vocabulary should have been provided to you. If not, tell the user to run `/setup-matt-pocock-skills`.
 
+The push guard refuses GitHub writes until `/wrap-up`. On a GitHub tracker, write issues, comments, labels and closures to `issue-<name>-body.md` files in the session's scratchpad, show them to the user, and say they go up with `/wrap-up`. A local tracker is written straight away.
+
 ## Process
 
 ### 1. Gather context
