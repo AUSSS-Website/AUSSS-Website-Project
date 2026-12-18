@@ -42,6 +42,8 @@ Every triaged issue should carry exactly one category role and one state role. I
 
 These are canonical role names. The actual label strings used in the issue tracker may differ. The mapping should have been provided to you. If not, tell the user to run `/setup-matt-pocock-skills`.
 
+The push guard refuses GitHub writes until `/wrap-up`. On a GitHub tracker, write issues, comments, labels and closures to `issue-<name>-body.md` files in the session's scratchpad, show them to the user, and say they go up with `/wrap-up`. A local tracker is written straight away.
+
 State transitions: an unlabeled issue normally goes to `needs-triage` first; from there it moves to `needs-info`, `ready-for-agent`, `ready-for-human`, or `wontfix`. `needs-info` returns to `needs-triage` once the reporter replies. The maintainer can override at any time; flag transitions that look unusual and ask before proceeding.
 
 ## Invocation

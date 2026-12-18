@@ -5,7 +5,7 @@ description: Checklist for adding a new kind of content to the AUSSS site that o
 
 # Add a section edited in the portal and shown on the site
 
-The site has gained one of these five times (gallery, magazine, merch, content blocks, events).
+The site has gained several of these (gallery, magazine, merch, content blocks, events).
 Each time the same pieces were needed, and each time one was easy to forget. Events (phase 6,
 step 4) is the fullest worked example; its files are named below. Decide first whether the
 content is one document (use a content block, RUNBOOK section 25, no new table) or many dated or
@@ -48,7 +48,7 @@ ordered records (a table, as below).
       (`usePageTitle`) and `src/seo/pages.js` (one entry per page, JSON-LD, sitemap). Copy follows
       the site's style: sentence case, British spelling, no em dashes.
 - [ ] Header and footer links if it is a section of its own; measure the header at 1024, 1280
-      and 1440 px (the walks now report anything cut off in a fixed bar).
+      and 1440 px (the walks report anything cut off in a fixed bar).
 - [ ] Time, if any, in Cairo time through `src/lib/eventTime.js`.
 - [ ] Unit tests for any pure logic (`src/**/*.test.js`, Vitest).
 

@@ -1,6 +1,6 @@
 ---
 name: wrap-up
-description: End a working session on the AUSSS site. Check the work, push it once, post the PR text drafted during the session, watch CI and the Vercel preview, record the session in memory, and stop the dev server last. Run only when the user types /wrap-up or asks to wrap up.
+description: End a working session on the AUSSS site. Check the work, push it once, post the PR text drafted during the session, watch CI and the Vercel preview, record the session in memory, and stop the dev server last. Run only when the user types /wrap-up.
 disable-model-invocation: true
 argument-hint: "[keep-server]"
 ---
@@ -41,6 +41,8 @@ Any failure: stop, report it, push nothing.
   commit), then `gh pr edit <number> --body-file <file>`. A new PR: `gh pr create` with the base
   the stack needs (`gh pr list` shows what is open), never `main` for a branch that sits on
   another PR.
+- Drafted issue text (`issue*-body.md` in the session's scratchpad): list what would be posted,
+  closed or labelled, and do it with `gh issue` once the user agrees.
 
 ## 4. Watch it land
 

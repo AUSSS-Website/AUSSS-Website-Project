@@ -69,9 +69,10 @@ elif raw=$(gh pr list --author "@me" --state all --limit 1000 \
 fi
 [ -s "$prs" ] || echo "[]" > "$prs"
 
-# Transcripts dir: ~/.cursor/projects/<slugified-repo-path>/agent-transcripts.
-slug=$(printf '%s' "$main_wt" | sed 's#^/##; s#/#-#g')
-transcripts="$HOME/.cursor/projects/$slug/agent-transcripts"
+# Transcripts: ~/.claude/projects/<slug>/, one folder per path a chat started in.
+projects="$HOME/.claude/projects"
+slugify() { printf '%s' "$1" | sed 's#[^A-Za-z0-9]#-#g'; }
+main_transcripts="$projects/$(slugify "$main_wt")"
 now=$(date +%s)
 
 echo "# base: $base"
@@ -108,15 +109,16 @@ git worktree list --porcelain | awk '/^worktree /{print $2}' | while read -r wt;
 		'.[] | select(.head==$b) | "#\(.number)/\(.state)"' "$prs" 2>/dev/null | head -1)
 	[ -z "$pr" ] && pr="-"
 
-	# Most recent chat whose transcript operated in this worktree. Match path
-	# followed by "/" or a quote so glint-482 does not match glint-482-r37.
+	# Most recent chat that started in this worktree, or whose transcript names
+	# it. Match the path followed by a separator or a quote so glint-482 does not
+	# match glint-482-r37. Windows paths appear in the JSON with doubled backslashes.
 	last="-"; last_ts=0
-	if [ -d "$transcripts" ]; then
-		f=$(rg -l -e "${wt}/" -e "${wt}\"" "$transcripts" 2>/dev/null \
-			| xargs stat "${stat_fmt[@]}" 2>/dev/null | sort -rn | head -1)
-		if [ -n "$f" ]; then last_ts=$(echo "$f" | awk '{print $1}')
-			last=$(fmt_day "$last_ts" 2>/dev/null); fi
-	fi
+	wt_re=$(printf '%s' "$wt" | sed 's#[][+*?(){}|^$.]#\\&#g; s#/#[/\\\\]+#g')
+	f=$({ grep -rliE --include='*.jsonl' "${wt_re}([/\\]|\")" "$main_transcripts" 2>/dev/null
+		find "$projects/$(slugify "$wt")" -name '*.jsonl' 2>/dev/null; } \
+		| tr '\n' '\0' | xargs -0 -r stat "${stat_fmt[@]}" 2>/dev/null | sort -rn | head -1)
+	if [ -n "$f" ]; then last_ts=$(echo "$f" | awk '{print $1}')
+		last=$(fmt_day "$last_ts" 2>/dev/null); fi
 	recent=$([ "$last_ts" -gt 0 ] 2>/dev/null && [ $(( (now - last_ts) / 86400 )) -le 4 ] && echo yes || echo no)
 
 	case "$dirty" in wip:*) bucket=hold-wip ;; *)
