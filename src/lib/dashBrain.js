@@ -166,6 +166,17 @@ export function squeezeSpot({ bar, taken, from = bar.left, size, pad = 6, minW =
   return { x: best.left + pad + (room - w) / 2, y: bar.top + (bar.bottom - bar.top - h) / 2, k }
 }
 
+// Where he sleeps under the Christmas tree: curled up on its red skirt, in front
+// of the trunk and between the presents. `tree` is the drawing's box, `size` his
+// cell's, whose sleeping pose has its middle and its lowest row here:
+const ASLEEP = { mid: 45 / 92, floor: 54 / 74 }
+export function treeSpot(tree, size) {
+  return {
+    x: tree.left + tree.width / 2 - size.w * ASLEEP.mid,
+    y: tree.top + tree.height * 0.975 - size.h * ASLEEP.floor,
+  }
+}
+
 // A line from `list`, never the one he said last when there is another.
 export function pickPrompt(list, last, roll = Math.random) {
   if (!list.length) return ''

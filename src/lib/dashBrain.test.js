@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { DASH_SHEET } from './dashSheet.js'
 import { DASH_CHRISTMAS } from '../components/christmas/dashChristmasSheet.js'
-import { crispScale, dozesOff, eightWayLegs, feetOnScreen, movePose, moveFor, napSpot, pickRest, pickPrompt, pickWaypoint, placeBubble, rowFor, runRate, squeezeSpot } from './dashBrain.js'
+import { crispScale, dozesOff, eightWayLegs, feetOnScreen, movePose, moveFor, napSpot, pickRest, pickPrompt, pickWaypoint, placeBubble, rowFor, runRate, squeezeSpot, treeSpot } from './dashBrain.js'
 
 // A dice that gives the same numbers every time.
 function dice(seed = 1) {
@@ -87,6 +87,18 @@ describe('his moves', () => {
     expect(movePose('jump', 0.1, 0)).toMatchObject({ col: 0, rise: 0 })
     expect(movePose('jump', 0.43, 0).rise).toBeGreaterThan(0.9)
     expect(movePose('jump', 0.7, 0)).toMatchObject({ col: 3, air: 1, rise: 0 })
+  })
+})
+
+describe('treeSpot', () => {
+  it('lies in the middle of the skirt, at any size of tree', () => {
+    for (const tree of [{ left: 60, top: 100, width: 246, height: 380 }, { left: 200, top: -900, width: 480, height: 740 }]) {
+      const spot = treeSpot(tree, size)
+      expect(spot.x).toBeGreaterThan(tree.left)
+      expect(spot.x + size.w).toBeLessThan(tree.left + tree.width)
+      expect(spot.y).toBeGreaterThan(tree.top + tree.height * 0.6)
+      expect(spot.y + size.h * (54 / 74)).toBeLessThan(tree.top + tree.height)
+    }
   })
 })
 

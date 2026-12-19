@@ -1,7 +1,8 @@
 import { useSyncExternalStore } from 'react'
 
 // Where this visitor has put Dash:
-//   'nap' he sleeps in the header until someone taps him. Every visit starts
+//   'nap' he sleeps in the header (on the home page in holiday mode, under the
+//         Christmas tree) until someone taps him. Every visit starts
 //         here, on every screen, and the cross over him sends him back;
 //   'on'  woken by a tap: he roams the page, on every page of this tab, until
 //         the tab is closed (sessionStorage) or the cross sends him to bed;

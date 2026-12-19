@@ -405,6 +405,90 @@ if (what === 'links') {
   await Promise.all([0, 1, 2].map(visit))
 }
 
+// Dash's bed in holiday mode: under the tree on the home page, scrolling with it,
+// in the header everywhere else, and his walks between the two.
+if (what === 'bed') {
+  const look = async ([w, h, theme]) => {
+    const page = await open(w, h, { theme, holiday: true, scale: 2 })
+    const state = (s) => page.waitForFunction((n) => document.querySelector('.dash-layer')?.dataset.state === n, s, { timeout: 20000 })
+    const bad = (text) => problems.push(`bed ${w}: ${text}`)
+    const where = () =>
+      page.evaluate(() => {
+        const layer = document.querySelector('.dash-layer')
+        const d = document.querySelector('.dash-sprite').getBoundingClientRect()
+        const t = document.querySelector('.hol-ptree')?.getBoundingClientRect()
+        return {
+          tree: layer.dataset.tree === 'true',
+          x: t ? (d.x + d.width * 0.49 - t.x) / t.width : null,
+          y: t ? (d.y + d.height * 0.73 - t.y) / t.height : null,
+          top: d.y,
+          wide: document.documentElement.scrollWidth - innerWidth,
+        }
+      })
+    const tucked = () => page.waitForFunction(() => document.querySelector('.dash-layer').dataset.tree === 'true', null, { timeout: 20000 })
+    const isUnder = (p) => p.tree && Math.abs(p.x - 0.5) < 0.03 && Math.abs(p.y - 0.975) < 0.02
+    await page.goto(BASE + '/', { waitUntil: 'networkidle' })
+    await tucked()
+    for (const at of ['start', 'center', 'end']) {
+      await page.evaluate((block) => document.querySelector('.hol-ptree').scrollIntoView({ block, behavior: 'instant' }), at)
+      await page.waitForTimeout(250)
+      const p = await where()
+      if (!isUnder(p)) bad(`he is not under the tree (${at}): ${JSON.stringify(p)}`)
+      if (p.wide > 0) bad(`the page is ${p.wide}px too wide`)
+    }
+    await page.waitForTimeout(3000)
+    await page.screenshot({ path: `${OUT}/bed-${w}.png` })
+    // Woken there, he gets up on the spot; the cross sends him back.
+    const before = await where()
+    await page.evaluate(() => document.querySelector('.dash-sprite').click())
+    await state('idle')
+    // Once that frame has been drawn.
+    await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))))
+    const up = await where()
+    if (up.tree || Math.abs(up.top - before.top) > 30) bad(`waking moves him: ${before.top} to ${up.top}`)
+    await state('walk')
+    await page.waitForTimeout(1500)
+    await page.evaluate(() => document.querySelector('.dash-hide').click())
+    await tucked()
+    if (!isUnder(await where())) bad('the cross does not send him back under the tree')
+    // Off the top of the page, the tree is below the screen: he leaves by the bottom.
+    await page.evaluate(() => document.querySelector('.dash-sprite').click())
+    await state('idle')
+    await page.evaluate(() => scrollTo({ top: 0, behavior: 'instant' }))
+    await page.waitForTimeout(600)
+    await page.evaluate(() => document.querySelector('.dash-hide').click())
+    await tucked()
+    if (!isUnder(await where())) bad('sent to bed from the top, he does not reach the tree')
+    // Ribbon off and on at the top of the page: to the header, and down again.
+    const pull = async () => {
+      await page.locator('.ribbon-pull__btn').focus()
+      await page.keyboard.press('Enter')
+    }
+    const inHeader = () => page.waitForFunction(() => {
+      const l = document.querySelector('.dash-layer')
+      const d = document.querySelector('.dash-sprite').getBoundingClientRect()
+      return l.dataset.state === 'nap' && !l.dataset.tree && d.top < 110
+    }, null, { timeout: 20000 }).then(() => true, () => false)
+    await pull()
+    if (!(await inHeader())) bad('with the theme off he is not in the header')
+    await pull()
+    const walked = await state('walk').then(() => true, () => false)
+    if (!walked) bad('he does not walk down to the tree when the ribbon is pulled')
+    await tucked()
+    // Another page has no tree; back home he is under it again.
+    await page.evaluate(() => document.querySelector('footer a[href="/events"]').click())
+    await page.waitForURL('**/events')
+    if (!(await inHeader())) bad('on another page he is not in the header')
+    await page.goBack()
+    await tucked()
+    await page.waitForTimeout(600)
+    if (!isUnder(await where())) bad('back home he is not under the tree')
+    console.log(`bed ${w}: done`)
+    await page.context().close()
+  }
+  await Promise.all([[375, 720, 'dark'], [820, 1100, 'light'], [1440, 900, 'light']].map(look))
+}
+
 if (what === 'pages') {
   const routes = ['/', ...['scope', 'score', 'scome', 'scorp', 'scoph', 'scora', 'psd', 'pnsd', 'cbsd', 'rsd'].map((c) => `/committees/${c}`), '/exchange/outgoings', '/exchange/join', '/merch', '/gallery', '/events', '/magazine', '/sorting', '/members', '/contact', '/constitution']
   const only = process.argv[3]

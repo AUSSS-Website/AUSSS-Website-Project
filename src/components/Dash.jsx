@@ -16,6 +16,7 @@ import {
   napSpot,
   pickPrompt,
   squeezeSpot,
+  treeSpot,
   pickWaypoint,
   placeBubble,
   rowFor,
@@ -125,7 +126,12 @@ const BED_PROMPTS = [
   { text: 'Off to bed. I will be in the header.' },
   { text: 'Fine, a little nap. Wake me any time.' },
 ]
-// Woken from his nap in the header.
+const TREE_BED_PROMPTS = [
+  { text: 'Nap time. Click me to wake me up.' },
+  { text: 'Off to bed. I will be under the tree.' },
+  { text: 'I am only guarding the presents.' },
+]
+// Woken from his nap.
 const WAKE_PROMPTS = [
   { text: 'I am up! I am up!' },
   { text: 'Was I snoring?' },
@@ -262,13 +268,19 @@ export default function Dash() {
     let shifted = 0
     let drawn = ''
     let lag = 0 // how far behind he has fallen, in CSS pixels down the screen
-    // Sent to bed (the cross over him): on his way to the header, and then
+    // Sent to bed (the cross over him): on his way to the header (or the
+    // Christmas tree, see underTree), and then
     // asleep there ('nap') until someone clicks him.
     let bedward = false
     // In bed, how much smaller than his usual bed size he is, so that he fits
     // the bar on a phone (bedSpot sets it; 1 everywhere else).
     let bedShrink = 1
     let bedFull = 1 // his usual bed scale, before bedShrink
+    // His bed is under the Christmas tree: on the home page, with the holiday
+    // theme on. Asleep there, `pos` is measured from the top of the page.
+    let underTree = false
+    // The theme was switched on this page: his bed may move, and he walks to it.
+    let bedMoves = false
 
     // --- Measuring the page ------------------------------------------------
 
@@ -337,7 +349,7 @@ export default function Dash() {
     // In bed he is drawn small enough to fit the header bar. A change of size
     // keeps his middle where it was.
     function setScale() {
-      const small = bedward || state.name === 'nap'
+      const small = (bedward || state.name === 'nap') && !underTree
       const roaming = viewW() < 768 ? 1 : 1.5
       const before = { w, h }
       const dpr = window.devicePixelRatio || 1
@@ -464,10 +476,53 @@ export default function Dash() {
 
     // --- To bed in the header, and up again --------------------------------
 
+    const tree = () => (holidayActive() ? document.querySelector('.hol-ptree') : null)
+
+    // His bed as the page is now, and him at the size he sleeps in it.
+    function makeBed() {
+      const was = underTree
+      underTree = Boolean(tree())
+      if (was !== underTree) bedShrink = 1
+      setScale()
+      return bedSpot()
+    }
+
+    // From the page back to the screen.
+    function leaveTree() {
+      if (!layer.dataset.tree) return
+      delete layer.dataset.tree
+      pos = { x: pos.x - window.scrollX, y: pos.y - window.scrollY }
+      drawn = ''
+    }
+
+    const onScreen = (p) => p.y + h > 0 && p.y < viewH()
+
+    // The way to his bed. One under a tree that is off the screen is reached by
+    // leaving at the top or the bottom.
+    function legsToBed(spot) {
+      return eightWayLegs(pos, { x: spot.x, y: Math.max(-h, Math.min(spot.y, viewH())) })
+    }
+
+    // Asleep: the tree may come, go or move with the page around it.
+    function keepBed(now) {
+      const art = tree()
+      if (Boolean(art) !== underTree) {
+        const at = layer.dataset.tree ? { x: pos.x, y: pos.y - window.scrollY } : pos
+        const walks = bedMoves && !still.matches && onScreen(at)
+        bedMoves = false
+        if (walks) goToBed(now, true)
+        else lieDown()
+      } else if (art) {
+        const spot = treeSpot(art.getBoundingClientRect(), { w, h })
+        pos = { x: spot.x + window.scrollX, y: spot.y + window.scrollY }
+      }
+    }
+
     // Where in the header bar he sleeps: the first clear stretch past the
     // logo. With no room in the bar (a narrow phone with the cart out), he
     // curls up under its edge below the logo instead, peeking out.
     function bedSpot() {
+      if (underTree) return { ...treeSpot(tree().getBoundingClientRect(), { w, h }), inBar: false }
       const bar = document.querySelector('header nav')
       if (!bar) return { x: 8, y: 8, inBar: false }
       const box = bar.getBoundingClientRect()
@@ -501,9 +556,10 @@ export default function Dash() {
       layer.dataset.high = spot.inBar ? 'true' : 'false'
     }
 
-    // The cross: off he goes to the header and lies down there. With reduced
-    // motion he is there at once.
-    function goToBed(now) {
+    // The cross: off he goes to his bed and lies down there. With reduced
+    // motion he is there at once. `quiet`: his bed has moved, and he says nothing.
+    function goToBed(now, quiet = false) {
+      leaveTree()
       setDashNapping(true)
       hush()
       hideMark()
@@ -512,20 +568,26 @@ export default function Dash() {
       bedward = true
       layer.dataset.bed = 'true'
       sprite.title = 'Wake Dash'
-      setScale()
-      const spot = bedSpot()
-      tuckIn(spot)
+      const spot = makeBed()
+      // Down from the header he stays over it until he is out of it.
+      if (!underTree) tuckIn(spot)
       if (still.matches) return lieDown(spot)
-      const legs = eightWayLegs(pos, spot)
+      const legs = legsToBed(spot)
       route = legs.slice(1)
       walkTo(legs[0])
-      say(BED_PROMPTS, now)
+      if (!quiet) say(underTree ? TREE_BED_PROMPTS : BED_PROMPTS, now)
     }
 
-    function lieDown(spot = bedSpot()) {
+    function lieDown(spot = makeBed()) {
       bedward = false
       route = []
-      pos = { x: spot.x, y: spot.y }
+      if (underTree) {
+        layer.dataset.tree = 'true'
+        pos = { x: spot.x + window.scrollX, y: spot.y + window.scrollY }
+      } else {
+        delete layer.dataset.tree
+        pos = { x: spot.x, y: spot.y }
+      }
       tuckIn(spot)
       // Already asleep (a new page, a resize, a reload), he does not drop
       // off all over again.
@@ -540,7 +602,6 @@ export default function Dash() {
       bedward = true
       layer.dataset.bed = 'true'
       sprite.title = 'Wake Dash'
-      setScale()
       lieDown()
     }
 
@@ -552,6 +613,8 @@ export default function Dash() {
       route = []
       delete layer.dataset.bed
       sprite.title = ''
+      leaveTree()
+      underTree = false
       state = { name: 'idle' }
       bedShrink = 1
       setScale()
@@ -669,7 +732,7 @@ export default function Dash() {
       // Once the scroll events stop, the speed fades, and with it the lag.
       if (now - scrolledAt > 100) scrollV *= Math.exp(-dt / LAG_EASE_MS)
       const scrolling = !still.matches && now - scrolledAt < RUN_HOLD_MS && Math.abs(scrollV) > RUN_MIN
-      // In bed, or on his way there, he is in the header, which does not scroll.
+      // In bed, or on his way there, the page scrolling does not set him running.
       if (scrolling && state.name !== 'run' && state.name !== 'parked' && state.name !== 'nap' && !bedward) {
         const before = state
         setState({ name: 'run', before, row: 'walkDown', flip: false })
@@ -698,7 +761,16 @@ export default function Dash() {
             if (route.length) {
               walkTo(route.shift())
             } else if (bedward) {
-              lieDown()
+              // The page may have scrolled, or the tree come or gone, since he
+              // set out: if he can be seen to be in the wrong place, he goes on.
+              const spot = makeBed()
+              if (onScreen(spot) && Math.hypot(spot.x - pos.x, spot.y - pos.y) > 4 * s) {
+                const legs = legsToBed(spot)
+                route = legs.slice(1)
+                walkTo(legs[0])
+              } else {
+                lieDown(spot)
+              }
             } else if (sent) {
               hideMark()
               setState({ name: 'idle', until: now + SENT_STAYS_MS })
@@ -716,6 +788,8 @@ export default function Dash() {
         if (now >= state.until) walkTo(state.resume)
       } else if (state.name === 'idle') {
         if (now >= state.until && !hovered && !dragging) setOff()
+      } else if (state.name === 'nap') {
+        keepBed(now)
       } else if (state.name === 'sleep') {
         if (now >= state.until) stand(now)
       } else if (state.name === 'move') {
@@ -798,7 +872,7 @@ export default function Dash() {
         }
       }
       // Up from his nap, he stays over the header until he is out of it.
-      if (layer.dataset.high === 'true' && !bedward && state.name !== 'nap' && pos.y >= headerBottom()) {
+      if (layer.dataset.high === 'true' && (!bedward || underTree) && state.name !== 'nap' && pos.y >= headerBottom()) {
         layer.dataset.high = 'false'
       }
       if (bubbleSize) {
@@ -887,6 +961,7 @@ export default function Dash() {
       // Something about the new page soon after he has walked in.
       nextAmbient = performance.now() + between(PAGE_LINE_AFTER_S[0], PAGE_LINE_AFTER_S[1]) * 1000
       pageLineNext = true
+      bedMoves = false
       // In bed he stays in bed: the new page's header may be laid out
       // differently (Back comes and goes), so he finds his spot again once
       // it is drawn.
@@ -1047,7 +1122,10 @@ export default function Dash() {
       sheet.src = next.src
     }
     dress(outfit())
-    const offHoliday = onHolidayChange(() => dress(outfit()))
+    const offHoliday = onHolidayChange(() => {
+      bedMoves = true
+      dress(outfit())
+    })
 
     window.addEventListener('scroll', onScroll, { passive: true })
     const activity = ['pointermove', 'pointerdown', 'keydown', 'wheel', 'touchstart']
