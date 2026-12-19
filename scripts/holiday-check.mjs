@@ -56,6 +56,14 @@ if (what === 'ribbon') {
             })
             .map((el) => el.textContent.trim() || el.getAttribute('aria-label'))
         })
+        // Nor may it cover the hero's first line.
+        const covers = await page.evaluate(() => {
+          const line = document.querySelector('#home > .container-prose > p')?.getBoundingClientRect()
+          const r = document.querySelector('.ribbon-pull__swing').getBoundingClientRect()
+          return line ? Math.round(line.right - r.left) : null
+        })
+        if (covers !== null) console.log(`${name}: the first line ends ${-covers}px before the ribbon`)
+        if (covers > 0) problems.push(`${name}: ribbon covers ${covers}px of the hero's first line`)
         if (hit.length) problems.push(`${name}: ribbon overlaps ${hit.join(', ')}`)
         const over = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
         if (over > 0) problems.push(`${name}: page is ${over}px wider than the screen`)

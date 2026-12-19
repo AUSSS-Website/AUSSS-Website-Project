@@ -130,7 +130,7 @@ export default function Hero() {
       <div className="container-prose relative z-10 py-32 text-center">
         <HeroBadge text={copy.badge} />
 
-        <p className="animate-fade-in mb-6 inline-flex items-center gap-2 rounded-full border border-line/15 bg-veil/5 px-4 py-1.5 text-xs font-medium uppercase tracking-[0.25em] text-soft">
+        <p className="animate-fade-in mb-6 inline-flex max-w-[17rem] items-center gap-2 rounded-full border border-line/15 bg-veil/5 px-4 py-1.5 text-xs font-medium uppercase tracking-[0.25em] text-soft sm:max-w-none">
           <span className="h-1.5 w-1.5 rounded-full bg-medical-light" />
           Ain Shams University · Faculty of Medicine
         </p>

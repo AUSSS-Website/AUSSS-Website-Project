@@ -16,9 +16,9 @@ export default function TreeBand() {
           A tree for {years} years of AUSSS
         </h2>
         <p className="mt-5 text-base leading-relaxed text-soft/75">
-          Among its ornaments are our six standing committees, our four support divisions, the years
-          behind us, and Dash. Hover over them, or tap them, to see which is which. Then tap the
-          star.
+          Among its ornaments are our six standing committees, our four support divisions,
+          IFMSA-Egypt, the years behind us, and Dash. Hover over them, or tap them, to see which is
+          which. Then tap the star.
         </p>
       </div>
     </section>

@@ -38,10 +38,6 @@ html[data-holiday='leaving'] .hol-piece {
   pointer-events: none;
   --hol-delay: 350ms;
 }
-/* The few flakes nearest the lens fall in front of the page, under the bar. */
-.hol-snow--front {
-  z-index: 45;
-}
 /* A page wrapper that paints the page's own colour again would hide the snow:
    the colour is already under it (Layout's root), so it lets go of it here.
    Sunk bands, cards and panels keep their fill, and no snow falls behind text

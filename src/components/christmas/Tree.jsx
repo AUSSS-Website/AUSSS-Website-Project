@@ -41,7 +41,7 @@ const ORNAMENTS = [
   committee('SCORP', 568, 460),
   hang('cane', 196, 600),
   committee('SCOPH', 318, 598),
-  hang('wings', 412, 598),
+  hang('wings', 412, 598, { label: 'IFMSA-Egypt' }),
   committee('SCORA', 506, 598),
   hang('stocking', 632, 598),
   hang('bells', 146, 716),

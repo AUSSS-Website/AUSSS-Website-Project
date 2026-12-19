@@ -2,12 +2,12 @@ import { useEffect, useRef } from 'react'
 import { prefersReducedMotion } from '../../lib/motion.js'
 import { useTheme } from '../../lib/theme.js'
 
-// The snow. Two fixed canvases: one at the very bottom of the page's stacking
-// context (Layout's root), so it falls behind cards, text and buttons, and a
-// sparse one in front of the page for the few flakes nearest the lens: soft
-// discs only, far out of focus, so no sharp shape ever crosses the text.
+// The snow: one fixed canvas at the very bottom of the page's stacking context
+// (Layout's root), so it falls behind cards, text and buttons. Text has no fill
+// behind it, so a bright flake would still show between its letters: each flake
+// fades as it nears a line of text and comes back on the other side.
 //
-// Five depths behind, as a camera would see them: a dust of pinpoints, small
+// Five depths, as a camera would see them: a dust of pinpoints, small
 // soft flakes, then real six-armed crystals that turn as they fall, larger
 // ones nearer, and a few big discs out of focus. Each depth falls, sways and
 // answers the wind at its own rate, and the whole field shifts a little
@@ -22,16 +22,23 @@ import { useTheme } from '../../lib/theme.js'
 // not as grey dots.
 
 // kind: 0 pinpoint, 1 soft dot, 2 crystal, 3 disc out of focus
-const BACK = [
+const LAYERS = [
   { n: 150, kind: 0, r: [1, 2.1], vy: [8, 16], sway: 3, a: [0.7, 1], depth: 0.15 },
   { n: 95, kind: 1, r: [2.4, 4.4], vy: [16, 28], sway: 9, a: [0.7, 1], depth: 0.3 },
   { n: 48, kind: 2, r: [7, 11], vy: [26, 42], sway: 16, a: [0.8, 1], depth: 0.5 },
   { n: 18, kind: 2, r: [12, 17], vy: [42, 60], sway: 22, a: [0.7, 1], depth: 0.75 },
   { n: 12, kind: 3, r: [18, 34], vy: [58, 84], sway: 26, a: [0.2, 0.36], depth: 1 },
 ]
-const FRONT = [
-  { n: 7, kind: 3, r: [24, 44], vy: [70, 100], sway: 30, a: [0.14, 0.26], depth: 1.6 },
-]
+
+// The words the snow keeps clear of, how faint a flake gets behind them, and
+// how far off (px) it starts to fade.
+const WORDS = 'main :is(h1, h2, h3, h4, p, li, dt, dd, blockquote, a, button)'
+const BEHIND = 0.1
+const FADE = 22
+// The words are measured again this often (seconds), or after this much scroll
+// (px); those up to REACH px off the screen are measured too, ready for it.
+const REMEASURE = 0.6
+const REACH = 300
 
 const rnd = (a, b) => a + Math.random() * (b - a)
 const easeOut = (p) => 1 - (1 - p) ** 2
@@ -104,7 +111,7 @@ function stamps(dark) {
   ]
 }
 
-function Field({ front }) {
+export default function SnowCanvas() {
   const ref = useRef(null)
   const theme = useTheme()
   // The fall from the top happens once, not again when the theme of the page
@@ -115,7 +122,6 @@ function Field({ front }) {
     const canvas = ref.current
     const g = canvas.getContext('2d')
     const art = stamps(theme === 'dark')
-    const layers = front ? FRONT : BACK
     let w = 0
     let h = 0
     let flakes = []
@@ -135,8 +141,8 @@ function Field({ front }) {
     const seed = () => {
       const thin = w < 768 ? 0.5 : w < 1280 ? 0.8 : 1
       flakes = []
-      layers.forEach((L) => {
-        const n = Math.max(front ? 2 : 4, Math.round(L.n * thin))
+      LAYERS.forEach((L) => {
+        const n = Math.max(4, Math.round(L.n * thin))
         for (let i = 0; i < n; i++) {
           const set = art[L.kind]
           flakes.push({
@@ -157,8 +163,45 @@ function Field({ front }) {
       })
     }
 
+    // Where the words are, in the page's own coordinates.
+    let words = []
+    let measuredAt = 0
+    let sinceMeasured = Infinity
+    const measure = (scrollY) => {
+      sinceMeasured = 0
+      measuredAt = scrollY
+      words = []
+      const range = document.createRange()
+      document.querySelectorAll(WORDS).forEach((el) => {
+        const box = el.getBoundingClientRect()
+        if (box.width < 2 || box.bottom < -REACH || box.top > h + REACH) return
+        // The words themselves, not the full width of their block.
+        range.selectNodeContents(el)
+        const r = range.getBoundingClientRect()
+        if (r.width < 2) return
+        words.push({ left: r.left, right: r.right, top: r.top + scrollY, bottom: r.bottom + scrollY })
+      })
+    }
+    // How much of a flake shows: all of it in the open, very little behind words.
+    const clear = (x, y, r) => {
+      let near = FADE
+      for (const b of words) {
+        const dx = Math.max(b.left - x, x - b.right, 0)
+        const dy = Math.max(b.top - y, y - b.bottom, 0)
+        if (dx - r >= near || dy - r >= near) continue
+        near = Math.min(near, Math.max(0, Math.hypot(dx, dy) - r))
+        if (near === 0) break
+      }
+      return BEHIND + (1 - BEHIND) * (near / FADE)
+    }
+
     function draw(dt) {
       const scrollY = window.scrollY
+      sinceMeasured += dt
+      // A still frame stays put while the page scrolls over it, so there are no
+      // words to keep clear of: all of it is drawn faint instead.
+      const still = prefersReducedMotion()
+      if (!still && (sinceMeasured > REMEASURE || Math.abs(scrollY - measuredAt) > REACH / 2)) measure(scrollY)
       g.clearRect(0, 0, w, h)
       if (arriving !== null) {
         arriving += dt
@@ -196,7 +239,7 @@ function Field({ front }) {
           y -= (1 - easeOut(p)) * span
           if (y < -pad) continue
         }
-        g.globalAlpha = f.a
+        g.globalAlpha = f.a * (still ? 0.45 : clear(x, y + scrollY, f.r))
         if (f.L.kind === 2) {
           g.setTransform(dpr, 0, 0, dpr, x * dpr, y * dpr)
           g.rotate(f.turn)
@@ -221,6 +264,7 @@ function Field({ front }) {
       canvas.height = Math.round(h * dpr)
       g.setTransform(dpr, 0, 0, dpr, 0, 0)
       if (!sameWidth) seed()
+      sinceMeasured = Infinity
       draw(0)
     }
 
@@ -262,16 +306,7 @@ function Field({ front }) {
       window.removeEventListener('pointermove', onMove)
       document.removeEventListener('visibilitychange', sync)
     }
-  }, [theme, front])
+  }, [theme])
 
-  return <canvas ref={ref} className={`hol-snow hol-piece ${front ? 'hol-snow--front' : ''}`} aria-hidden="true" />
-}
-
-export default function SnowCanvas() {
-  return (
-    <>
-      <Field />
-      <Field front />
-    </>
-  )
+  return <canvas ref={ref} className="hol-snow hol-piece" aria-hidden="true" />
 }
