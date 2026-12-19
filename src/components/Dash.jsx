@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
-import { useHolidayActive } from '../lib/holiday.js'
-import DashHat from './christmas/DashHat.jsx'
+import { holidayActive, onHolidayChange } from '../lib/holiday.js'
+import { DASH_CHRISTMAS } from './christmas/dashChristmasSheet.js'
 import './Dash.css'
 import { DASH_SHEET } from '../lib/dashSheet.js'
 import {
@@ -137,7 +137,10 @@ const PAGE_LINE_AFTER_S = [3, 6]
 const PAGE_LINE_SHARE = 0.6
 const BUBBLE_SHOWS_MS = 4000
 
-const { src, cols, poses, rows, cellW, cellH } = DASH_SHEET
+const { cols, poses, rows, cellW, cellH } = DASH_SHEET
+// What he wears: the winter holiday theme puts him in a hat and jumper, a sheet
+// laid out exactly as the plain one.
+const outfit = () => (holidayActive() ? DASH_CHRISTMAS : DASH_SHEET)
 const ROW = Object.fromEntries(rows.map((name, i) => [name, i]))
 
 // Poses, as columns of a row, and how many a second. The first idle pose is
@@ -171,7 +174,6 @@ const CLICKABLE =
   'a[href],button,input,select,textarea,label,summary,iframe,[role="button"],[role="link"],[role="tab"],[role="switch"],[role="checkbox"]'
 
 export default function Dash() {
-  const holiday = useHolidayActive()
   const navigate = useNavigate()
   const navigateRef = useRef(navigate)
   navigateRef.current = navigate
@@ -206,6 +208,7 @@ export default function Dash() {
     const mark = markRef.current
     const still = window.matchMedia('(prefers-reduced-motion: reduce)')
 
+    let wearing = DASH_SHEET
     let s = 1 // CSS pixels to one drawn pixel
     let w = cellW
     let h = cellH
@@ -598,7 +601,7 @@ export default function Dash() {
     // A print under each foot that comes down in this pose, toes pointing
     // the way he is going.
     function dropPrints(step) {
-      const points = DASH_SHEET.footfalls[state.row]?.[step] || []
+      const points = wearing.footfalls[state.row]?.[step] || []
       const deg = ((Math.atan2(heading.y, heading.x) * 180) / Math.PI + 90).toFixed(0)
       for (const at of feetOnScreen(points, shown(), s, state.flip, cellW)) {
         const paw = document.createElement('span')
@@ -950,12 +953,14 @@ export default function Dash() {
       } else if (state.name === 'paused') {
         state.until = Math.max(state.until, now + PAUSE_MS)
       }
-      if (!still.matches) {
-        hop.classList.remove('is-hopping')
-        void hop.offsetWidth // start the hop again if he is mid-hop
-        hop.classList.add('is-hopping')
-      }
+      startHop()
       if (!woke) say(CLICK_PROMPTS, now)
+    }
+    function startHop() {
+      if (still.matches) return
+      hop.classList.remove('is-hopping')
+      void hop.offsetWidth // start the hop again if he is mid-hop
+      hop.classList.add('is-hopping')
     }
     function onHopEnd() {
       hop.classList.remove('is-hopping')
@@ -965,15 +970,32 @@ export default function Dash() {
     // when it has arrived.
     let gone = false
     let timer = 0
-    const sheet = new Image()
-    sheet.onload = () => {
-      if (gone) return
-      sprite.style.backgroundImage = `url(${src})`
-      layer.dataset.ready = 'true'
-      begin()
-      timer = window.setInterval(check, CHECK_MS)
+    let wanted = null
+    function dress(next) {
+      if (wanted === next) return
+      wanted = next
+      const sheet = new Image()
+      sheet.onload = () => {
+        // Gone, or asked to change again while this one was on its way.
+        if (gone || wanted !== next) return
+        wearing = next
+        sprite.style.backgroundImage = `url(${next.src})`
+        if (timer) {
+          startHop()
+          return
+        }
+        layer.dataset.ready = 'true'
+        begin()
+        timer = window.setInterval(check, CHECK_MS)
+      }
+      // Without his Christmas clothes he still comes, in his own skin.
+      sheet.onerror = () => {
+        if (!gone && wanted === next && next !== DASH_SHEET && !timer) dress(DASH_SHEET)
+      }
+      sheet.src = next.src
     }
-    sheet.src = src
+    dress(outfit())
+    const offHoliday = onHolidayChange(() => dress(outfit()))
 
     window.addEventListener('scroll', onScroll, { passive: true })
     const activity = ['pointermove', 'pointerdown', 'keydown', 'wheel', 'touchstart']
@@ -994,6 +1016,7 @@ export default function Dash() {
 
     return () => {
       gone = true
+      offHoliday()
       cancelAnimationFrame(raf)
       window.clearInterval(timer)
       window.removeEventListener('scroll', onScroll)
@@ -1027,9 +1050,7 @@ export default function Dash() {
       <div ref={markRef} className="dash-mark" data-open="false" />
       <div ref={moverRef} className="dash-mover">
         <div ref={hopRef} className="dash-hop">
-          {/* His winter hat, while the holiday theme is on. React owns the child
-              and the loop owns the sprite's styles; neither touches the other. */}
-          <div ref={spriteRef} className="dash-sprite">{holiday && <DashHat />}</div>
+          <div ref={spriteRef} className="dash-sprite" />
         </div>
         <button
           type="button"

@@ -143,33 +143,46 @@ if (what === 'shell') {
   }
 }
 
-// Dash awake, in each of his poses, with his hat: his loop is not driven here;
-// the row is forced on a still sprite so every pose can be looked at.
-if (what === 'hat') {
-  const page = await open(900, 700, { theme: 'light', holiday: true, scale: 3 })
-  await page.goto(BASE + '/privacy', { waitUntil: 'networkidle' })
-  await page.waitForSelector('.dash-hat')
-  const rows = ['walkDown', 'walkUp', 'walkRight', 'idle', 'sleep', 'blink', 'walkDownRight', 'walkUpRight']
-  await page.evaluate((rows) => {
-    const src = getComputedStyle(document.querySelector('.dash-sprite')).backgroundImage
-    const hat = document.querySelector('.dash-hat').outerHTML
-    const box = document.createElement('div')
-    box.style.cssText = 'position:fixed;inset:0;z-index:999;background:#fff;display:flex;flex-wrap:wrap;gap:10px;padding:20px;--dash-s:2'
-    rows.forEach((row, r) => {
-      for (const flip of [false, true]) {
-        const layer = document.createElement('div')
-        layer.className = 'dash-layer'
-        layer.dataset.row = row
-        layer.style.cssText = 'position:static;opacity:1;overflow:visible;width:184px;height:148px'
-        layer.innerHTML = `<div class="dash-sprite" style="width:184px;height:148px;background-image:${src.replace(/"/g, "'")};background-size:1472px 1184px;background-position:0 ${-r * 148}px;${flip ? 'transform:scaleX(-1)' : ''}">${hat}</div>`
-        box.appendChild(layer)
-      }
-    })
-    document.body.appendChild(box)
-  }, rows)
-  await page.waitForTimeout(700)
-  await page.screenshot({ path: `${OUT}/dash-hat-poses.png`, clip: { x: 0, y: 0, width: 900, height: 700 } })
-  await page.context().close()
+// Dash's Christmas clothes: only fetched once the theme is on, put on and taken
+// off with it, and worn asleep in the bar and walking about.
+if (what === 'dash') {
+  const worn = (page, name) =>
+    page.waitForFunction(
+      (n) => getComputedStyle(document.querySelector('.dash-sprite')).backgroundImage.includes(n),
+      name,
+      { timeout: 15000 },
+    )
+  for (const [w, h] of [[375, 720], [820, 900], [1440, 900]]) {
+    const page = await open(w, h, { theme: w === 820 ? 'dark' : 'light', scale: 2, wake: true })
+    const fetched = []
+    page.on('request', (r) => r.resourceType() === 'image' && fetched.push(r.url()))
+    await page.goto(BASE + '/privacy', { waitUntil: 'networkidle' })
+    await worn(page, 'dash-sprites')
+    if (fetched.some((u) => u.includes('dash-christmas'))) problems.push(`dash ${w}: the Christmas sheet is fetched with the theme off`)
+    await page.locator('.ribbon-pull__btn').focus()
+    await page.keyboard.press('Enter')
+    await worn(page, 'dash-christmas')
+    for (let i = 0; i < 6; i++) {
+      await page.waitForTimeout(700)
+      const b = await page.locator('.dash-sprite').boundingBox()
+      const x = Math.max(0, Math.min(w - 220, b.x - 60))
+      const y = Math.max(0, Math.min(h - 180, b.y - 50))
+      await page.screenshot({ path: `${OUT}/dash-${w}-${i}.png`, clip: { x, y, width: 220, height: 180 } })
+    }
+    await page.locator('.ribbon-pull__btn').focus()
+    await page.keyboard.press('Enter')
+    await worn(page, 'dash-sprites')
+    // With the theme already on, the first picture fetched is the Christmas one.
+    const second = await open(w, h, { holiday: true })
+    const first = []
+    second.on('request', (r) => r.resourceType() === 'image' && r.url().includes('dash-') && first.push(r.url()))
+    await second.goto(BASE + '/privacy', { waitUntil: 'networkidle' })
+    await worn(second, 'dash-christmas')
+    if (first.some((u) => u.includes('dash-sprites'))) problems.push(`dash ${w}: the plain sheet is fetched too`)
+    console.log(`dash ${w}: changes both ways`)
+    await second.context().close()
+    await page.context().close()
+  }
 }
 
 
