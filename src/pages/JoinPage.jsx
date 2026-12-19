@@ -9,6 +9,7 @@ import { WAITLIST_OPEN } from '../data/signupsConfig.js'
 import FAQ from '../components/FAQ.jsx'
 import { useContentBlock } from '../lib/content.js'
 import joinFaqSchema from '../content/schemas/joinFaq.js'
+import Seasonal from '../components/christmas/Seasonal.jsx'
 
 const WHY = [
   {
@@ -78,6 +79,7 @@ export default function JoinPage() {
   return (
     <article className="bg-page">
       <header className="relative overflow-hidden pb-16 pt-32 sm:pt-40">
+        <Seasonal name="sprig" />
         <div
           className="absolute inset-0 opacity-[0.05]"
           style={{

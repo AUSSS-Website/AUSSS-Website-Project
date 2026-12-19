@@ -1,5 +1,7 @@
 import { useEffect, useRef } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
+import { holidayActive, onHolidayChange } from '../lib/holiday.js'
+import { DASH_CHRISTMAS } from './christmas/dashChristmasSheet.js'
 import './Dash.css'
 import { DASH_SHEET } from '../lib/dashSheet.js'
 import {
@@ -7,10 +9,14 @@ import {
   dozesOff,
   eightWayLegs,
   idleFor,
+  moveFor,
+  movePose,
+  pickRest,
   feetOnScreen,
   napSpot,
   pickPrompt,
   squeezeSpot,
+  treeSpot,
   pickWaypoint,
   placeBubble,
   rowFor,
@@ -120,7 +126,12 @@ const BED_PROMPTS = [
   { text: 'Off to bed. I will be in the header.' },
   { text: 'Fine, a little nap. Wake me any time.' },
 ]
-// Woken from his nap in the header.
+const TREE_BED_PROMPTS = [
+  { text: 'Nap time. Click me to wake me up.' },
+  { text: 'Off to bed. I will be under the tree.' },
+  { text: 'I am only guarding the presents.' },
+]
+// Woken from his nap.
 const WAKE_PROMPTS = [
   { text: 'I am up! I am up!' },
   { text: 'Was I snoring?' },
@@ -135,11 +146,15 @@ const PAGE_LINE_AFTER_S = [3, 6]
 const PAGE_LINE_SHARE = 0.6
 const BUBBLE_SHOWS_MS = 4000
 
-const { src, cols, poses, rows, cellW, cellH } = DASH_SHEET
+const { cols, poses, rows, cellW, cellH } = DASH_SHEET
+// What he wears: his scarf, or under the winter holiday theme a hat and jumper, a
+// sheet with the same cell and the same first rows. He sits, plays and jumps only
+// in the scarf: those rows are not drawn in the other clothes.
+const outfit = () => (holidayActive() ? DASH_CHRISTMAS : DASH_SHEET)
 const ROW = Object.fromEntries(rows.map((name, i) => [name, i]))
 
-// Poses, as columns of a row, and how many a second. The first idle pose is
-// left out: it lost the tip of its tail in the drawing.
+// Poses, as columns of a row, and how many a second. The blink row: 1 is eyes
+// open, 2 half shut, 3 shut.
 const WALK_FPS = 14 // eight poses a stride, so a stride a little over half a second
 const IDLE_STEPS = [...Array(18).fill(1), 2, 3, 3, 2]
 const IDLE_FPS = 8
@@ -154,6 +169,9 @@ const BED_HURRY = 3
 // In bed he fills up to this much of the header bar's height.
 const BED_FILL = 0.92
 const SETTLED_MS = 450
+// A jump: how high, and how far forward when there is room, in drawn pixels.
+const JUMP_HIGH = 12
+const JUMP_FAR = 34
 const CHECK_MS = 200
 
 // Pawprints: one where each foot touches the ground (the sprite script
@@ -203,6 +221,7 @@ export default function Dash() {
     const mark = markRef.current
     const still = window.matchMedia('(prefers-reduced-motion: reduce)')
 
+    let wearing = DASH_SHEET
     let s = 1 // CSS pixels to one drawn pixel
     let w = cellW
     let h = cellH
@@ -249,13 +268,19 @@ export default function Dash() {
     let shifted = 0
     let drawn = ''
     let lag = 0 // how far behind he has fallen, in CSS pixels down the screen
-    // Sent to bed (the cross over him): on his way to the header, and then
+    // Sent to bed (the cross over him): on his way to the header (or the
+    // Christmas tree, see underTree), and then
     // asleep there ('nap') until someone clicks him.
     let bedward = false
     // In bed, how much smaller than his usual bed size he is, so that he fits
     // the bar on a phone (bedSpot sets it; 1 everywhere else).
     let bedShrink = 1
     let bedFull = 1 // his usual bed scale, before bedShrink
+    // His bed is under the Christmas tree: on the home page, with the holiday
+    // theme on. Asleep there, `pos` is measured from the top of the page.
+    let underTree = false
+    // The theme was switched on this page: his bed may move, and he walks to it.
+    let bedMoves = false
 
     // --- Measuring the page ------------------------------------------------
 
@@ -324,7 +349,7 @@ export default function Dash() {
     // In bed he is drawn small enough to fit the header bar. A change of size
     // keeps his middle where it was.
     function setScale() {
-      const small = bedward || state.name === 'nap'
+      const small = (bedward || state.name === 'nap') && !underTree
       const roaming = viewW() < 768 ? 1 : 1.5
       const before = { w, h }
       const dpr = window.devicePixelRatio || 1
@@ -344,7 +369,7 @@ export default function Dash() {
       h = cellH * s
       sprite.style.width = `${w}px`
       sprite.style.height = `${h}px`
-      sprite.style.backgroundSize = `${cols * cellW * s}px ${rows.length * cellH * s}px`
+      sprite.style.backgroundSize = `${cols * cellW * s}px ${wearing.rows.length * cellH * s}px`
       layer.style.setProperty('--dash-s', String(s))
       pos = { x: pos.x + (before.w - w) / 2, y: pos.y + (before.h - h) / 2 }
       drawn = ''
@@ -366,9 +391,8 @@ export default function Dash() {
       layer.dataset.row = rows[row]
     }
 
-    // The drawing's first sleeping pose has his eyes half open: it is the
-    // moment he drops off, and after it he sleeps on through the other three,
-    // eyes shut.
+    // The first sleeping pose is the moment he drops off; after it he sleeps on
+    // through the other three.
     function asleepPose() {
       const at = Math.floor(frame * SLEEP_FPS)
       return at < 1 ? 0 : 1 + ((at - 1) % (poses.sleep - 1))
@@ -412,6 +436,28 @@ export default function Dash() {
       setState({ name: 'idle', until: now + idleFor() })
     }
 
+    // At the end of a walk of his own: he stands, or does one of his moves.
+    const canMove = () => wearing.rows.includes('jump') && !still.matches
+    function rest(now) {
+      const what = canMove() ? pickRest() : 'stand'
+      if (what === 'stand') stand(now)
+      else startMove(what, { forward: true })
+    }
+
+    // Sitting, playing or jumping, facing the way he was last going. `resume` is
+    // the walk to take up again after it. A jump goes `forward` only onto a spot
+    // no worse for the reader than the one he is on.
+    function startMove(move, { resume = null, forward = false } = {}) {
+      const flip = heading.x < 0
+      const from = { ...pos }
+      let to = from
+      if (move === 'jump' && forward) {
+        const there = clamp({ x: pos.x + (flip ? -1 : 1) * JUMP_FAR * s, y: pos.y })
+        if (boxHits(there) <= chosenHits) to = there
+      }
+      setState({ name: 'move', move, stay: moveFor(move), flip, from, to, resume })
+    }
+
     // Off to a spot someone dragged out: his middle ends on it.
     function sendTo(x, y, now) {
       const spot = clamp({ x: x - w / 2, y: y - h / 2 })
@@ -430,10 +476,53 @@ export default function Dash() {
 
     // --- To bed in the header, and up again --------------------------------
 
+    const tree = () => (holidayActive() ? document.querySelector('.hol-ptree') : null)
+
+    // His bed as the page is now, and him at the size he sleeps in it.
+    function makeBed() {
+      const was = underTree
+      underTree = Boolean(tree())
+      if (was !== underTree) bedShrink = 1
+      setScale()
+      return bedSpot()
+    }
+
+    // From the page back to the screen.
+    function leaveTree() {
+      if (!layer.dataset.tree) return
+      delete layer.dataset.tree
+      pos = { x: pos.x - window.scrollX, y: pos.y - window.scrollY }
+      drawn = ''
+    }
+
+    const onScreen = (p) => p.y + h > 0 && p.y < viewH()
+
+    // The way to his bed. One under a tree that is off the screen is reached by
+    // leaving at the top or the bottom.
+    function legsToBed(spot) {
+      return eightWayLegs(pos, { x: spot.x, y: Math.max(-h, Math.min(spot.y, viewH())) })
+    }
+
+    // Asleep: the tree may come, go or move with the page around it.
+    function keepBed(now) {
+      const art = tree()
+      if (Boolean(art) !== underTree) {
+        const at = layer.dataset.tree ? { x: pos.x, y: pos.y - window.scrollY } : pos
+        const walks = bedMoves && !still.matches && onScreen(at)
+        bedMoves = false
+        if (walks) goToBed(now, true)
+        else lieDown()
+      } else if (art) {
+        const spot = treeSpot(art.getBoundingClientRect(), { w, h })
+        pos = { x: spot.x + window.scrollX, y: spot.y + window.scrollY }
+      }
+    }
+
     // Where in the header bar he sleeps: the first clear stretch past the
     // logo. With no room in the bar (a narrow phone with the cart out), he
     // curls up under its edge below the logo instead, peeking out.
     function bedSpot() {
+      if (underTree) return { ...treeSpot(tree().getBoundingClientRect(), { w, h }), inBar: false }
       const bar = document.querySelector('header nav')
       if (!bar) return { x: 8, y: 8, inBar: false }
       const box = bar.getBoundingClientRect()
@@ -467,9 +556,10 @@ export default function Dash() {
       layer.dataset.high = spot.inBar ? 'true' : 'false'
     }
 
-    // The cross: off he goes to the header and lies down there. With reduced
-    // motion he is there at once.
-    function goToBed(now) {
+    // The cross: off he goes to his bed and lies down there. With reduced
+    // motion he is there at once. `quiet`: his bed has moved, and he says nothing.
+    function goToBed(now, quiet = false) {
+      leaveTree()
       setDashNapping(true)
       hush()
       hideMark()
@@ -478,20 +568,26 @@ export default function Dash() {
       bedward = true
       layer.dataset.bed = 'true'
       sprite.title = 'Wake Dash'
-      setScale()
-      const spot = bedSpot()
-      tuckIn(spot)
+      const spot = makeBed()
+      // Down from the header he stays over it until he is out of it.
+      if (!underTree) tuckIn(spot)
       if (still.matches) return lieDown(spot)
-      const legs = eightWayLegs(pos, spot)
+      const legs = legsToBed(spot)
       route = legs.slice(1)
       walkTo(legs[0])
-      say(BED_PROMPTS, now)
+      if (!quiet) say(underTree ? TREE_BED_PROMPTS : BED_PROMPTS, now)
     }
 
-    function lieDown(spot = bedSpot()) {
+    function lieDown(spot = makeBed()) {
       bedward = false
       route = []
-      pos = { x: spot.x, y: spot.y }
+      if (underTree) {
+        layer.dataset.tree = 'true'
+        pos = { x: spot.x + window.scrollX, y: spot.y + window.scrollY }
+      } else {
+        delete layer.dataset.tree
+        pos = { x: spot.x, y: spot.y }
+      }
       tuckIn(spot)
       // Already asleep (a new page, a resize, a reload), he does not drop
       // off all over again.
@@ -506,7 +602,6 @@ export default function Dash() {
       bedward = true
       layer.dataset.bed = 'true'
       sprite.title = 'Wake Dash'
-      setScale()
       lieDown()
     }
 
@@ -518,6 +613,8 @@ export default function Dash() {
       route = []
       delete layer.dataset.bed
       sprite.title = ''
+      leaveTree()
+      underTree = false
       state = { name: 'idle' }
       bedShrink = 1
       setScale()
@@ -595,7 +692,7 @@ export default function Dash() {
     // A print under each foot that comes down in this pose, toes pointing
     // the way he is going.
     function dropPrints(step) {
-      const points = DASH_SHEET.footfalls[state.row]?.[step] || []
+      const points = wearing.footfalls[state.row]?.[step] || []
       const deg = ((Math.atan2(heading.y, heading.x) * 180) / Math.PI + 90).toFixed(0)
       for (const at of feetOnScreen(points, shown(), s, state.flip, cellW)) {
         const paw = document.createElement('span')
@@ -625,7 +722,7 @@ export default function Dash() {
         !hovered &&
         !bedward &&
         dozesOff(now - activeAt) &&
-        (state.name === 'idle' || state.name === 'walk' || state.name === 'paused')
+        (state.name === 'idle' || state.name === 'walk' || state.name === 'paused' || state.name === 'move')
       ) {
         setState({ name: 'sleep', until: Infinity })
       }
@@ -635,7 +732,7 @@ export default function Dash() {
       // Once the scroll events stop, the speed fades, and with it the lag.
       if (now - scrolledAt > 100) scrollV *= Math.exp(-dt / LAG_EASE_MS)
       const scrolling = !still.matches && now - scrolledAt < RUN_HOLD_MS && Math.abs(scrollV) > RUN_MIN
-      // In bed, or on his way there, he is in the header, which does not scroll.
+      // In bed, or on his way there, the page scrolling does not set him running.
       if (scrolling && state.name !== 'run' && state.name !== 'parked' && state.name !== 'nap' && !bedward) {
         const before = state
         setState({ name: 'run', before, row: 'walkDown', flip: false })
@@ -645,7 +742,7 @@ export default function Dash() {
         const { before, furthest = 0 } = state
         scrollV = 0
         if (before.name === 'walk') walkTo(before.target)
-        else if (before.name === 'paused') walkTo(before.resume)
+        else if (before.resume) walkTo(before.resume)
         else stand(now)
         if (furthest >= viewH() * LAG_MOST * SLOW_AFTER) say(SLOW_PROMPTS, now)
       }
@@ -664,12 +761,21 @@ export default function Dash() {
             if (route.length) {
               walkTo(route.shift())
             } else if (bedward) {
-              lieDown()
+              // The page may have scrolled, or the tree come or gone, since he
+              // set out: if he can be seen to be in the wrong place, he goes on.
+              const spot = makeBed()
+              if (onScreen(spot) && Math.hypot(spot.x - pos.x, spot.y - pos.y) > 4 * s) {
+                const legs = legsToBed(spot)
+                route = legs.slice(1)
+                walkTo(legs[0])
+              } else {
+                lieDown(spot)
+              }
             } else if (sent) {
               hideMark()
               setState({ name: 'idle', until: now + SENT_STAYS_MS })
             } else {
-              stand(now)
+              rest(now)
             }
           } else {
             heading = { x: dx / far, y: dy / far }
@@ -682,8 +788,22 @@ export default function Dash() {
         if (now >= state.until) walkTo(state.resume)
       } else if (state.name === 'idle') {
         if (now >= state.until && !hovered && !dragging) setOff()
+      } else if (state.name === 'nap') {
+        keepBed(now)
       } else if (state.name === 'sleep') {
         if (now >= state.until) stand(now)
+      } else if (state.name === 'move') {
+        const pose = movePose(state.move, frame, state.stay)
+        // With a mouse on him he stays at it, so the cross can be reached.
+        if (hovered && pose.round) state.stay += dt / 1000
+        pos = { x: state.from.x + (state.to.x - state.from.x) * pose.air, y: state.from.y }
+        if (pose.done) {
+          const { resume } = state
+          if (!resume) stand(now)
+          // His line has a link: he waits by it, as he does out walking.
+          else if (link) setState({ name: 'paused', until: bubbleUntil, resume })
+          else walkTo(resume)
+        }
       }
 
       if (state.name === 'run') {
@@ -719,6 +839,10 @@ export default function Dash() {
           lastStep = step
           dropPrints(step)
         }
+      } else if (state.name === 'move') {
+        const pose = movePose(state.move, frame, state.stay)
+        const up = Math.round(pose.rise * JUMP_HIGH) * s
+        draw(ROW[pose.row], pose.col, state.flip, up ? `translateY(${-up}px)` : '')
       } else if (state.name === 'sleep') {
         draw(ROW.sleep, asleepPose(), false, '')
       } else if (state.name === 'nap') {
@@ -748,7 +872,7 @@ export default function Dash() {
         }
       }
       // Up from his nap, he stays over the header until he is out of it.
-      if (layer.dataset.high === 'true' && !bedward && state.name !== 'nap' && pos.y >= headerBottom()) {
+      if (layer.dataset.high === 'true' && (!bedward || underTree) && state.name !== 'nap' && pos.y >= headerBottom()) {
         layer.dataset.high = 'false'
       }
       if (bubbleSize) {
@@ -770,7 +894,7 @@ export default function Dash() {
       if (!over || sent || dragging || performance.now() - scrolledAt < SETTLED_MS) return
       // Asleep, he stays where he is: the click goes through him anyway, and
       // getting up would wake him while nobody is there.
-      if (state.name === 'idle') {
+      if (state.name === 'idle' || (state.name === 'move' && state.move !== 'jump')) {
         if (boxHits(pos) > chosenHits) setOff()
       } else if (state.name === 'parked') {
         park()
@@ -837,6 +961,7 @@ export default function Dash() {
       // Something about the new page soon after he has walked in.
       nextAmbient = performance.now() + between(PAGE_LINE_AFTER_S[0], PAGE_LINE_AFTER_S[1]) * 1000
       pageLineNext = true
+      bedMoves = false
       // In bed he stays in bed: the new page's header may be laid out
       // differently (Back comes and goes), so he finds his spot again once
       // it is drawn.
@@ -855,6 +980,7 @@ export default function Dash() {
       if (bedward || state.name === 'nap') return lieDown()
       if (state.name === 'parked') return park()
       pos = clamp(pos)
+      if (state.name === 'move') stand(performance.now())
       if (state.name === 'walk') walkTo(clamp(state.target))
       if (state.name === 'paused') state.resume = clamp(state.resume)
       route = route.map(clamp)
@@ -938,8 +1064,13 @@ export default function Dash() {
       }
       const now = performance.now()
       const woke = bedward || state.name === 'nap'
+      // Up and about in his scarf, he jumps for real; otherwise it is the hop.
+      const jumps = !woke && canMove() && ['idle', 'walk', 'paused', 'move'].includes(state.name)
       if (woke) {
         wake(now)
+      } else if (jumps) {
+        // A second click while he is in the air does not start him again.
+        if (state.move !== 'jump') startMove('jump', { resume: state.name === 'walk' ? state.target : state.resume })
       } else if (state.name === 'sleep') {
         stand(now)
       } else if (state.name === 'walk') {
@@ -947,12 +1078,14 @@ export default function Dash() {
       } else if (state.name === 'paused') {
         state.until = Math.max(state.until, now + PAUSE_MS)
       }
-      if (!still.matches) {
-        hop.classList.remove('is-hopping')
-        void hop.offsetWidth // start the hop again if he is mid-hop
-        hop.classList.add('is-hopping')
-      }
+      if (!jumps) startHop()
       if (!woke) say(CLICK_PROMPTS, now)
+    }
+    function startHop() {
+      if (still.matches) return
+      hop.classList.remove('is-hopping')
+      void hop.offsetWidth // start the hop again if he is mid-hop
+      hop.classList.add('is-hopping')
     }
     function onHopEnd() {
       hop.classList.remove('is-hopping')
@@ -962,15 +1095,37 @@ export default function Dash() {
     // when it has arrived.
     let gone = false
     let timer = 0
-    const sheet = new Image()
-    sheet.onload = () => {
-      if (gone) return
-      sprite.style.backgroundImage = `url(${src})`
-      layer.dataset.ready = 'true'
-      begin()
-      timer = window.setInterval(check, CHECK_MS)
+    let wanted = null
+    function dress(next) {
+      if (wanted === next) return
+      wanted = next
+      const sheet = new Image()
+      sheet.onload = () => {
+        // Gone, or asked to change again while this one was on its way.
+        if (gone || wanted !== next) return
+        wearing = next
+        sprite.style.backgroundImage = `url(${next.src})`
+        if (timer) {
+          if (state.name === 'move') stand(performance.now())
+          setScale() // the other sheet has its own number of rows
+          startHop()
+          return
+        }
+        layer.dataset.ready = 'true'
+        begin()
+        timer = window.setInterval(check, CHECK_MS)
+      }
+      // Without his Christmas clothes he still comes, in his own skin.
+      sheet.onerror = () => {
+        if (!gone && wanted === next && next !== DASH_SHEET && !timer) dress(DASH_SHEET)
+      }
+      sheet.src = next.src
     }
-    sheet.src = src
+    dress(outfit())
+    const offHoliday = onHolidayChange(() => {
+      bedMoves = true
+      dress(outfit())
+    })
 
     window.addEventListener('scroll', onScroll, { passive: true })
     const activity = ['pointermove', 'pointerdown', 'keydown', 'wheel', 'touchstart']
@@ -991,6 +1146,7 @@ export default function Dash() {
 
     return () => {
       gone = true
+      offHoliday()
       cancelAnimationFrame(raf)
       window.clearInterval(timer)
       window.removeEventListener('scroll', onScroll)

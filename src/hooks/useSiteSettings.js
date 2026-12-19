@@ -22,6 +22,9 @@ import { publicEmail } from '../data/emailConfig.js'
 //   dashRoams                Dash, the mascot, walking along the bottom of the
 //                            public pages (src/components/DashSlot.jsx); each
 //                            visitor can also hide him for themselves
+//   holidayMode              whether the Christmas theme is offered, and its
+//                            dates (src/lib/holidaySchedule.js); edited at
+//                            /portal/content/holiday by the EB and PNSD
 //
 // Same loading order as the content blocks (src/lib/content.js): what the build
 // baked in, else what this browser saw last, else the defaults; the live answer
@@ -36,6 +39,8 @@ export const SETTING_DEFAULTS = {
   domainEmailsLive: false,
   emailDigestLive: false,
   dashRoams: true,
+  // Off, except on the dev server, where it shows until the setting has a row.
+  holidayMode: { on: Boolean(import.meta.env?.DEV), from: null, until: null },
 }
 
 const CACHE_KEY = 'ausss-site-settings'

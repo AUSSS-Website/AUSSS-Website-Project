@@ -51,7 +51,7 @@ const answerBtnCls = `${outlineBtnCls} ${tallHitCls}`
 // The way back to the list. With typing in the form that is not saved it asks
 // first: the browser's own question (useLeaveWarning) is put for a closed tab
 // or a reload, and never for a link inside the site.
-function BackToList({ ask = false }) {
+export function BackToList({ ask = false }) {
   const navigate = useNavigate()
   if (ask) {
     return (

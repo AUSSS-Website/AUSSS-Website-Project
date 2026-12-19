@@ -1,0 +1,803 @@
+/* The holiday theme's styles (src/components/christmas). All of it hangs from
+   the mark the shell puts on <html> while the theme is on, so none of it
+   applies to the plain site. This file is part of the seasonal chunk. */
+
+html[data-holiday] {
+  /* Warm light: tungsten on the dark theme, a deeper amber on the light one,
+     where a pale glow would be lost on the white page. */
+  --hol-glow: #f5b041;
+}
+html.dark[data-holiday] {
+  --hol-glow: #ffe1a0;
+}
+
+/* Every piece fades in when the ribbon is pulled and out when it is packed
+   away. `--hol-delay` staggers the arrival. */
+.hol-piece {
+  animation: hol-in 700ms cubic-bezier(0.2, 0, 0, 1) both;
+  animation-delay: var(--hol-delay, 0ms);
+  transition: opacity 420ms ease-out;
+}
+html[data-holiday='leaving'] .hol-piece {
+  opacity: 0;
+}
+@keyframes hol-in {
+  from {
+    opacity: 0;
+  }
+}
+
+/* --- Snow, behind the page ------------------------------------------------ */
+
+.hol-snow {
+  position: fixed;
+  inset: 0;
+  z-index: -10;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  --hol-delay: 350ms;
+}
+/* A page wrapper that paints the page's own colour again would hide the snow:
+   the colour is already under it (Layout's root), so it lets go of it here.
+   Sunk bands, cards and panels keep their fill, and no snow falls behind text
+   there. */
+html[data-holiday] main .bg-page {
+  background-color: transparent;
+}
+/* The home hero's backdrop steps behind the snow instead of over it. */
+html[data-holiday] #home > .bg-gradient-to-b {
+  z-index: -20;
+}
+@media (prefers-contrast: more) {
+  .hol-snow {
+    display: none;
+  }
+}
+
+/* The bank the home page's snow ends on (SnowDrift.jsx). */
+.hol-drift {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.hol-drift > canvas {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  max-width: none;
+  image-rendering: pixelated;
+}
+
+/* --- Fairy lights under the bar ------------------------------------------- */
+
+.hol-lights {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  right: 0;
+  height: 58px;
+  margin-top: -1px;
+  /* The last column of pixels may stand a little past the screen's edge. */
+  overflow-x: clip;
+  pointer-events: none;
+  transition: opacity 180ms ease-out, visibility 180ms;
+}
+.hol-lights.is-hidden {
+  opacity: 0;
+  visibility: hidden;
+}
+/* The lights are pixel art, two CSS pixels to a drawn one, and nothing in them
+   takes a click (NavLights.jsx). */
+.hol-px {
+  position: absolute;
+  display: block;
+  background-repeat: no-repeat;
+  image-rendering: pixelated;
+}
+.hol-cord {
+  position: absolute;
+  top: 0;
+  left: 0;
+  max-width: none;
+}
+.hol-cord__dark {
+  fill: #1f5a41;
+}
+.hol-cord__green {
+  fill: #6fbf8b;
+}
+html.dark .hol-cord__dark {
+  fill: #2a6b50;
+}
+html.dark .hol-cord__green {
+  fill: #86d3a2;
+}
+html.dark .hol-day,
+html:not(.dark) .hol-night {
+  display: none;
+}
+.hol-bulb {
+  transform-origin: 50% 2px;
+}
+.hol-glow,
+.hol-bulb__lit {
+  opacity: 0;
+  transition: opacity 180ms ease-out;
+}
+.hol-glow[data-lit='true'],
+.hol-bulb__lit[data-lit='true'] {
+  opacity: 1;
+}
+/* When the ribbon is pulled they come on one after another from the right. */
+.hol-lights[data-stage='starting'] :is(.hol-glow, .hol-bulb__lit) {
+  transition-delay: calc(var(--i) * 45ms);
+}
+
+/* --- Garland along the footer --------------------------------------------- */
+
+.hol-garland {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 104px;
+  pointer-events: none;
+  --hol-delay: 500ms;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hol-piece {
+    animation: none;
+    transition: none;
+  }
+  .hol-glow,
+  .hol-bulb__lit {
+    transition: none !important;
+  }
+}
+
+/* --- The tree on the home page -------------------------------------------- */
+
+.hol-tree {
+  position: relative;
+  width: min(78%, 24rem);
+  flex-shrink: 0;
+  /* Dragging over it should not select the page's text. */
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.hol-tree__tip {
+  position: absolute;
+  z-index: 2;
+  padding: 0.45rem 0.8rem;
+  border-radius: 999px;
+  border: 1px solid rgb(var(--c-line) / 0.14);
+  background: rgb(var(--c-card) / 0.72);
+  -webkit-backdrop-filter: blur(10px) saturate(1.4);
+  backdrop-filter: blur(10px) saturate(1.4);
+  box-shadow: 0 6px 20px rgb(0 0 0 / 0.16);
+  color: rgb(var(--c-ink));
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  line-height: 1.2;
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+  transform: translate(-50%, calc(-100% - 2px));
+  transition: opacity 160ms ease-out, transform 200ms cubic-bezier(0.2, 0, 0, 1);
+}
+.hol-tree__tip[data-open='true'] {
+  opacity: 1;
+  transform: translate(-50%, calc(-100% - 10px));
+}
+@media (prefers-reduced-transparency: reduce) {
+  .hol-tree__tip {
+    background: rgb(var(--c-card));
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hol-tree__tip {
+    transition: none;
+  }
+}
+
+/* --- One accent per page (accents/accents.jsx) ----------------------------- */
+
+.hol-spark {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  border-radius: 50%;
+  pointer-events: none;
+  z-index: 5;
+}
+
+/* A divider of fir under a page's heading, at the foot of its header. */
+.hol-sprig {
+  position: absolute;
+  left: 50%;
+  bottom: 0.6rem;
+  width: 7.75rem;
+  margin-left: -3.875rem;
+  pointer-events: none;
+  --hol-delay: 450ms;
+}
+
+/* Home: sprigs tucked behind the anniversary badge's two ends. */
+.hol-flourish {
+  position: absolute;
+  top: -0.95rem;
+  width: 3.4rem;
+  pointer-events: none;
+  --hol-delay: 500ms;
+}
+.hol-flourish--l {
+  left: -1.5rem;
+  transform: rotate(-14deg);
+}
+.hol-flourish--r {
+  right: -1.5rem;
+  transform: rotate(14deg);
+}
+
+/* Home: candlelight round a card under the pointer. */
+html[data-holiday] #board .reveal > :is(article, a):hover,
+html[data-holiday] #officials a.group:hover,
+html[data-holiday] #officials a.group:focus-visible {
+  box-shadow:
+    0 0 0 1px rgb(245 176 65 / 0.5),
+    0 0 26px -2px rgb(245 176 65 / 0.36),
+    0 18px 44px -18px rgb(245 176 65 / 0.4);
+}
+
+/* Committee pages: the bauble hangs from under the bar, left of the logo on a
+   phone (the link above the logo fills the right) and to the right from there. */
+/* The page stands lower while the lights are up (at the end of this file), so
+   the thread starts that much higher in it, out of sight behind the bar. */
+.hol-hang {
+  position: absolute;
+  top: 2rem;
+  left: 0.5rem;
+  width: 3.4rem;
+  overflow: visible;
+  pointer-events: none;
+  --hol-delay: 400ms;
+}
+.hol-hang__swing {
+  display: block;
+  transform-origin: 50% 0;
+  filter: drop-shadow(1px 4px 4px rgb(0 0 0 / 0.28));
+}
+/* On the dark theme the black baubles (SCOME, CBSD) need a rim of light to be
+   seen at all. */
+html.dark .hol-hang__swing {
+  filter: drop-shadow(0 0 1px rgb(255 255 255 / 0.55)) drop-shadow(0 0 7px rgb(255 240 200 / 0.3));
+}
+.hol-hang__thread {
+  display: block;
+  width: 2px;
+  /* Long on a phone, so the bauble hangs under the page's first link. */
+  height: 7.8rem;
+  margin: 0 auto -2px;
+  background: #b58a32;
+}
+/* Only the bauble itself catches the pointer; the air beside its thread lets
+   clicks through to the page. */
+.hol-hang__art {
+  display: block;
+  width: 100%;
+  pointer-events: auto;
+  cursor: grab;
+}
+@media (min-width: 640px) {
+  .hol-hang {
+    left: auto;
+    right: 13%;
+    width: 5rem;
+  }
+  .hol-hang__thread {
+    height: 4.6rem;
+  }
+}
+/* On the desktop bar the ribbon hangs under "Check membership", so the bauble
+   keeps further left of it. */
+@media (min-width: 1024px) {
+  .hol-hang {
+    top: 4rem;
+    right: 24%;
+  }
+}
+
+/* Exchange pages: the seal, tipped on the paper; it rights itself a little
+   and catches the light under the pointer. */
+.hol-seal {
+  position: absolute;
+  top: 6.9rem;
+  left: 0.75rem;
+  width: 3.6rem;
+  transform: rotate(-12deg);
+  filter: drop-shadow(1px 3px 3px rgb(40 4 12 / 0.35));
+  transition: transform 500ms cubic-bezier(0.2, 1.3, 0.4, 1), filter 300ms ease-out;
+  --hol-delay: 400ms;
+}
+.hol-seal svg {
+  display: block;
+  overflow: visible;
+}
+.hol-seal__shine {
+  opacity: 0.16;
+  transition: opacity 300ms ease-out, transform 500ms ease-out;
+  transform-origin: center;
+}
+@media (min-width: 640px) {
+  .hol-seal {
+    top: 9.5rem;
+    left: auto;
+    right: 11%;
+    width: 6.25rem;
+  }
+}
+.hol-seal {
+  transform: perspective(520px) rotateX(var(--hol-rx, 0deg)) rotateY(var(--hol-ry, 0deg)) rotate(-12deg);
+  transition: transform 220ms ease-out, filter 300ms ease-out;
+}
+@media (hover: hover) {
+  .hol-seal:hover {
+    transform: perspective(520px) rotateX(var(--hol-rx, 0deg)) rotateY(var(--hol-ry, 0deg)) rotate(-6deg) scale(1.05);
+    filter: drop-shadow(calc(var(--hol-ry, 0deg) / -2deg * 1px) 8px 8px rgb(40 4 12 / 0.34));
+  }
+  .hol-seal:hover .hol-seal__shine {
+    opacity: 0.55;
+    transform: rotate(calc(var(--hol-ry, 0deg) * 3));
+  }
+}
+
+/* Merch: satin across the corner of a card's picture. */
+.hol-tag {
+  position: absolute;
+  top: 1.15rem;
+  right: -2.6rem;
+  z-index: 1;
+  width: 9rem;
+  transform: rotate(45deg);
+  padding: 0.3rem 0;
+  background: linear-gradient(180deg, #b02a43 0%, #9b1b30 45%, #6e0d1e 100%);
+  box-shadow: 0 2px 6px rgb(40 4 12 / 0.35);
+  color: #fff3cf;
+  font-size: 0.5625rem;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  line-height: 1;
+  text-align: center;
+  text-transform: uppercase;
+  pointer-events: none;
+}
+.hol-tag::before,
+.hol-tag::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  border-top: 1px dashed rgb(232 200 120 / 0.85);
+}
+.hol-tag::before {
+  top: 2px;
+}
+.hol-tag::after {
+  bottom: 2px;
+}
+
+/* Cart drawer: a sprig after the heading. */
+.hol-cart {
+  position: relative;
+  display: inline-block;
+  width: 2.6rem;
+  margin-left: 0.5rem;
+  vertical-align: -0.2em;
+}
+.hol-cart svg {
+  display: block;
+}
+
+/* Events: a star on the picture of what is still to come. */
+.hol-upstar {
+  position: absolute;
+  top: 0.6rem;
+  right: 0.6rem;
+  width: 1.5rem;
+  height: 1.5rem;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgb(245 176 65 / 0.55) 0%, rgb(245 176 65 / 0.18) 45%, rgb(245 176 65 / 0) 70%);
+  filter: drop-shadow(0 0 4px rgb(245 176 65 / 0.8));
+  pointer-events: none;
+}
+.hol-upstar svg {
+  display: block;
+}
+
+/* Magazine: the bookmark dips when the cover is under the pointer. */
+.hol-bookmark {
+  position: absolute;
+  top: -2px;
+  right: 14%;
+  width: 0.85rem;
+  filter: drop-shadow(0 2px 2px rgb(0 0 0 / 0.3));
+  transition: transform 420ms cubic-bezier(0.2, 1.5, 0.4, 1);
+  pointer-events: none;
+}
+@media (hover: hover) {
+  .hol-cover:hover .hol-bookmark {
+    transform: translateY(5px);
+  }
+}
+
+/* Gallery: a photo pinned to a lit string leans a little under the pointer. */
+html[data-holiday] .hol-pin {
+  transition: transform 420ms cubic-bezier(0.2, 1.3, 0.4, 1), box-shadow 300ms ease-out;
+  border-radius: 0.9rem;
+}
+@media (hover: hover) {
+  html[data-holiday] .hol-pin:hover {
+    z-index: 1;
+    transform: perspective(700px) rotateX(var(--hol-rx, 0deg)) rotateY(var(--hol-ry, 0deg)) translateY(-3px) scale(1.03);
+    transition: transform 160ms ease-out, box-shadow 300ms ease-out;
+    box-shadow:
+      0 0 0 1px rgb(245 176 65 / 0.55),
+      0 0 24px -2px rgb(245 176 65 / 0.4),
+      0 16px 26px -14px rgb(0 0 0 / 0.5);
+  }
+}
+
+/* Sorting quiz: two bands of satin over the result's badge fall away, and the
+   sparks follow (accents.jsx). */
+.hol-unwrap {
+  position: absolute;
+  inset: -8px;
+  z-index: 3;
+  pointer-events: none;
+}
+.hol-unwrap__band {
+  position: absolute;
+  background: linear-gradient(180deg, #b02a43, #9b1b30 45%, #6e0d1e);
+  box-shadow: 0 2px 5px rgb(40 4 12 / 0.35);
+}
+.hol-unwrap__band--h {
+  left: 0;
+  right: 0;
+  top: calc(50% - 9px);
+  height: 18px;
+  transform-origin: 0 50%;
+  animation: hol-unwrap-h 620ms 200ms cubic-bezier(0.6, 0, 0.3, 1) both;
+}
+.hol-unwrap__band--v {
+  top: 0;
+  bottom: 0;
+  left: calc(50% - 9px);
+  width: 18px;
+  background: linear-gradient(90deg, #6e0d1e, #b02a43 45%, #9b1b30);
+  transform-origin: 50% 100%;
+  animation: hol-unwrap-v 620ms 260ms cubic-bezier(0.6, 0, 0.3, 1) both;
+}
+.hol-unwrap__knot {
+  position: absolute;
+  left: calc(50% - 11px);
+  top: calc(50% - 11px);
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+  background: radial-gradient(circle at 35% 30%, #fff3cf, #c9a24d 55%, #8a6a22);
+  animation: hol-unwrap-knot 420ms 120ms cubic-bezier(0.5, 0, 0.8, 0.4) both;
+}
+@keyframes hol-unwrap-h {
+  to {
+    transform: scaleX(0);
+    opacity: 0.4;
+  }
+}
+@keyframes hol-unwrap-v {
+  to {
+    transform: scaleY(0);
+    opacity: 0.4;
+  }
+}
+@keyframes hol-unwrap-knot {
+  to {
+    transform: translateY(46px) rotate(50deg) scale(0.4);
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hol-unwrap {
+    display: none;
+  }
+  .hol-seal,
+  .hol-seal__shine,
+  .hol-bookmark,
+  html[data-holiday] .hol-pin {
+    transition: none;
+  }
+  html[data-holiday] .hol-pin:hover {
+    transform: none;
+  }
+}
+
+/* --- Depth (tilt.js) -------------------------------------------------------
+   Flat drawings turn in perspective towards the pointer, their nearer layers
+   slide further than their far ones, and the highlights on glass move as
+   reflections do. None of it runs with reduced motion: the numbers below are
+   then never set and every piece sits square. */
+
+/* The home page's cards lean under the pointer, on top of their own lift. */
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  html[data-holiday] #board .reveal > :is(article, a):hover,
+  html[data-holiday] #officials a.group:hover {
+    transform: perspective(900px) translateY(-6px) rotateX(var(--hol-rx, 0deg)) rotateY(var(--hol-ry, 0deg));
+    transition-duration: 180ms;
+  }
+}
+
+/* A committee's bauble turns on its thread to face the pointer. */
+.hol-hang {
+  transform: perspective(420px) rotateY(calc(var(--px, 0) * 22deg));
+  transform-origin: 50% 0;
+}
+
+/* The merch tag stands a little off the card. */
+.hol-tag {
+  box-shadow:
+    0 1px 0 rgb(255 255 255 / 0.18) inset,
+    0 -1px 0 rgb(0 0 0 / 0.25) inset,
+    0 4px 8px rgb(40 4 12 / 0.4);
+}
+
+/* The pixel-art tree (Tree.jsx): the drawing, and over it bulbs, ornaments,
+   presents and the star, each placed by a fraction of the drawing's size. */
+.hol-ptree {
+  margin-top: 3.5rem;
+}
+@media (min-width: 1024px) {
+  .hol-ptree {
+    width: min(42%, 30rem);
+  }
+}
+.hol-ptree > img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.hol-ptree :is(.hol-ptree__bulb, .hol-ptree__swing, .hol-ptree__gift, .hol-ptree__star) {
+  background-repeat: no-repeat;
+}
+.hol-ptree__bulb,
+.hol-ptree__hang,
+.hol-ptree__gift,
+.hol-ptree__star {
+  position: absolute;
+}
+.hol-ptree__bulb {
+  transform: translate(-50%, -18%);
+  pointer-events: none;
+}
+.hol-ptree__glow {
+  position: absolute;
+  left: 50%;
+  top: 62%;
+  width: 380%;
+  aspect-ratio: 1;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgb(var(--glow) / 0.78), rgb(var(--glow) / 0.26) 38%, rgb(var(--glow) / 0));
+  mix-blend-mode: screen;
+}
+html:not(.dark) .hol-ptree__glow {
+  mix-blend-mode: normal;
+  background: radial-gradient(closest-side, rgb(var(--glow) / 0.5), rgb(var(--glow) / 0.12) 42%, rgb(var(--glow) / 0));
+}
+.hol-ptree__hang {
+  transform: translateX(-50%);
+  cursor: pointer;
+  /* A double tap opens a page: it must not zoom or select anything. */
+  touch-action: manipulation;
+  -webkit-user-select: none;
+  user-select: none;
+}
+.hol-ptree__swing {
+  display: block;
+  position: relative;
+  transform-origin: 50% 2%;
+}
+.hol-ptree__years {
+  position: absolute;
+  left: 50%;
+  top: 60%;
+  width: 46%;
+  transform: translate(-50%, -50%);
+  fill: #7a4a12;
+}
+.hol-ptree__gift {
+  transform: translate(-50%, -100%);
+  pointer-events: none;
+}
+.hol-ptree__star {
+  transform: translate(-50%, -100%);
+  cursor: pointer;
+  filter: drop-shadow(0 0 10px rgb(255 214 110 / 0.75));
+}
+@media (prefers-contrast: more) {
+  .hol-ptree__glow {
+    display: none;
+  }
+}
+
+/* --- Arrivals ---------------------------------------------------------------
+   Each piece comes in its own way when the ribbon is pulled, over the fade
+   every piece has. The moves are written with translate, scale and rotate on
+   their own, so they add to whatever transform places or tilts the piece and
+   never replace it. Nothing here runs for a reader who asked for less motion. */
+@media (prefers-reduced-motion: no-preference) {
+  /* The string of lights drops from the bar; the footer's garland rises. */
+  .hol-lights {
+    animation-name: hol-drop;
+  }
+  .hol-garland {
+    animation-name: hol-rise;
+  }
+  /* Sprigs grow out from where they are tucked. */
+  .hol-sprig,
+  .hol-flourish {
+    animation-name: hol-grow;
+    animation-duration: 620ms;
+    animation-timing-function: cubic-bezier(0.2, 1.4, 0.4, 1);
+  }
+  /* A committee's bauble and the magazine's bookmark are let down from above. */
+  .hol-hang,
+  .hol-bookmark {
+    animation-name: hol-lower;
+    animation-duration: 900ms;
+    animation-timing-function: cubic-bezier(0.2, 1.2, 0.4, 1);
+  }
+  /* The seal is pressed onto the paper. */
+  .hol-seal {
+    animation-name: hol-stamp;
+    animation-duration: 380ms;
+    animation-timing-function: cubic-bezier(0.5, 0, 0.9, 0.6);
+  }
+  /* The merch tag swings in on its string. */
+  .hol-tag {
+    animation-name: hol-swing-in;
+    animation-duration: 760ms;
+    animation-timing-function: cubic-bezier(0.2, 1.5, 0.4, 1);
+  }
+  /* Small things pop. */
+  .hol-cart,
+  .hol-upstar {
+    animation-name: hol-pop;
+    animation-duration: 520ms;
+    animation-timing-function: cubic-bezier(0.2, 1.6, 0.4, 1);
+  }
+
+  /* The tree waits bare until it is first seen, then stands up and is
+     dressed from the top down: bulbs, ornaments, presents, and the star last. */
+  .hol-ptree:not(.is-in) > :not(.hol-tree__tip) {
+    opacity: 0;
+  }
+  .hol-ptree.is-in > img {
+    animation: hol-rise 700ms cubic-bezier(0.2, 0, 0, 1) both;
+  }
+  .hol-ptree.is-in .hol-ptree__bulb {
+    animation: hol-pop 320ms var(--d, 0ms) steps(4, end) both;
+  }
+  .hol-ptree.is-in .hol-ptree__hang {
+    animation: hol-hang-on 620ms var(--d, 0ms) cubic-bezier(0.2, 1.5, 0.4, 1) both;
+  }
+  .hol-ptree.is-in .hol-ptree__gift {
+    animation: hol-pop 420ms var(--d, 0ms) cubic-bezier(0.2, 1.6, 0.4, 1) both;
+    transform-origin: 50% 100%;
+  }
+  .hol-ptree.is-in .hol-ptree__star {
+    animation: hol-star 760ms 1900ms cubic-bezier(0.2, 1.5, 0.4, 1) both;
+  }
+}
+@keyframes hol-drop {
+  from {
+    opacity: 0;
+    translate: 0 -14px;
+  }
+}
+@keyframes hol-rise {
+  from {
+    opacity: 0;
+    translate: 0 16px;
+  }
+}
+@keyframes hol-grow {
+  from {
+    opacity: 0;
+    scale: 0.4;
+  }
+}
+@keyframes hol-lower {
+  from {
+    opacity: 0;
+    translate: 0 -110%;
+  }
+  30% {
+    opacity: 1;
+  }
+}
+@keyframes hol-stamp {
+  from {
+    opacity: 0;
+    scale: 1.8;
+  }
+}
+@keyframes hol-swing-in {
+  from {
+    opacity: 0;
+    rotate: -26deg;
+    translate: 0 -10px;
+  }
+}
+@keyframes hol-pop {
+  from {
+    opacity: 0;
+    scale: 0;
+  }
+}
+@keyframes hol-hang-on {
+  from {
+    opacity: 0;
+    translate: 0 -40%;
+    rotate: -16deg;
+  }
+}
+@keyframes hol-star {
+  from {
+    opacity: 0;
+    scale: 0;
+    rotate: -180deg;
+  }
+}
+
+/* The string of lights passes behind the banner, which hangs at -1 on the
+   desktop bar (RibbonPull.css). */
+.hol-lights {
+  z-index: -2;
+}
+
+/* The home page's first line starts below the bulbs, which hang over the top
+   of the hero. */
+html[data-holiday='on'] #home > .container-prose {
+  padding-top: 11.75rem;
+}
+@media (min-width: 640px) {
+  html[data-holiday='on'] #home > .container-prose {
+    padding-top: 12rem;
+  }
+}
+@media (min-width: 1024px) {
+  html[data-holiday='on'] #home > .container-prose {
+    padding-top: 12.5rem;
+  }
+}
+/* Every other page moves down a little too, so its first line clears them. */
+html[data-holiday='on'] main:not(:has(#home)) {
+  padding-top: 4rem;
+}
+@media (min-width: 1024px) {
+  html[data-holiday='on'] main:not(:has(#home)) {
+    padding-top: 2rem;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  main:not(:has(#home)) {
+    transition: padding-top 500ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+  #home > .container-prose {
+    transition: padding-top 500ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+}

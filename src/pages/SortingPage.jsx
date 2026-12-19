@@ -13,6 +13,7 @@ import {
   profileFor,
   scoreAnswers,
 } from '../data/sortingQuiz.js'
+import Seasonal from '../components/christmas/Seasonal.jsx'
 
 // "The Sorting", a personality quiz that places students into a committee
 // or support division. Stage machine: intro → quiz → reveal → result.
@@ -395,6 +396,7 @@ function Result({ winner, ranked, answers, onRetake, focusRef }) {
           className="absolute inset-0 animate-pulse-ring rounded-full"
           style={{ background: rgba(winner.color, 0.25) }}
         />
+        <Seasonal name="quizUnwrap" />
         <img
           src={winner.logo}
           alt=""

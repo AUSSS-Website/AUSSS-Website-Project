@@ -23,6 +23,7 @@ import {
 import { markdownToText } from '../lib/markdown.js'
 import { pressCls } from '../lib/motion.js'
 import NotFoundPage from './NotFoundPage.jsx'
+import Seasonal from '../components/christmas/Seasonal.jsx'
 
 // /events (what is coming up), /events/archive (what is over, by term) and
 // /events/<slug> (one event). The events come from the database
@@ -92,6 +93,7 @@ function PageHead({ eyebrow, title, lead, children }) {
         <p className="mx-auto mt-5 max-w-2xl text-base font-normal leading-relaxed text-soft/80 dark:font-light sm:text-lg">{lead}</p>
         {children}
       </div>
+      <Seasonal name="sprig" />
     </header>
   )
 }

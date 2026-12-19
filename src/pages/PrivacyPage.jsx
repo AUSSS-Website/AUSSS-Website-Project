@@ -5,6 +5,7 @@ import { society } from '../data/society.js'
 import { usePublicEmail, useSiteSettings } from '../hooks/useSiteSettings.js'
 import Button from '../components/ui/Button.jsx'
 import { pressCls } from '../lib/motion.js'
+import Seasonal from '../components/christmas/Seasonal.jsx'
 
 // Plain-language privacy policy for ausss-ainshams.org, the members portal and
 // the exchange exam's page.
@@ -157,6 +158,7 @@ export default function PrivacyPage() {
   return (
     <article className="bg-page">
       <header className="relative overflow-hidden pb-10 pt-32 sm:pt-40">
+        <Seasonal name="sprig" />
         <div
           className="absolute inset-0 opacity-[0.05]"
           style={{

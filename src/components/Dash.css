@@ -126,6 +126,15 @@
   cursor: pointer;
 }
 
+/* Asleep under the Christmas tree he is part of the page and scrolls with it:
+   the layer is pinned to the top of the page instead of the screen. */
+.dash-layer[data-tree='true'] {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 0;
+  overflow: visible;
+}
+
 /* A pawprint, the size of his foot: three toes and a pad, in the page's ink,
    fading out. */
 .dash-paws {

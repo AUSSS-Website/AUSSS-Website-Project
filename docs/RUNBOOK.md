@@ -769,7 +769,7 @@ Where the data lives:
 | Officer and member photos | Storage bucket `committee-media`, path `<slug>/<hint>-<timestamp>.jpg`, public | officers of that slug (storage policies) | public URL stored in the page document |
 | Open Calls | `calls` (status `draft`/`open`/`closed`; "expired" is derived: open + deadline before today in Africa/Cairo) | officers via the table (RLS); `notify_email` is never readable by anon | view `open_calls` (live calls, public columns only) |
 | Applications | `applications` (snapshot of call title + committee; `status` new/shortlisted/accepted/declined, `notes`) | inserted only by `rpc/submit_application` (anon; validates, honeypot, 24h dedupe, 20/min cap); officers update status/notes; EB deletes | none |
-| Site settings | `site_settings` (key, jsonb value) | EB at `/portal/admin/settings` | `GET /rest/v1/site_settings` (anon) |
+| Site settings | `site_settings` (key, jsonb value) | EB at `/portal/admin/settings`; `holidayMode` also PNSD's director at `/portal/content/holiday` | `GET /rest/v1/site_settings` (anon) |
 
 The public site reads all of this over plain REST (`src/lib/supabaseRest.js`)
 with the publishable key, caches the last response in `localStorage`, and
@@ -2773,6 +2773,16 @@ on the portal's **Site settings** page (EB only). A missing row means off.
 | `magazineCountersVisible` | Show reads and likes on the magazine | the reads count and a Like button show under each edition (reads are recorded either way) |
 | `domainEmailsLive` | Show the @ausss-ainshams.org addresses | every page shows a role's address on the domain instead of its Gmail inbox (section 19 says when) |
 | `emailDigestLive` | Send the daily email (in the panel "Portal", since 2026-10-13) | everyone with something unread in the portal gets one email a day, unless they turned it off on their profile (section 13) |
+
+**Holiday mode** is the setting `holidayMode`, `{"on", "from", "until"}`, edited as a part
+of Site content at `/portal/content/holiday` (the last card) by the EB and the PNSD Division Director (migration
+`20261219120001_holiday_mode`, test `430-holiday-mode.sql`). The switch offers the Christmas
+theme to visitors (the ribbon and the footer's link; each visitor still chooses); the dates
+are days in Cairo, both included and either optional. The site compares them with today
+(`src/lib/holidaySchedule.js`), so it starts and stops by itself and nothing is scheduled.
+After the last day the switch reads as off. Besides the EB, only PNSD's officers may write
+this one key; every other setting is the EB's. On the dev server it is on until the setting
+has a row.
 
 Each switch saves the moment it is flipped: it moves at once, says "Saving…" and then
 "Saved." under itself for about four seconds, and goes back with the reason under it if the

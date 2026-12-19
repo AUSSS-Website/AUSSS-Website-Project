@@ -119,8 +119,8 @@ export default function PortalLayout() {
   // too; the page then shows that list and nothing else.
   const helpsWithExam = useHelpsWithExam(Boolean(user) && !canSetExam)
   // Site content: the EB edits every part; an officer sees the link when some
-  // part names their committee.
-  const canEditContent = isEB || contentSchemas.some((s) => s.editors.some((slug) => officerOf(slug)))
+  // part names their committee. Holiday mode there is PNSD's.
+  const canEditContent = isEB || officerOf('pnsd') || contentSchemas.some((s) => s.editors.some((slug) => officerOf(slug)))
   const navigate = useNavigate()
   const { pathname } = useLocation()
   const [busy, setBusy] = useState(false)

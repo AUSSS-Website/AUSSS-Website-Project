@@ -166,6 +166,17 @@ export function squeezeSpot({ bar, taken, from = bar.left, size, pad = 6, minW =
   return { x: best.left + pad + (room - w) / 2, y: bar.top + (bar.bottom - bar.top - h) / 2, k }
 }
 
+// Where he sleeps under the Christmas tree: curled up at the back of its red
+// skirt, against the trunk, between it and the presents on the right. `tree` is the drawing's box, `size` his
+// cell's, whose sleeping pose has its middle and its lowest row here:
+const ASLEEP = { mid: 45 / 92, floor: 54 / 74 }
+export function treeSpot(tree, size) {
+  return {
+    x: tree.left + tree.width * 0.605 - size.w * ASLEEP.mid,
+    y: tree.top + tree.height * 0.945 - size.h * ASLEEP.floor,
+  }
+}
+
 // A line from `list`, never the one he said last when there is another.
 export function pickPrompt(list, last, roll = Math.random) {
   if (!list.length) return ''
@@ -194,6 +205,66 @@ export function dozesOff(quietMs) {
 
 // How long he stands between walks, in milliseconds.
 export const idleFor = (roll) => between(2000, 5000, roll)
+
+// What he does when a walk is over: he stands, sits down, plays, or jumps for
+// the fun of it, about as often each.
+export function pickRest(roll = Math.random) {
+  const at = roll()
+  if (at < 0.28) return 'stand'
+  if (at < 0.56) return 'sit'
+  if (at < 0.8) return 'play'
+  return 'jump'
+}
+
+// The three moves, as poses of the sheet's rows and how long each shows, in
+// seconds: getting into it, what goes round while he is at it, and getting out.
+const DOWN = [['sit', 0, 0.2], ['sit', 1, 0.2]]
+const UP = [['sit', 1, 0.2], ['sit', 0, 0.25]]
+const MOVES = {
+  sit: { in: DOWN, round: [['sit', 2, 1.6], ['sit', 3, 0.8]], out: UP },
+  play: { in: DOWN, round: [['play', 0, 0.3], ['play', 1, 0.35], ['play', 2, 0.35], ['play', 3, 0.35]], out: UP },
+  // Crouched, off the ground, in the air, landed.
+  jump: { in: [['jump', 0, 0.22], ['jump', 1, 0.14], ['jump', 2, 0.28], ['jump', 3, 0.22]], round: [], out: [] },
+}
+const lasts = (list) => list.reduce((sum, [, , s]) => sum + s, 0)
+const AIR = { from: 0.22, to: 0.22 + 0.14 + 0.28 }
+
+// How long he keeps at it, in seconds, between getting into it and out.
+export function moveFor(move, roll = Math.random) {
+  if (move === 'sit') return between(4, 9, roll)
+  if (move === 'play') return lasts(MOVES.play.round) * (2 + Math.floor(roll() * 2))
+  return 0
+}
+
+// The pose of a move `t` seconds into it, when he keeps at it for `stay`.
+// `round`: he is at it, so it can be drawn out. `air`: how far through the
+// leap he is (0 to 1) and `rise` how high (0 to 1). `done`: it is over.
+export function movePose(move, t, stay) {
+  const { in: into, round, out } = MOVES[move]
+  const start = lasts(into)
+  const end = start + stay
+  const pick = (list, at) => {
+    let left = at
+    for (const pose of list) {
+      if (left < pose[2]) return pose
+      left -= pose[2]
+    }
+    return list[list.length - 1]
+  }
+  let pose
+  if (t < start || !round.length) pose = pick(into, t)
+  else if (t < end) pose = pick(round, (t - start) % lasts(round))
+  else pose = pick(out, t - end)
+  const air = move === 'jump' ? Math.min(1, Math.max(0, (t - AIR.from) / (AIR.to - AIR.from))) : 0
+  return {
+    row: pose[0],
+    col: pose[1],
+    round: round.length > 0 && t >= start && t < end,
+    air,
+    rise: 4 * air * (1 - air),
+    done: t >= end + lasts(out),
+  }
+}
 
 // While the page scrolls he runs on the spot, the page going by under him:
 // how many poses a second his legs go through for a scroll of `speed` CSS

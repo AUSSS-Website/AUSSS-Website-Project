@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { addToCart, formatEGP } from '../lib/cart.js'
 import { pressCls } from '../lib/motion.js'
+import Seasonal from './christmas/Seasonal.jsx'
 
 // A size or a design to pick. Under a finger it is at least 44px each way (in
 // px, not rem, since the root size shrinks on a 320px phone); under a mouse it
@@ -9,7 +10,7 @@ const choiceCls = `rounded-full border text-xs font-semibold ${pressCls} [@media
 const chosenCls = 'border-medical bg-cta text-on-cta'
 const unchosenCls = 'border-line/15 text-soft/80 hover:border-line/30 hover:text-ink'
 
-export default function ProductCard({ product, onOpenSizeChart }) {
+export default function ProductCard({ product, onOpenSizeChart, featured = false }) {
   const needsSize = product.sizes.length > 1
   const needsDesign = product.designs.length > 0
 
@@ -51,6 +52,7 @@ export default function ProductCard({ product, onOpenSizeChart }) {
     <div className="reveal h-full">
       <article className="group flex h-full flex-col overflow-hidden rounded-2xl border border-line/10 bg-card transition-[transform,border-color] duration-300 ease-out hover:border-medical/40 motion-safe:hover:-translate-y-1">
         <div className="relative aspect-[5/7] w-full overflow-hidden bg-sunk">
+          {featured && <Seasonal name="ribbonTag" />}
           {product.image && (
             <img
               src={product.image}

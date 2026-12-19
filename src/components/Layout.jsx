@@ -6,12 +6,17 @@ import BackButton from './BackButton.jsx'
 import ScrollManager from './ScrollManager.jsx'
 import CartDrawer from './CartDrawer.jsx'
 import DashSlot from './DashSlot.jsx'
+import Seasonal from './christmas/Seasonal.jsx'
 import { useCartDrawerOpen, closeCartDrawer } from '../lib/cart.js'
+import useHolidaySetting from '../hooks/useHolidaySetting.js'
 
 export default function Layout() {
   const cartOpen = useCartDrawerOpen()
+  useHolidaySetting()
   return (
-    <div className="min-h-screen bg-page">
+    // `isolate`: the page is its own stacking context, so the holiday snow can
+    // sit at the very bottom of it, over this colour and under everything else.
+    <div className="isolate min-h-screen bg-page">
       <a href="#main-content" className="skip-link">
         Skip to main content
       </a>
@@ -28,6 +33,7 @@ export default function Layout() {
       <Footer />
       <BackToTop />
       <DashSlot />
+      <Seasonal name="shell" />
       <CartDrawer open={cartOpen} onClose={closeCartDrawer} />
     </div>
   )

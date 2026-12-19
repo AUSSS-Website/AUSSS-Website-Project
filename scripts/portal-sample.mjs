@@ -1044,6 +1044,7 @@ export const ROUTES = [
   '/portal/committees/scope?tab=calls#removed', '/portal/committees/scope?tab=calls&removed=Welcome+week+buddies',
   '/portal/committees/scope?tab=members', '/portal/committees/scope?tab=members#member', '/portal/committees/scope?tab=invites',
   // the gallery's shelf, an album with photos and an archived one; the magazine's shelf and two editions
+  '/portal/content/holiday',
   '/portal/gallery', '/portal/gallery/national-general-assembly-aswan-2026', '/portal/gallery/winter-camp-2026',
   '/portal/magazine', '/portal/magazine/vol-9', '/portal/magazine/vol-8',
   // what the public forms sent in; the stories twice, as the tab opens and then every one of them with a form for the exchange page open

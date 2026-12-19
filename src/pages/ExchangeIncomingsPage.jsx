@@ -18,6 +18,7 @@ import {
   IncomingsTips,
   IncomingsWhy,
 } from '../components/IncomingsSections.jsx'
+import Seasonal from '../components/christmas/Seasonal.jsx'
 
 // /exchange/incomings. The reader is a medical student somewhere else in the
 // world, choosing which local committee to spend an exchange month with. So
@@ -46,6 +47,7 @@ export default function ExchangeIncomingsPage() {
   return (
     <article className="bg-page">
       <header className="relative overflow-hidden pb-14 pt-32 sm:pt-40">
+        <Seasonal name="waxSeal" />
         <div
           className="absolute inset-0 opacity-[0.05]"
           style={{

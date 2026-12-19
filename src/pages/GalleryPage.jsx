@@ -414,7 +414,7 @@ function AlbumView({ album }) {
           {gridPhotos.map((p, gi) => {
             const i = gi + gridOffset
             return (
-              <li key={p.thumb} className="relative">
+              <li key={p.thumb} className="hol-pin relative">
                 <button
                   type="button"
                   onClick={() => setOpenIdx(i)}

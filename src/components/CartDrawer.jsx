@@ -12,6 +12,7 @@ import { useMerchCatalogue } from '../lib/merch.js'
 import useFocusTrap from '../hooks/useFocusTrap.js'
 import { pressCls } from '../lib/motion.js'
 import { lockPageScroll } from './ScrollManager.jsx'
+import Seasonal from './christmas/Seasonal.jsx'
 
 // The cart, a sheet that slides in from the right edge over a dimmed page and
 // leaves the way it came. With reduced motion it does not slide: it fades in
@@ -67,6 +68,7 @@ export default function CartDrawer({ open, onClose }) {
         <div className="flex items-center justify-between border-b border-forest-600/10 py-4 pl-6 pr-5 dark:border-white/10">
           <h2 id="cart-heading" className="heading-serif text-xl text-forest dark:text-white">
             Your cart
+            <Seasonal name="cartFlourish" count={count} open={open} />
             {count > 0 && (
               <span className="ml-2 text-sm font-normal text-soft/60">
                 ({count} item{count === 1 ? '' : 's'})

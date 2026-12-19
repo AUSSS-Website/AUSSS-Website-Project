@@ -10,6 +10,7 @@ import { useMagazineEngagement } from '../hooks/useMagazineEngagement.js'
 import { usePublicEmail } from '../hooks/useSiteSettings.js'
 import GalleryAurora from '../components/GalleryAurora.jsx'
 import { pressCls } from '../lib/motion.js'
+import Seasonal from '../components/christmas/Seasonal.jsx'
 
 // The flipbook pulls in react-pageflip and preloads every page image, so it is
 // lazy-loaded: the page shell paints first and the reader streams in after.
@@ -126,7 +127,8 @@ function IssueView({ issue, issues, onSelect }) {
         />
         <div className="container-prose relative">
           <div className="flex flex-col items-center gap-6 text-center sm:flex-row sm:items-end sm:text-left">
-            <div className="aspect-[1300/1839] w-28 shrink-0 overflow-hidden rounded-xl border border-line/10 bg-card">
+            <div className="hol-cover relative aspect-[1300/1839] w-28 shrink-0 overflow-hidden rounded-xl border border-line/10 bg-card">
+              <Seasonal name="bookmark" />
               <Cover src={heroUrl(issue)} alt={`${issue.title} cover`} label={issue.title} />
             </div>
             <div>

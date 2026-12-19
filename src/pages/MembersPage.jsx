@@ -16,6 +16,7 @@ import {
   isPresidentPosition,
   isHebaIsmail,
 } from '../lib/teamIndex.js'
+import Seasonal from '../components/christmas/Seasonal.jsx'
 
 const MEMBERSHIP_ISSUE_FORM =
   'https://docs.google.com/forms/d/e/1FAIpQLSeU1QhHkuLpJtiUFGbD_Kdbqhzs8GMAuR3x63HMnm4XzeBAYQ/viewform'
@@ -364,6 +365,7 @@ export default function MembersPage() {
   return (
     <article className="bg-page">
       <header className="relative overflow-hidden pb-12 pt-32 sm:pt-40">
+        <Seasonal name="sprig" />
         <div className="container-prose relative text-center">
           <span className="eyebrow justify-center">
             <span className="h-px w-8 bg-medical" />

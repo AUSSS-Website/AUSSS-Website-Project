@@ -93,6 +93,7 @@ const PORTAL = [
 // not offered here as raw JSON, where a hand edit could skip those checks.
 const EDITED_ELSEWHERE = {
   merchPaymentMethods: 'the payment methods, on the Merch page',
+  holidayMode: 'the switch and dates, in Site content',
 }
 
 // How long "Saved." stays under a setting.

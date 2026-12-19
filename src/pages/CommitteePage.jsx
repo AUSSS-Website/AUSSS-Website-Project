@@ -15,6 +15,7 @@ import ApplyModal from '../components/ApplyModal.jsx'
 import { CommitteeEvents } from '../components/EventCard.jsx'
 import { committeeDocuments } from '../data/ifmsaDocuments.js'
 import NotFoundPage from './NotFoundPage.jsx'
+import Seasonal from '../components/christmas/Seasonal.jsx'
 
 // An address that names no committee gets the site's "not found" page. The
 // committee's own page is a component of its own below, so only one of the two
@@ -90,6 +91,7 @@ function CommitteeView({ c }) {
     <article className="bg-page">
       {/* Brand hero. */}
       <header className="relative overflow-hidden pb-20 pt-32 sm:pt-40">
+        <Seasonal name="hangingBauble" abbr={c.abbr} />
         <div
           className="absolute inset-0 opacity-[0.05]"
           style={{

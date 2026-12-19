@@ -4,6 +4,8 @@ import { useContentBlock } from '../lib/content.js'
 import siteContact from '../content/schemas/siteContact.js'
 import { FindUs, SocialIconLinks } from './ContactDetails.jsx'
 import { DashToggle } from './DashSlot.jsx'
+import HolidayToggle from './christmas/HolidayToggle.jsx'
+import Seasonal from './christmas/Seasonal.jsx'
 
 // The aurora pulls in `ogl` (a full WebGL renderer, ~90 KB). It only ever
 // shows on /magazine, so load it lazily instead of in every page's bundle.
@@ -31,6 +33,7 @@ export default function Footer() {
           <GalleryAurora opacityClass="opacity-30 contrast-more:hidden" amplitude={1.1} blend={0.55} />
         </Suspense>
       )}
+      <Seasonal name="footerGarland" />
       <div className="container-prose relative z-10">
         <div className="flex flex-col items-center gap-10 text-center">
           <div className="flex flex-col items-center gap-3">
@@ -76,6 +79,7 @@ export default function Footer() {
             </Link>
             <Link to="/privacy" className={linkCls}>Privacy</Link>
             <DashToggle className={linkCls} />
+            <HolidayToggle className={linkCls} />
           </nav>
         </div>
 

@@ -18,6 +18,7 @@ import {
   OUTGOING_CONTACTS,
   OUTGOINGS_COPY,
 } from '../components/IncomingsSections.jsx'
+import Seasonal from '../components/christmas/Seasonal.jsx'
 
 // /exchange/outgoings. The reader is one of our own students, a medical
 // student at Ain Shams thinking of going abroad on exchange. The page has the
@@ -46,6 +47,7 @@ export default function ExchangeOutgoingsPage() {
   return (
     <article className="bg-page">
       <header className="relative overflow-hidden pb-14 pt-32 sm:pt-40">
+        <Seasonal name="waxSeal" />
         <div
           className="absolute inset-0 opacity-[0.05]"
           style={{

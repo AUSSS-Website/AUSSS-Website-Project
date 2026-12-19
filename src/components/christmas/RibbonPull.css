@@ -1,0 +1,191 @@
+/* The holiday ribbon (RibbonPull.jsx). It hangs from the bar's bottom edge,
+   under the bar's own controls, so it never sits on one: at the far right on
+   a phone, and centred under "Check membership" on the desktop bar (the
+   component sets `right` and `top` there, and the ribbon's top is hidden
+   behind the button). */
+
+.ribbon-pull {
+  --rb-w: 44px; /* the ribbon's width; every other size follows it */
+  position: absolute;
+  top: 100%;
+  right: 0;
+  transition: opacity 180ms ease-out, visibility 180ms;
+}
+.ribbon-pull.is-hidden {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+@media (min-width: 640px) {
+  .ribbon-pull {
+    --rb-w: 72px;
+  }
+}
+@media (min-width: 1024px) {
+  .ribbon-pull {
+    --rb-w: 120px;
+    right: 1rem;
+  }
+}
+
+/* The button is the ribbon's target, never under 44px wide, with the ribbon
+   centred in it and a little room at the screen's edge. Dragging it down must
+   not scroll the page. */
+.ribbon-pull__btn {
+  --pull: 0;
+  position: relative;
+  display: block;
+  width: calc(var(--rb-w) + 12px);
+  height: calc(var(--rb-w) * 2.75);
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: grab;
+  touch-action: none;
+  -webkit-tap-highlight-color: transparent;
+  border-radius: 6px;
+}
+/* Rolled up (the theme is on), only the tab that is left takes clicks. */
+.ribbon-pull__btn[aria-pressed='true'] {
+  height: var(--rb-w);
+}
+.ribbon-pull__btn:active {
+  cursor: grabbing;
+}
+.ribbon-pull__btn:focus-visible {
+  outline: 2px solid #5b8db8;
+  outline-offset: 2px;
+}
+
+.ribbon-pull__swing {
+  position: absolute;
+  top: 0;
+  left: 6px;
+  width: var(--rb-w);
+}
+
+.ribbon-pull__swing {
+  display: block;
+  height: 100%;
+  transform-origin: 50% 0;
+  /* The shadow falls further and softer the further the ribbon is drawn. */
+  filter: drop-shadow(
+    calc(1px + var(--pull) * 0.03px) calc(2px + var(--pull) * 0.09px) calc(2.5px + var(--pull) * 0.07px)
+      rgb(40 4 12 / 0.34)
+  );
+}
+
+/* Only the top is cut off: the length waiting behind the bar. The sway is free to leave the box on the other three sides. */
+.ribbon-pull__clip {
+  display: block;
+  position: absolute;
+  inset: 0;
+  clip-path: inset(4px -60px -600px -60px);
+}
+
+/* 460 units long on a 120-unit width. The top 120 wait behind the bar. */
+.ribbon-pull__ribbon {
+  position: absolute;
+  left: 0;
+  top: calc(var(--rb-w) * -1);
+  width: var(--rb-w);
+  height: calc(var(--rb-w) * 460 / 120);
+  overflow: visible;
+  will-change: transform;
+}
+
+
+/* Past the catch the satin brightens. */
+.ribbon-pull__ribbon {
+  transition: filter 160ms ease-out;
+}
+.ribbon-pull__btn[data-armed='true'] .ribbon-pull__ribbon {
+  filter: brightness(1.14);
+}
+
+/* The hint, to the left of the ribbon: on hover where there is a pointer, and
+   for the keyboard's focus. */
+.ribbon-pull__tip {
+  position: absolute;
+  top: calc(var(--rb-w) * 0.35);
+  right: calc(100% + 6px);
+  padding: 0.4rem 0.7rem;
+  border-radius: 999px;
+  background: rgb(var(--c-ink) / 0.92);
+  color: rgb(var(--c-page));
+  font-size: 0.6875rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  line-height: 1;
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+  transform: translateX(4px);
+  transition: opacity 160ms ease-out, transform 160ms ease-out;
+}
+@media (hover: hover) {
+  .ribbon-pull__btn:hover + .ribbon-pull__tip {
+    opacity: 1;
+    transform: none;
+  }
+}
+.ribbon-pull__btn:focus-visible + .ribbon-pull__tip {
+  opacity: 1;
+  transform: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ribbon-pull__tip {
+    transition: none;
+    transform: none;
+  }
+}
+
+/* The ribbon's own arrival, once, when the page opens: the bar appears and the
+   ribbon unrolls from behind it. `translate` on its own adds to the transform
+   the pull writes. */
+@media (prefers-reduced-motion: no-preference) {
+  .ribbon-pull__ribbon {
+    animation: rb-unroll 950ms 600ms cubic-bezier(0.2, 1.15, 0.4, 1) both;
+  }
+}
+@keyframes rb-unroll {
+  from {
+    translate: 0 -74%;
+  }
+}
+
+/* Hung from behind the membership button: under the bar's controls, over the
+   bar's own background. */
+.ribbon-pull[data-hung] {
+  z-index: -1;
+}
+
+/* On the phone and tablet bar the banner comes out from behind the bar itself:
+   it starts a little above the bar's bottom edge and everything above that
+   edge is cut away, however the banner sways. */
+.ribbon-pull:not([data-hung]) {
+  clip-path: inset(0 -20px -700px -320px);
+}
+.ribbon-pull:not([data-hung]) .ribbon-pull__clip {
+  clip-path: inset(-10px -60px -600px -60px);
+}
+
+/* The word while the banner is down, the snowflake while it is rolled up. */
+.ribbon-pull__word,
+.ribbon-pull__mark {
+  transition: opacity 260ms ease-out;
+}
+.ribbon-pull__mark,
+.ribbon-pull__btn[aria-pressed='true'] .ribbon-pull__word {
+  opacity: 0;
+}
+.ribbon-pull__btn[aria-pressed='true'] .ribbon-pull__mark {
+  opacity: 1;
+}
+@media (prefers-reduced-motion: reduce) {
+  .ribbon-pull__word,
+  .ribbon-pull__mark {
+    transition: none;
+  }
+}

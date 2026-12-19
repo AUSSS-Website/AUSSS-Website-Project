@@ -8,6 +8,8 @@ import { useOrderSectionInView } from '../lib/orderSectionView.js'
 import { committees, slugFor } from '../data/society.js'
 import { pressCls } from '../lib/motion.js'
 import { lockPageScroll } from './ScrollManager.jsx'
+import RibbonPull from './christmas/RibbonPull.jsx'
+import Seasonal from './christmas/Seasonal.jsx'
 
 // `to` may be a route ("/ifmsa") or a home-section hash ("/#about").
 // A `groups` array turns the item into a menu instead of a link, its links in
@@ -332,7 +334,9 @@ export default function Navbar() {
         }
       }}
       className={`fixed inset-x-0 top-0 z-50 border-b transition-colors duration-300 ${
-        solid ? 'border-line/10 bg-page' : 'border-transparent bg-transparent'
+        // The phone and tablet bar always has the page's colour behind it; only
+        // the desktop bar is clear over the top of the home page.
+        solid ? 'border-line/10 bg-page' : 'border-transparent bg-transparent max-lg:border-line/10 max-lg:bg-page'
       }`}
     >
       <nav
@@ -437,11 +441,14 @@ export default function Navbar() {
                 read as the way in to the portal, which is a different page. */}
             <NavLink
               to="/members"
+              data-ribbon-anchor=""
               className={({ isActive }) =>
                 `block whitespace-nowrap rounded-full px-5 py-2 text-sm font-semibold min-[1920px]:px-6 min-[1920px]:py-2.5 min-[1920px]:text-base ${PILL_TAP} ${pressCls} ${
+                  // A thin line just inside the pill's edge, drawn as a shadow so
+                  // it adds nothing to the pill's size and leaves the ring free.
                   solid
-                    ? 'bg-leaf text-white hover:bg-leaf-hover dark:bg-forest-600 dark:text-silver-light dark:hover:bg-forest-500'
-                    : 'bg-leaf text-white hover:bg-leaf-hover dark:bg-white dark:text-forest dark:hover:bg-silver-light'
+                    ? 'bg-leaf text-white shadow-[inset_0_0_0_1px_rgb(255_255_255/0.7)] hover:bg-leaf-hover dark:bg-forest-600 dark:text-silver-light dark:shadow-[inset_0_0_0_1px_rgb(255_255_255/0.35)] dark:hover:bg-forest-500'
+                    : 'bg-leaf text-white shadow-[inset_0_0_0_1px_rgb(255_255_255/0.7)] hover:bg-leaf-hover dark:bg-white dark:text-forest dark:shadow-[inset_0_0_0_1px_rgb(6_44_30/0.35)] dark:hover:bg-silver-light'
                 } ${isActive ? PILL_HERE : ''}`
               }
             >
@@ -477,6 +484,13 @@ export default function Navbar() {
         </button>
         </div>
       </nav>
+
+      {/* The holiday ribbon hangs from the bar's bottom edge. It is outside the
+          nav on purpose: Dash takes every control inside the nav as a place he
+          cannot lie. The open mobile menu drops from the same edge, so the
+          ribbon steps aside for it. */}
+      <Seasonal name="navLights" hidden={open} />
+      <RibbonPull hidden={open} />
 
       {/* Mobile menu. It hangs under the bar and opens with a short fade and
           an 8px drop from it (opacity and transform only, so nothing is laid

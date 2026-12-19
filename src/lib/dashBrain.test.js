@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { DASH_SHEET } from './dashSheet.js'
-import { crispScale, dozesOff, eightWayLegs, feetOnScreen, napSpot, pickPrompt, pickWaypoint, placeBubble, rowFor, runRate, squeezeSpot } from './dashBrain.js'
+import { DASH_CHRISTMAS } from '../components/christmas/dashChristmasSheet.js'
+import { crispScale, dozesOff, eightWayLegs, feetOnScreen, movePose, moveFor, napSpot, pickRest, pickPrompt, pickWaypoint, placeBubble, rowFor, runRate, squeezeSpot, treeSpot } from './dashBrain.js'
 
 // A dice that gives the same numbers every time.
 function dice(seed = 1) {
@@ -22,9 +23,14 @@ describe('the sheet', () => {
   })
 
   it('has every row the component plays', () => {
-    for (const row of ['walkDown', 'walkUp', 'walkRight', 'walkDownRight', 'walkUpRight', 'idle', 'blink', 'sleep']) {
+    for (const row of ['walkDown', 'walkUp', 'walkRight', 'walkDownRight', 'walkUpRight', 'idle', 'blink', 'sleep', 'sit', 'play', 'jump']) {
       expect(DASH_SHEET.rows).toContain(row)
     }
+  })
+
+  it('has the Christmas rows in the same places', () => {
+    expect(DASH_CHRISTMAS.rows).toEqual(DASH_SHEET.rows.slice(0, DASH_CHRISTMAS.rows.length))
+    expect(Object.keys(DASH_CHRISTMAS.footfalls)).toEqual(Object.keys(DASH_SHEET.footfalls))
   })
 })
 
@@ -45,6 +51,54 @@ describe('rowFor', () => {
       const { row } = rowFor(Math.cos((a * Math.PI) / 180), Math.sin((a * Math.PI) / 180))
       expect(DASH_SHEET.rows).toContain(row)
       expect(DASH_SHEET.footfalls[row]).toHaveLength(DASH_SHEET.poses[row])
+    }
+  })
+})
+
+describe('his moves', () => {
+  it('rests every way there is', () => {
+    const roll = dice(3)
+    const seen = new Set(Array.from({ length: 200 }, () => pickRest(roll)))
+    expect([...seen].sort()).toEqual(['jump', 'play', 'sit', 'stand'])
+  })
+
+  it('plays only poses the sheet has, and always comes to an end', () => {
+    for (const move of ['sit', 'play', 'jump']) {
+      const stay = moveFor(move, dice(2))
+      let t = 0
+      for (; t < 30; t += 0.05) {
+        const pose = movePose(move, t, stay)
+        expect(pose.col).toBeLessThan(DASH_SHEET.poses[pose.row])
+        if (pose.done) break
+      }
+      expect(t).toBeLessThan(12)
+      expect(t).toBeGreaterThan(stay)
+    }
+  })
+
+  it('gets down before it sits and up again after', () => {
+    expect(movePose('sit', 0, 5)).toMatchObject({ row: 'sit', col: 0, round: false })
+    expect(movePose('sit', 2, 5)).toMatchObject({ row: 'sit', round: true })
+    expect(movePose('sit', 5.8, 5)).toMatchObject({ row: 'sit', col: 0, round: false, done: false })
+    expect(movePose('sit', 6, 5).done).toBe(true)
+  })
+
+  it('leaves the ground in a jump and lands again', () => {
+    expect(movePose('jump', 0.1, 0)).toMatchObject({ col: 0, rise: 0 })
+    expect(movePose('jump', 0.43, 0).rise).toBeGreaterThan(0.9)
+    expect(movePose('jump', 0.7, 0)).toMatchObject({ col: 3, air: 1, rise: 0 })
+  })
+})
+
+describe('treeSpot', () => {
+  it('lies on the skirt, right of the trunk, at any size of tree', () => {
+    for (const tree of [{ left: 60, top: 100, width: 246, height: 380 }, { left: 200, top: -900, width: 480, height: 740 }]) {
+      const spot = treeSpot(tree, size)
+      expect(spot.x).toBeGreaterThan(tree.left)
+      expect(spot.x + size.w * (45 / 92)).toBeGreaterThan(tree.left + tree.width * 0.55)
+      expect(spot.x + size.w).toBeLessThan(tree.left + tree.width)
+      expect(spot.y).toBeGreaterThan(tree.top + tree.height * 0.6)
+      expect(spot.y + size.h * (54 / 74)).toBeLessThan(tree.top + tree.height)
     }
   })
 })

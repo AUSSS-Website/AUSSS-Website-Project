@@ -27,6 +27,7 @@ import GalleryEditorPage from './pages/gallery/GalleryPage.jsx'
 import AlbumEditorPage from './pages/gallery/AlbumEditorPage.jsx'
 import MagazineEditorPage from './pages/magazine/MagazinePage.jsx'
 import IssueEditorPage from './pages/magazine/IssueEditorPage.jsx'
+import HolidayPage from './pages/content/HolidayPage.jsx'
 import MerchEditorPage from './pages/merch/MerchPage.jsx'
 import ProductEditorPage from './pages/merch/ProductEditorPage.jsx'
 import SubmissionsPage from './pages/submissions/SubmissionsPage.jsx'
@@ -112,6 +113,8 @@ export default function PortalRoot() {
             {/* Site content: the EB, and officers for the parts that name their
                 committee. The database returns only the blocks a person may edit. */}
             <Route path="content" element={<ContentPage />} />
+            {/* Holiday mode: PNSD officers and the EB (the page checks officerOf('pnsd')). */}
+            <Route path="content/holiday" element={<HolidayPage />} />
             <Route path="content/:key" element={<ContentEditorPage />} />
             {/* The audit log: the webmaster (the page says so to anyone else, and
                 the database returns them no rows). */}

@@ -1,12 +1,14 @@
 import { lazy, Suspense, useEffect, useState } from 'react'
 import { useSiteSettings } from '../hooks/useSiteSettings.js'
 import { setDashHidden, useDashHidden } from '../lib/dash.js'
+import { holidayActive } from '../lib/holiday.js'
 import sheetUrl from '../assets/mascot/dash-sprites.png'
+import christmasUrl from '../assets/christmas/dash-christmas.png'
 
 // Dash's place in the public layout. He is not part of the page that is
 // pre-rendered or of the first bundle: right after the page has drawn, his
 // code and his picture are fetched side by side (both small: about 10 KB of
-// script and 83 KB of picture), and he shows once both are in and the picture
+// script and 91 KB of picture), and he shows once both are in and the picture
 // is decoded, so his first frame never waits on either.
 //
 // He shows unless the Executive Board has switched him off for everyone
@@ -18,7 +20,7 @@ function loadDash() {
     import('./Dash.jsx'),
     new Promise((resolve) => {
       const sheet = new Image()
-      sheet.src = sheetUrl
+      sheet.src = holidayActive() ? christmasUrl : sheetUrl
       // A failed decode is no reason to hold him back: Dash.jsx loads the
       // sheet again and shows him when it arrives.
       sheet.decode().then(resolve, resolve)

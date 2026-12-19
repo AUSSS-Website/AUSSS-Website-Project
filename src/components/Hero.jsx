@@ -6,6 +6,7 @@ import Markdown from './Markdown.jsx'
 import { useMemberCount } from '../hooks/useMemberCount.js'
 import { useContentBlock } from '../lib/content.js'
 import homePage from '../content/schemas/homePage.js'
+import Seasonal from './christmas/Seasonal.jsx'
 
 // Two taps or clicks on the logo this close together, in time (ms) and in
 // place (px), count as a double click. Counted by hand because phones do not
@@ -18,9 +19,10 @@ const DOUBLE_PX = 30
 export function HeroBadge({ text }) {
   if (!text) return null
   return (
-    <p className="animate-fade-in mb-4 inline-flex items-center gap-2 rounded-full border border-medical/40 bg-medical/10 px-4 py-1.5 text-xs font-semibold uppercase tracking-[0.22em] text-accent">
+    <p className="animate-fade-in relative mb-4 inline-flex items-center gap-2 rounded-full border border-medical/40 bg-medical/10 px-4 py-1.5 text-xs font-semibold uppercase tracking-[0.22em] text-accent">
       <span aria-hidden="true">✦</span>
       {text}
+      <Seasonal name="heroFlourish" />
     </p>
   )
 }
@@ -128,7 +130,7 @@ export default function Hero() {
       <div className="container-prose relative z-10 py-32 text-center">
         <HeroBadge text={copy.badge} />
 
-        <p className="animate-fade-in mb-6 inline-flex items-center gap-2 rounded-full border border-line/15 bg-veil/5 px-4 py-1.5 text-xs font-medium uppercase tracking-[0.25em] text-soft">
+        <p className="animate-fade-in mb-6 inline-flex max-w-[17rem] items-center gap-2 rounded-full border border-line/15 bg-veil/5 px-4 py-1.5 text-xs font-medium uppercase tracking-[0.25em] text-soft sm:max-w-none">
           <span className="h-1.5 w-1.5 rounded-full bg-medical-light" />
           Ain Shams University · Faculty of Medicine
         </p>
