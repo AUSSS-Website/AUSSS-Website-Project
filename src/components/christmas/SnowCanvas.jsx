@@ -4,9 +4,10 @@ import { useTheme } from '../../lib/theme.js'
 import { arrive, ground } from './drift.js'
 
 // The snow: one fixed canvas at the very bottom of the page's stacking context
-// (Layout's root), so it falls behind cards, text and buttons. Text has no fill
-// behind it, so a bright flake would still show between its letters: each flake
-// fades as it nears a line of text and comes back on the other side.
+// (Layout's root), so it falls behind cards, text and buttons. It is a background
+// and nothing else: it does not know what is on the page or how far it is
+// scrolled. The words keep themselves readable, with a halo in the page's colour
+// (holiday.css).
 //
 // Five depths, as a camera would see them: a dust of pinpoints, small
 // soft flakes, then real six-armed crystals that turn as they fall, larger
@@ -34,16 +35,9 @@ const LAYERS = [
   { n: 12, kind: 3, r: [18, 34], vy: [58, 84], sway: 26, a: [0.2, 0.36], depth: 1 },
 ]
 
-// The words the snow keeps clear of (the last three are the small labels in
-// capitals and the figures that stand over one), how faint a flake gets behind them, and
-// how far off (px) it starts to fade.
-const WORDS = 'main :is(h1, h2, h3, h4, p, li, dt, dd, blockquote, a, button, .eyebrow, .uppercase, :has(+ .uppercase))'
-const BEHIND = 0.1
-const FADE = 22
-// The words are measured again this often (seconds), or after this much scroll
-// (px); those up to REACH px off the screen are measured too, ready for it.
-const REMEASURE = 0.6
-const REACH = 300
+// White crystals on the dark page are as bright as its text, so they are held
+// back there.
+const DIM_ON_DARK = 0.6
 
 const rnd = (a, b) => a + Math.random() * (b - a)
 // How far above the screen the first fall starts (px): past the largest flake.
@@ -156,10 +150,9 @@ export default function SnowCanvas({ arrived }) {
             // How far it still has to come down to its place, and how fast.
             owed: fromAbove ? h + FROM_ABOVE : 0,
             hurry: rnd(55, 90),
-            shows: null, // how much of it shows now (see clear)
             r: rnd(...L.r),
             vy: rnd(...L.vy),
-            a: rnd(...L.a),
+            a: rnd(...L.a) * (theme === 'dark' && L.kind === 2 ? DIM_ON_DARK : 1),
             sway: rnd(0.4, 1) * L.sway,
             phase: rnd(0, Math.PI * 2),
             rate: rnd(0.3, 0.9),
@@ -169,38 +162,6 @@ export default function SnowCanvas({ arrived }) {
         }
       })
       fromAbove = false
-    }
-
-    // Where the words are, in the page's own coordinates.
-    let words = []
-    let measuredAt = 0
-    let sinceMeasured = Infinity
-    const measure = (scrollY) => {
-      sinceMeasured = 0
-      measuredAt = scrollY
-      words = []
-      const range = document.createRange()
-      document.querySelectorAll(WORDS).forEach((el) => {
-        const box = el.getBoundingClientRect()
-        if (box.width < 2 || box.bottom < -REACH || box.top > h + REACH) return
-        // The words themselves, not the full width of their block.
-        range.selectNodeContents(el)
-        const r = range.getBoundingClientRect()
-        if (r.width < 2) return
-        words.push({ left: r.left, right: r.right, top: r.top + scrollY, bottom: r.bottom + scrollY })
-      })
-    }
-    // How much of a flake shows: all of it in the open, very little behind words.
-    const clear = (x, y, r) => {
-      let near = FADE
-      for (const b of words) {
-        const dx = Math.max(b.left - x, x - b.right, 0)
-        const dy = Math.max(b.top - y, y - b.bottom, 0)
-        if (dx - r >= near || dy - r >= near) continue
-        near = Math.min(near, Math.max(0, Math.hypot(dx, dy) - r))
-        if (near === 0) break
-      }
-      return BEHIND + (1 - BEHIND) * (near / FADE)
     }
 
     // Where the bank's foot is on the screen, or Infinity on a page without one.
@@ -214,11 +175,8 @@ export default function SnowCanvas({ arrived }) {
       // them.
       const lands = dt > 0 && scrollY === scrollWas && floor < h + 100 && floor > 0
       scrollWas = scrollY
-      sinceMeasured += dt
-      // A still frame stays put while the page scrolls over it, so there are no
-      // words to keep clear of: all of it is drawn faint instead.
+      // A still frame is drawn faint.
       const still = prefersReducedMotion()
-      if (!still && (sinceMeasured > REMEASURE || Math.abs(scrollY - measuredAt) > REACH / 2)) measure(scrollY)
       g.clearRect(0, 0, w, h)
       wind += (windAim - wind) * Math.min(1, dt * 1.5)
       windAim *= Math.max(0, 1 - dt * 0.8)
@@ -248,10 +206,7 @@ export default function SnowCanvas({ arrived }) {
           if (lands && low && f.low === false && f.L.kind !== 3) ground.now.land(x, f.r)
           f.low = low
         }
-        // It fades and comes back gently, also when a scroll brings words to it.
-        const shows = still ? 0.45 : clear(x, y + scrollY, f.r)
-        f.shows = f.shows === null || !dt ? shows : f.shows + (shows - f.shows) * Math.min(1, dt * 7)
-        g.globalAlpha = f.a * f.shows
+        g.globalAlpha = still ? f.a * 0.45 : f.a
         if (f.L.kind === 2) {
           g.setTransform(dpr, 0, 0, dpr, x * dpr, y * dpr)
           g.rotate(f.turn)
@@ -279,7 +234,6 @@ export default function SnowCanvas({ arrived }) {
       canvas.height = Math.round(h * dpr)
       g.setTransform(dpr, 0, 0, dpr, 0, 0)
       if (!sameWidth) seed()
-      sinceMeasured = Infinity
       draw(0)
     }
 

@@ -60,6 +60,28 @@ html[data-holiday] #home > .bg-gradient-to-b {
   }
 }
 
+/* The snow falls behind the words without minding them, so they mind it: a halo
+   in the page's colour, invisible on the page itself, dims a flake close to a
+   letter. What has a fill of its own has no snow behind it. */
+html:has(.hol-snow) main {
+  --hol-halo: rgb(var(--c-page));
+}
+html.dark:has(.hol-snow) main #home {
+  --hol-halo: #000;
+}
+html:has(.hol-snow) main,
+html:has(.hol-snow) main #home {
+  text-shadow:
+    0 0 2px var(--hol-halo),
+    0 0 4px var(--hol-halo),
+    0 0 7px var(--hol-halo),
+    0 0 7px var(--hol-halo),
+    0 0 14px var(--hol-halo);
+}
+html:has(.hol-snow) main :is(button, a[class*='bg-'], [class*='btn'], article) {
+  text-shadow: none;
+}
+
 /* The bank the home page's snow piles up on (SnowDrift.jsx). */
 .hol-drift {
   position: absolute;

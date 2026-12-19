@@ -544,6 +544,73 @@ if (what === 'arrive') {
   await Promise.all([[375, 720, 'light'], [820, 1100, 'dark'], [1440, 900, 'light']].map(look))
 }
 
+// Scrolling changes nothing about the snow: no flake moves with the page or
+// fades for the words going by, then or at rest. The hero's stars, which do
+// scroll, are away.
+if (what === 'scroll') {
+  const look = async ([w, h, theme]) => {
+    const page = await open(w, h, { theme, holiday: true })
+    await page.addInitScript(() => {
+      globalThis.frames = []
+      const P = CanvasRenderingContext2D.prototype
+      const { drawImage, clearRect } = P
+      const snow = (g) => g.canvas.classList.contains('hol-snow')
+      P.clearRect = function (...a) {
+        if (snow(this)) frames.push({ page: scrollY, top: this.canvas.getBoundingClientRect().top, flakes: [] })
+        return clearRect.apply(this, a)
+      }
+      P.drawImage = function (img, x, y, fw, fh) {
+        const m = this.getTransform()
+        if (snow(this)) frames.at(-1)?.flakes.push([m.f / Math.hypot(m.a, m.b) + (m.b ? 0 : y + fh / 2), this.globalAlpha])
+        return drawImage.apply(this, arguments)
+      }
+    })
+    await page.goto(BASE + '/', { waitUntil: 'networkidle' })
+    await page.waitForSelector('.hol-snow')
+    await page.waitForTimeout(14000) // the first fall is over
+    const stars = await page.evaluate(() => {
+      const c = document.querySelector('#home canvas')
+      return c.getContext('2d').getImageData(0, 0, c.width, c.height).data.some((v) => v)
+    })
+    if (stars) problems.push(`scroll ${w}: the hero's stars are still out`)
+    await page.mouse.move(w / 2, h / 2)
+    await page.waitForTimeout(2000)
+    await page.evaluate(() => { frames.length = 0 })
+    for (let i = 0; i < 40; i++) {
+      await page.mouse.wheel(0, 60)
+      await page.waitForTimeout(40)
+    }
+    const seen = await page.evaluate(() => {
+      let faded = 0
+      let moved = 0
+      let scrolled = 0
+      for (let i = 1; i < frames.length; i++) {
+        const [a, b] = [frames[i - 1], frames[i]]
+        if (a.page === b.page) continue
+        scrolled++
+        if (Math.abs(b.top) > 0.5) moved++
+        if (a.flakes.length !== b.flakes.length) continue
+        b.flakes.forEach(([y, alpha], k) => {
+          if (Math.abs(alpha - a.flakes[k][1]) > 0.001) faded++
+          const fell = y - a.flakes[k][0]
+          if ((fell < -1 || fell > 8) && Math.abs(fell) < innerHeight / 2) moved++
+        })
+      }
+      return { faded, moved, scrolled, page: Math.round(scrollY) }
+    })
+    console.log(`scroll ${w}: ${seen.scrolled} frames of scrolling to ${seen.page}px, ${seen.faded} fades, ${seen.moved} jumps`)
+    if (seen.scrolled < 20) problems.push(`scroll ${w}: the page hardly scrolled`)
+    if (seen.faded) problems.push(`scroll ${w}: flakes fade as the page scrolls`)
+    if (seen.moved) problems.push(`scroll ${w}: flakes move with the page`)
+    await page.waitForTimeout(2500)
+    const changed = await page.evaluate(() => frames.at(-1).flakes.filter(([, a], k) => Math.abs(a - frames[0].flakes[k][1]) > 0.001).length)
+    if (changed) problems.push(`scroll ${w}: ${changed} flakes changed for what is on the page`)
+    await page.screenshot({ path: `${OUT}/scroll-${w}.png` })
+    await page.context().close()
+  }
+  await Promise.all([[375, 720, 'light'], [820, 1100, 'dark'], [1440, 900, 'light']].map(look))
+}
+
 // The bank under the tree grows as snow falls past it, and it snows down the
 // whole of the page, however it is scrolled, moving or still.
 if (what === 'drift') {

@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react'
+import { useHolidayActive } from '../lib/holiday.js'
 import { prefersReducedMotion } from '../lib/motion.js'
 import { useTheme } from '../lib/theme.js'
 
@@ -132,6 +133,14 @@ export default function ECGBackground({
   useEffect(() => {
     redrawStillRef.current?.()
   }, [theme])
+  // In holiday mode it snows here, and the stars step aside: they scroll with the
+  // page, and among the flakes they looked like snow that did.
+  const snowing = useHolidayActive()
+  const snowingRef = useRef(snowing)
+  useEffect(() => {
+    snowingRef.current = snowing
+    redrawStillRef.current?.()
+  }, [snowing])
   const onRef = useRef(on)
   const restartRef = useRef(null)
   useEffect(() => {
@@ -310,7 +319,11 @@ export default function ECGBackground({
 
     // Four-point sparkles: a thin cross with a bright core. Pass now=null
     // for a static frame (fixed alpha, no lifecycle).
+    let starsShow = snowingRef.current ? 0 : 1
     function drawStars(now) {
+      const aim = snowingRef.current ? 0 : 1
+      starsShow = now == null ? aim : starsShow + Math.max(-0.02, Math.min(0.02, aim - starsShow))
+      if (!starsShow) return
       const pal = paletteRef.current
       ctx.strokeStyle = pal.starStroke
       ctx.fillStyle = pal.starFill
@@ -323,7 +336,7 @@ export default function ECGBackground({
             s = stars[i] = spawnStar(now) // expired → reappear elsewhere
             p = 0
           }
-          ctx.globalAlpha = pal.starAlpha * s.baseA * Math.sin(Math.PI * Math.max(p, 0))
+          ctx.globalAlpha = starsShow * pal.starAlpha * s.baseA * Math.sin(Math.PI * Math.max(p, 0))
         } else {
           ctx.globalAlpha = pal.starAlpha * s.baseA * 0.7
         }
