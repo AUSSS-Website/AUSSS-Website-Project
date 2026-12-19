@@ -549,15 +549,37 @@ if (what === 'arrive') {
 }
 
 // The bank can be played with: a pointer ploughs it and a press bursts it, none of
-// the snow is lost, and Dash, awake, comes and plays in it. The snow is in its
-// worker here, as a visitor has it.
+// the snow is lost. Dash, awake, runs over to the hand at once and plays until the bank
+// is out of sight; with nobody touching it he goes of his own accord. The snow is in
+// its worker here, as a visitor has it.
 if (what === 'play') {
+  // Brings the bank into sight and waits until the page around it has stopped moving.
+  const toBank = (page) =>
+    page.evaluate(async () => {
+      const goal = () => Math.round(document.querySelector('.hol-drift').getBoundingClientRect().bottom + scrollY - innerHeight * 0.8)
+      const start = performance.now()
+      let was = null
+      let moved = 0
+      for (let same = 0; same < 8; ) {
+        const top = goal()
+        same = top === was ? same + 1 : 0
+        if (top !== was) {
+          moved++
+          scrollTo({ top, behavior: 'instant' })
+        }
+        was = top
+        await new Promise((ok) => setTimeout(ok, 50))
+        if (performance.now() - start > 15000) throw new Error('the page never settled')
+      }
+      return moved
+    })
   const look = async ([w, h, theme]) => {
     const page = await open(w, h, { theme, holiday: true, wake: true, worker: true })
     const name = `play ${w}`
     await page.goto(BASE + '/')
     await page.waitForSelector('.hol-drift__bank')
-    await page.evaluate(() => scrollTo({ top: document.querySelector('.hol-drift').getBoundingClientRect().bottom + scrollY - innerHeight * 0.8, behavior: 'instant' }))
+    await page.waitForSelector('.dash-layer[data-ready="true"]')
+    const moved = await toBank(page)
     const tops = () =>
       page.evaluate(() => {
         const c = document.querySelector('.hol-drift__bank')
@@ -568,15 +590,23 @@ if (what === 'play') {
       })
     const sum = (l) => l.reduce((a, b) => a + b, 0)
     if (page.workers().length !== 1) problems.push(`${name}: ${page.workers().length} workers draw the snow`)
-    await page.waitForTimeout(600)
-    const before = await tops()
     const box = await page.locator('.hol-drift__bank').boundingBox()
+    const dash = () =>
+      page.evaluate(() => {
+        const l = document.querySelector('.dash-layer')
+        return { state: l.dataset.state, row: l.dataset.row, x: l.querySelector('.dash-mover').getBoundingClientRect().x }
+      })
+    const before = await tops()
     const y = box.y + box.height - 12
+    // Dash takes the pointer where he stands, so he is out of sight for the furrow.
+    const hide = (how) => page.evaluate((v) => (document.querySelector('.dash-layer').style.visibility = v), how)
+    await hide('hidden')
     await page.mouse.move(w * 0.2, y)
     await page.mouse.move(w * 0.5, y, { steps: 12 })
     await page.waitForTimeout(60)
     const cut = await tops()
     await page.screenshot({ path: `${OUT}/play-${w}-plough.png` })
+    await hide('')
     const at = Math.round((w * 0.35) / 2)
     if (cut[at] >= before[at]) problems.push(`${name}: the pointer left no furrow (${before[at]} to ${cut[at]})`)
     await page.mouse.move(w * 0.75, y)
@@ -584,30 +614,69 @@ if (what === 'play') {
     await page.mouse.up()
     await page.waitForTimeout(120)
     await page.screenshot({ path: `${OUT}/play-${w}-burst.png` })
-    await page.mouse.move(w / 2, box.y - 200)
-    await page.waitForTimeout(2500)
-    const after = await tops()
-    if (sum(after) < sum(before) * 0.97) problems.push(`${name}: snow went missing, ${sum(before)} to ${sum(after)}`)
+    const came = await page.waitForSelector('.dash-layer[data-state="snow"]', { timeout: 8000 }).catch(() => null)
+    if (!came) problems.push(`${name}: Dash did not come when the snow was touched`)
+    await page.mouse.move(w - 3, box.y - 200) // out of his way
     const acts = new Set()
     let shots = 0
-    const end = Date.now() + 45000
-    while (Date.now() < end) {
-      const now = await page.evaluate(() => {
-        const l = document.querySelector('.dash-layer')
-        return { state: l.dataset.state, row: l.dataset.row, x: l.querySelector('.dash-mover').getBoundingClientRect().x }
-      })
+    // Longer than any one game, and longer than it takes him to doze off.
+    const end = Date.now() + 35000
+    while (came && Date.now() < end) {
+      const now = await dash()
       if (now.state === 'snow') {
         acts.add(now.row)
         if (shots < 14) await page.screenshot({ path: `${OUT}/play-${w}-dash-${String(++shots).padStart(2, '0')}.png`, clip: { x: Math.max(0, Math.min(w - 375, now.x - 140)), y: box.y - 130, width: 375, height: 250 } })
-      } else if (acts.size) break
-      else {
-        await page.mouse.move(w / 2 + (Date.now() % 7), box.y - 200) // somebody is there
-        await page.waitForTimeout(100)
+      } else {
+        problems.push(`${name}: Dash stopped playing with the snow in sight (${now.state})`)
+        break
       }
+      await page.waitForTimeout(100)
     }
+    // Out of sight he stops.
+    await page.evaluate(() => scrollTo({ top: 0, behavior: 'instant' }))
+    await page.waitForFunction(() => document.querySelector('.dash-layer').dataset.state !== 'snow', null, { timeout: 5000 }).catch(() => problems.push(`${name}: Dash played on out of sight of the snow`))
+    await page.waitForTimeout(1200) // what he threw comes down
+    // Back in sight, with no whim of his own to play: he leaves it alone until a hand
+    // is in it, far from him, and then runs there.
+    await page.evaluate(() => {
+      Math.random = () => 0.9
+    })
+    await toBank(page)
+    const after = await tops()
+    if (sum(after) < sum(before) * 0.97) problems.push(`${name}: snow went missing, ${sum(before)} to ${sum(after)}`)
+    await page.waitForFunction(() => ['idle', 'walk'].includes(document.querySelector('.dash-layer').dataset.state), null, { timeout: 8000 })
+    const from = (await dash()).x
+    const hand = from < w / 2 ? w * 0.85 : w * 0.15
+    const bed = await page.locator('.hol-drift__bank').boundingBox()
+    await page.mouse.move(hand - 30, bed.y + bed.height - 12)
+    // Where he is at the very moment he starts: by the next look he has run on.
+    await page.evaluate(() => {
+      const l = document.querySelector('.dash-layer')
+      const t0 = performance.now()
+      globalThis.began = null
+      new MutationObserver(() => {
+        if (l.dataset.state !== 'snow' || globalThis.began) return
+        const wide = parseFloat([...l.querySelectorAll('.dash-mover *')].find((e) => e.style.backgroundImage).style.width)
+        globalThis.began = { wide, mid: l.querySelector('.dash-mover').getBoundingClientRect().x + wide / 2, ms: Math.round(performance.now() - t0) }
+      }).observe(l, { attributes: true, attributeFilter: ['data-state'] })
+    })
+    await page.mouse.move(hand, bed.y + bed.height - 12, { steps: 4 })
+    await page.waitForFunction(() => globalThis.began, null, { timeout: 8000 }).catch(() => null)
+    const ran = await page.evaluate(() => globalThis.began)
+    const gap = ran && Math.round(Math.abs(ran.mid - hand))
+    if (!ran) problems.push(`${name}: Dash did not run to the hand in the snow`)
+    else if (gap > ran.wide + 40) problems.push(`${name}: Dash came to the snow ${gap}px from the hand`)
+    await page.screenshot({ path: `${OUT}/play-${w}-called.png` })
     if (acts.size < 3) problems.push(`${name}: Dash did not play (${[...acts]})`)
-    console.log(`${name}: furrow ${before[at]} to ${cut[at]}, snow ${sum(before)} to ${sum(after)}, Dash: ${[...acts].join(', ')}`)
+    console.log(`${name}: furrow ${before[at]} to ${cut[at]}, snow ${sum(before)} to ${sum(after)}, page moved ${moved} times, Dash: ran from ${Math.round(from)} to ${gap}px from the hand at ${Math.round(hand)} in ${ran?.ms} ms, ${[...acts].join(', ')}`)
     await page.context().close()
+
+    const alone = await open(w, h, { theme, holiday: true, wake: true, worker: true })
+    await alone.goto(BASE + '/')
+    await alone.waitForSelector('.hol-drift__bank')
+    await toBank(alone)
+    await alone.waitForSelector('.dash-layer[data-state="snow"]', { timeout: 28000 }).catch(() => problems.push(`${name}: Dash did not go to the snow of his own accord`))
+    await alone.context().close()
   }
   await Promise.all([[375, 720, 'light'], [820, 1100, 'dark'], [1440, 900, 'light']].map(look))
 }

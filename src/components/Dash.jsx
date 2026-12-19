@@ -152,9 +152,11 @@ const SNOW_PROMPTS = [
   { text: 'It is in my jumper. Worth it.' },
 ]
 // The first walk he takes with the bank in sight is to it, and then this share of
-// them; always when the reader has just been playing in it.
+// them. When the reader plays in it he goes at once, at a run: this many times his
+// walking pace, his legs not quite so many.
 const SNOW_SHARE = 0.4
-const SNOW_CALLS_MS = 8000
+const SNOW_HURRY = 5
+const SNOW_LEGS = 2.5
 const KICK_EVERY_S = 0.07
 
 const AMBIENT_EVERY_S = [20, 40]
@@ -303,9 +305,15 @@ export default function Dash() {
     let underTree = false
     // The theme was switched on this page: his bed may move, and he fades over to it.
     let bedMoves = false
-    // On his way to play in the snow, and whether he has yet.
-    let toSnow = false
+    // He plays in the snowbank of his own accord or because the reader's hand in it
+    // has called him, and keeps at it for as long as the bank is in sight: the last
+    // touch he has seen, whether he was called, whether he is still keen, whether he
+    // is on his way, and whether he has played yet.
+    let touchSeen = -Infinity
+    let called = false
     let hasPlayed = false
+    let keen = false
+    let toSnow = false
     let hidden = 0
 
     // --- Measuring the page ------------------------------------------------
@@ -452,8 +460,12 @@ export default function Dash() {
     function setOff() {
       route = []
       sent = false
+      toSnow = false
       hideMark()
-      if (goPlay()) return
+      if (!still.matches && (!hasPlayed || Math.random() < SNOW_SHARE)) {
+        called = false
+        if (goPlay()) return
+      }
       const target = pickWaypoint({
         from: pos,
         bounds: bounds(),
@@ -475,14 +487,34 @@ export default function Dash() {
       return box.bottom - tops.reduce((sum, t) => sum + t, 0) / tops.length
     }
 
+    // Whether he wants to be in the snow now.
+    function minds() {
+      const bank = ground.now
+      if (!bank || still.matches) {
+        keen = false
+      } else if (bank.touchedAt > touchSeen) {
+        touchSeen = bank.touchedAt
+        keen = true
+        called = true
+      } else if (keen) {
+        const box = bank.el.getBoundingClientRect()
+        if (box.bottom <= headerBottom() || box.top >= viewH()) keen = false
+      }
+      return keen
+    }
+
+    // Off to the bank: straight to it, or, called, to this side of the hand in it.
+    // False when there is none he can get to.
     function goPlay() {
-      toSnow = false
       const b = bounds()
-      const x = Math.max(b.minX, Math.min(pos.x, b.maxX))
+      const hand = ground.now?.touchedX
+      const beside = called ? hand - w / 2 + (pos.x + w / 2 < hand ? -w : w) : pos.x
+      const x = Math.max(b.minX, Math.min(beside, b.maxX))
       const line = snowLine(x)
       if (line === null) return false
-      const called = performance.now() - ground.now.touchedAt < SNOW_CALLS_MS
-      if (hasPlayed && !called && Math.random() > SNOW_SHARE) return false
+      keen = true
+      sent = false
+      hideMark()
       const legs = eightWayLegs(pos, { x, y: line - 52 * s })
       route = legs.slice(1)
       chosenHits = Infinity // he goes there whatever is in the way
@@ -496,10 +528,14 @@ export default function Dash() {
       const line = snowLine(pos.x)
       // The page may have moved since he set out.
       if (line === null || Math.abs(line - 52 * s - pos.y) > 40 * s) return rest(now)
-      const b = bounds()
       hasPlayed = true
-      setState({ name: 'snow', game: snowGame({ x: pos.x, min: b.minX, max: b.maxX, s }), at: -1, kicked: 0 })
+      newGame()
       say(SNOW_PROMPTS, now)
+    }
+
+    function newGame() {
+      const b = bounds()
+      setState({ name: 'snow', game: snowGame({ x: pos.x, min: b.minX, max: b.maxX, s }), at: -1, kicked: 0 })
     }
 
     // One frame of it: where he is, and what he does to the snow. False when it
@@ -566,6 +602,7 @@ export default function Dash() {
       const legs = eightWayLegs(pos, spot)
       route = legs.slice(1)
       toSnow = false
+      keen = false
       sent = true
       walkTo(legs[0])
       say(SENT_PROMPTS, now)
@@ -664,6 +701,7 @@ export default function Dash() {
       route = []
       sent = false
       toSnow = false
+      keen = false
       bedward = true
       layer.dataset.bed = 'true'
       sprite.title = 'Wake Dash'
@@ -751,7 +789,7 @@ export default function Dash() {
       bubbleUntil = now + BUBBLE_SHOWS_MS
       // A line with a link is something to click: he stands still while it
       // shows, so it does not walk away from the pointer.
-      if (link && state.name === 'walk') {
+      if (link && state.name === 'walk' && !toSnow) {
         setState({ name: 'paused', until: bubbleUntil, resume: state.target })
       } else if (link && state.name === 'paused') {
         state.until = Math.max(state.until, bubbleUntil)
@@ -853,15 +891,20 @@ export default function Dash() {
         if (furthest >= viewH() * LAG_MOST * SLOW_AFTER) say(SLOW_PROMPTS, now)
       }
 
+      // Called to the snow, he drops what he is doing and goes.
+      const free = ['idle', 'walk', 'paused'].includes(state.name) || (state.name === 'move' && state.move !== 'jump')
+      if (minds() && free && !toSnow && !bedward && !hovered && !onBubble && !dragging) goPlay()
+
       if (state.name === 'walk') {
-        if (hovered) {
+        // The hand that called him is where he is going: it does not stop him.
+        if (hovered && !toSnow) {
           setState({ name: 'paused', until: Infinity, resume: state.target })
         } else {
           const dx = state.target.x - pos.x
           const dy = state.target.y - pos.y
           const far = Math.hypot(dx, dy)
-          // Sent to bed, he hurries.
-          const move = SPEED * s * (bedward ? BED_HURRY : 1) * (dt / 1000)
+          // Sent to bed, or called to the snow, he hurries.
+          const move = SPEED * s * (bedward ? BED_HURRY : toSnow && called ? SNOW_HURRY : 1) * (dt / 1000)
           if (far <= move) {
             pos = { ...state.target }
             if (route.length) {
@@ -922,7 +965,16 @@ export default function Dash() {
         }
       }
 
-      if (state.name === 'snow' && !playOn()) stand(now)
+      if (state.name === 'snow' && !playOn()) {
+        // One game after another while the bank is in sight. With a mouse on him he
+        // stands between two of them, so the cross can be reached.
+        if (keen && !hovered && snowLine(pos.x) !== null) {
+          newGame()
+          playOn()
+        } else {
+          stand(now)
+        }
+      }
       if (state.name === 'snow') {
         // playOn has drawn him
       } else if (state.name === 'run') {
@@ -950,7 +1002,7 @@ export default function Dash() {
           dropPrints(step)
         }
       } else if (state.name === 'walk') {
-        const step = Math.floor(frame * WALK_FPS * (bedward ? BED_HURRY : 1)) % poses[state.row]
+        const step = Math.floor(frame * WALK_FPS * (bedward ? BED_HURRY : toSnow && called ? SNOW_LEGS : 1)) % poses[state.row]
         // His body rises a pixel as each pair of legs passes under it.
         const wobble = step % 2 ? `translateY(${-s}px)` : ''
         draw(ROW[state.row], step, state.flip, wobble)
