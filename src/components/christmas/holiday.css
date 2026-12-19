@@ -35,14 +35,19 @@ html[data-holiday='leaving'] .hol-piece {
   z-index: -10;
   width: 100%;
   height: 100%;
+  /* As tall as a phone's screen with its address bar away, so that the bar
+     coming and going does not resize the snow. */
+  height: 100lvh;
   pointer-events: none;
   --hol-delay: 350ms;
 }
 /* A page wrapper that paints the page's own colour again would hide the snow:
    the colour is already under it (Layout's root), so it lets go of it here.
    Sunk bands, cards and panels keep their fill, and no snow falls behind text
-   there. */
-html[data-holiday] main .bg-page {
+   there. The home page's About is one tall band, and lets go of its colour too,
+   or the snow would stop for the length of it. */
+html[data-holiday] main .bg-page,
+html[data-holiday] main #about {
   background-color: transparent;
 }
 /* The home hero's backdrop steps behind the snow instead of over it. */
@@ -55,7 +60,7 @@ html[data-holiday] #home > .bg-gradient-to-b {
   }
 }
 
-/* The bank the home page's snow ends on (SnowDrift.jsx). */
+/* The bank the home page's snow piles up on (SnowDrift.jsx). */
 .hol-drift {
   position: absolute;
   inset: 0;
@@ -77,10 +82,12 @@ html[data-holiday] #home > .bg-gradient-to-b {
   top: 100%;
   left: 0;
   right: 0;
-  height: 58px;
+  /* Tall enough for the lowest bulb, swinging, and its glow: an iPhone cuts the
+     lights off at the box's foot, even when only its sides are clipped. */
+  height: 132px;
   margin-top: -1px;
   /* The last column of pixels may stand a little past the screen's edge. */
-  overflow-x: clip;
+  overflow: hidden;
   pointer-events: none;
   transition: opacity 180ms ease-out, visibility 180ms;
 }

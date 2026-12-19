@@ -1,11 +1,31 @@
 import { describe, expect, it } from 'vitest'
-import { bank, land, mounds, settle } from './drift.js'
+import { arrive, bank, land, mounds, settle } from './drift.js'
 
 function dice(seed = 1) {
   let s = seed
   return () => (s = (s * 16807) % 2147483647) / 2147483647
 }
 const sum = (list) => list.reduce((a, b) => a + b, 0)
+
+describe('the first fall', () => {
+  it('brings a flake all the way down, gently, and then leaves it alone', () => {
+    let owed = 900
+    let was = Infinity
+    let seconds = 0
+    while (owed > 0 && seconds < 60) {
+      const step = arrive(owed, 1 / 60, 70)
+      expect(step).toBeLessThanOrEqual(70 / 60 + 1e-9)
+      expect(step).toBeLessThanOrEqual(was + 1e-9)
+      was = step
+      owed -= step
+      seconds += 1 / 60
+    }
+    expect(owed).toBe(0)
+    expect(seconds).toBeGreaterThan(10)
+    expect(seconds).toBeLessThan(25)
+    expect(arrive(0, 1, 70)).toBe(0)
+  })
+})
 
 describe('the snowbank', () => {
   it('has mounds within its height, with no cliffs', () => {

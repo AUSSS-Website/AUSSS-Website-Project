@@ -78,6 +78,12 @@
    moves an inner wrapper, so it does not fight the walk's transform. */
 .dash-hop {
   transform-origin: 50% 85%;
+  transition: opacity 450ms ease-in-out;
+}
+/* On his way to or from his bed under the Christmas tree: gone from one place,
+   then back in the other (FADE_MS in Dash.jsx). */
+.dash-layer[data-fading='true'] .dash-hop {
+  opacity: 0;
 }
 .dash-hop.is-hopping {
   animation: dash-hop 420ms cubic-bezier(0.3, 0.7, 0.4, 1);

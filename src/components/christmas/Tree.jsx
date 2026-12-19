@@ -96,7 +96,8 @@ const GIFTS = [
   const [x, y] = place(vx, vy)
   return { sprite, x, y }
 })
-const STAR = place(412, 74)
+// Down over the tip, its two lower points either side of it.
+const STAR = place(412, 116)
 
 // The years on the anniversary bauble, in pixels like everything else.
 const DIGITS = {

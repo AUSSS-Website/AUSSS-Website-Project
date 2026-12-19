@@ -43,8 +43,16 @@ export function land(heights, caps, x, r, roll = Math.random) {
   return grew
 }
 
+// The first fall: how far a flake comes down in `dt` seconds on top of its own
+// speed, with `owed` px still to go. It goes at `hurry` px a second and slows
+// over the last stretch, so it never stops short or jumps.
+export function arrive(owed, dt, hurry) {
+  if (owed <= 0) return 0
+  return Math.min(owed, Math.min(hurry, 5 + owed * 0.5) * dt)
+}
+
 // The bank on the page now, or null: SnowDrift.jsx puts it here and
-// SnowCanvas.jsx drops its flakes on it, and draws none below it.
+// SnowCanvas.jsx drops its flakes on it as they fall past.
 //   el       its box, whose bottom edge is the ground
 //   top(x)   how far above the ground the snow lies at x, in CSS pixels
 //   land(x, r)
