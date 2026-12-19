@@ -60,7 +60,7 @@ export function arrive(owed, dt, hurry) {
 //   shape()     { heights, scale, version }, for the flakes to land on
 //   plough(x, r, push, up)  something goes through the top of it, throwing snow
 //   puff(x, y, n)           n bits of snow in the air, from nowhere
-//   touchedAt   when the reader last played with it
+//   touchedAt, touchedX  when the reader last played with it, and where on the screen
 export const ground = { now: null }
 
 // --- Playing in it ---------------------------------------------------------

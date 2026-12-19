@@ -11,7 +11,7 @@ import { bank, dig, ground, land, mounds, settle, slump } from './drift.js'
 // It is there to be played with: a pointer drawn through it ploughs a furrow and
 // throws the snow ahead, and a press sends up a burst. What is thrown comes down
 // again and the walls slide in, so no snow is lost. A finger ploughs sideways and
-// scrolls up and down. Dash plays in it too (Dash.jsx), through `ground`.
+// scrolls up and down. It also calls Dash to play in it (Dash.jsx), through `ground`.
 
 const SCALE = 2 // CSS pixels to a drawn one, as the lights have
 // The plough and the burst, in drawn pixels across either side.
@@ -142,11 +142,12 @@ export default function SnowDrift() {
     }
     const through = (x, y, r, push, up, most) => {
       const snow = dig(heap.current.heights, x, y, r)
-      if (!snow) return
+      if (!snow) return false
       toss(x, y + 2, snow, push, up, most)
       loose = true
       changed()
       wake()
+      return true
     }
 
     const size = () => {
@@ -182,6 +183,7 @@ export default function SnowDrift() {
     const here = {
       el: canvas,
       touchedAt: -Infinity,
+      touchedX: 0,
       top: (x) => (heap.current?.heights[Math.floor(x / SCALE)] ?? 0) * SCALE,
       shape: () => heap.current && { heights: heap.current.heights, scale: SCALE, version: heap.current.version },
       land: (list) => {
@@ -213,6 +215,10 @@ export default function SnowDrift() {
       const box = canvas.getBoundingClientRect()
       return { x: (e.clientX - box.left) / SCALE, y: (box.bottom - e.clientY) / SCALE, t: e.timeStamp }
     }
+    const touched = (e) => {
+      here.touchedAt = performance.now()
+      here.touchedX = e.clientX
+    }
     const onMove = (e) => {
       const to = spot(e)
       if (was && heap.current) {
@@ -222,16 +228,17 @@ export default function SnowDrift() {
         const steps = Math.min(40, Math.ceil(far / (PLOUGH * 0.7)))
         for (let i = 1; i <= steps; i++) {
           const k = i / steps
-          through(was.x + (to.x - was.x) * k, was.y + (to.y - was.y) * k, PLOUGH, push, 50 + Math.abs(push) * 0.6, 6)
+          const dug = through(was.x + (to.x - was.x) * k, was.y + (to.y - was.y) * k, PLOUGH, push, 50 + Math.abs(push) * 0.6, 6)
+          if (dug) touched(e)
         }
-        here.touchedAt = performance.now()
       }
       was = to
     }
     const onDown = (e) => {
       was = spot(e)
-      here.touchedAt = performance.now()
-      if (heap.current && was.y < heap.current.heights[Math.floor(was.x)] + 6) through(was.x, Math.max(was.y, 4), BURST, 0, 190, 60)
+      if (heap.current && was.y < heap.current.heights[Math.floor(was.x)] + 6 && through(was.x, Math.max(was.y, 4), BURST, 0, 190, 60)) {
+        touched(e)
+      }
     }
     const onLeave = () => {
       was = null
