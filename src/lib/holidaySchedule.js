@@ -1,7 +1,7 @@
 import { isoToCairoDate } from './eventTime.js'
 
 // When holiday mode is offered to visitors: the site setting `holidayMode`,
-// edited at /portal/holiday (src/portal/pages/holiday/HolidayPage.jsx).
+// edited at /portal/content/holiday (src/portal/pages/content/HolidayPage.jsx).
 //
 //   { on: true, from: '2026-12-10', until: '2027-01-07' }
 //

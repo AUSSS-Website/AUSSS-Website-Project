@@ -1,11 +1,11 @@
-import { useState } from 'react'
-import { Link } from 'react-router-dom'
+import { useEffect, useState } from 'react'
 import usePageTitle from '../../../hooks/usePageTitle.js'
 import { useAuth } from '../../../auth/AuthProvider.jsx'
 import { errorText } from '../../../lib/errorText.js'
 import { HOLIDAY_KEY, holidayDatesProblem, holidayPhase, readHoliday } from '../../../lib/holidaySchedule.js'
 import { useSiteSettingsAdmin, useUpsertSiteSetting } from '../../officerQueries.js'
 import { formatDay } from '../../rollover.js'
+import { BackToList } from './ContentEditorPage.jsx'
 import {
   ErrorText,
   Field,
@@ -19,7 +19,8 @@ import {
   primaryBtnCls,
 } from '../../portalUi.jsx'
 
-// /portal/holiday. Whether visitors are offered holiday mode (the ribbon and
+// /portal/content/holiday, a part of Site content. It is a site setting and not
+// a content block, so it has no draft and saves at once. Whether visitors are offered holiday mode (the ribbon and
 // all it unwraps), and between which days. For the PNSD officers and the
 // Executive Board; the database holds everybody else to that
 // (migration 20261219120001_holiday_mode).
@@ -33,9 +34,6 @@ function Gate({ children }) {
         Holiday mode is run by the Publications Support Division Director and the Executive Board. If you think you
         should have access, ask the webmaster to check your assignment for this term.
       </p>
-      <Link to="/portal" className="-mb-3 mt-1 inline-block py-3 text-sm font-semibold text-accent hover:text-ink">
-        &larr; Back to your dashboard
-      </Link>
     </Panel>
   )
 }
@@ -52,7 +50,7 @@ function standing({ from, until }, phase) {
   return 'Off. Visitors see the usual site.'
 }
 
-function HolidayForm({ value }) {
+function HolidayForm({ value, onUnsaved }) {
   const save = useUpsertSiteSetting()
   const stored = readHoliday(value)
   const phase = holidayPhase(value)
@@ -63,6 +61,7 @@ function HolidayForm({ value }) {
   const [problem, setProblem] = useState('')
   const [saved, setSaved] = useState(false)
   const dirty = from !== (stored.from || '') || until !== (stored.until || '')
+  useEffect(() => onUnsaved(dirty), [dirty, onUnsaved])
 
   const write = async (next) => {
     setProblem('')
@@ -170,12 +169,15 @@ function HolidayForm({ value }) {
 export default function HolidayPage() {
   usePageTitle('Holiday mode')
   const settings = useSiteSettingsAdmin()
+  // Dates typed and not saved: the way back asks first.
+  const [unsaved, setUnsaved] = useState(false)
   return (
     <>
       <PageHeader
-        eyebrow="Public site"
+        eyebrow="Site content"
         title="Holiday mode"
         subtitle="Switch the Christmas theme on or off, or give it dates. Changes go live within a minute."
+        action={<BackToList ask={unsaved} />}
       />
       <Gate>
         {settings.isPending ? (
@@ -185,7 +187,7 @@ export default function HolidayPage() {
             <ErrorText>{errorText(settings.error, 'We couldn’t load the setting.')}</ErrorText>
           </Panel>
         ) : (
-          <HolidayForm value={settings.data?.[HOLIDAY_KEY]} />
+          <HolidayForm value={settings.data?.[HOLIDAY_KEY]} onUnsaved={setUnsaved} />
         )}
       </Gate>
     </>

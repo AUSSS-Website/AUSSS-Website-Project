@@ -623,20 +623,26 @@ if (what === 'portal') {
     })
     const page = await ctx.newPage()
     page.on('pageerror', (e) => problems.push(`portal ${width} error: ${e.message}`))
-    await page.goto(BASE + '/portal/holiday', { waitUntil: 'networkidle' })
+    await page.goto(BASE + '/portal/content/holiday', { waitUntil: 'networkidle' })
     return { page, db }
   }
   const run = async ([who, width, theme, assignments]) => {
     const name = `portal ${who} ${width}`
     const { page, db } = await visit(width, theme, assignments)
     const phase = (p) => page.waitForSelector(`[data-holiday-state="${p}"]`, { timeout: 6000 }).then(() => true, () => problems.push(`${name}: never says ${p}`))
-    const link = await page.locator('nav[aria-label="Portal"] a[href="/portal/holiday"]').count()
+    const link = await page.locator('nav[aria-label="Portal"] a[href="/portal/content"]').count()
     if (who === 'member' || who === 'cbsd') {
-      if (link || (await page.getByRole('switch').count())) problems.push(`${name}: gets the page`)
+      if (await page.getByRole('switch').count()) problems.push(`${name}: gets the page`)
+      await page.goto(BASE + '/portal/content', { waitUntil: 'networkidle' })
+      if (await page.locator('a[href="/portal/content/holiday"]').count()) problems.push(`${name}: gets the card`)
       await page.context().close()
       return console.log(`${name}: turned away`)
     }
-    if (!link) problems.push(`${name}: no link in the header`)
+    if (!link) problems.push(`${name}: no Site content link in the header`)
+    // Reached the way people reach it: from its card in the list.
+    await page.goto(BASE + '/portal/content', { waitUntil: 'networkidle' })
+    await page.screenshot({ path: `${OUT}/portal-list-${who}-${width}.png`, fullPage: true })
+    await page.locator('main a[href="/portal/content/holiday"]').click()
     const same = (want) => JSON.stringify(db.value) === JSON.stringify(want) || problems.push(`${name}: saved ${JSON.stringify(db.value)}, not ${JSON.stringify(want)}`)
     await phase('off')
     await page.getByRole('switch').click()

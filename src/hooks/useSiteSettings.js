@@ -24,7 +24,7 @@ import { publicEmail } from '../data/emailConfig.js'
 //                            visitor can also hide him for themselves
 //   holidayMode              whether the Christmas theme is offered, and its
 //                            dates (src/lib/holidaySchedule.js); edited at
-//                            /portal/holiday by the EB and PNSD
+//                            /portal/content/holiday by the EB and PNSD
 //
 // Same loading order as the content blocks (src/lib/content.js): what the build
 // baked in, else what this browser saw last, else the defaults; the live answer

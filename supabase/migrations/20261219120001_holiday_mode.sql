@@ -1,4 +1,4 @@
--- Holiday mode gets its own page in the portal (/portal/holiday): a switch and two dates.
+-- Holiday mode is edited in the portal's Site content (/portal/content/holiday): a switch and two dates.
 --
 -- They are one site setting, `holidayMode`:
 --   {"on": true, "from": "2026-12-10", "until": "2027-01-07"}
