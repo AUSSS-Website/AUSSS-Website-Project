@@ -463,7 +463,7 @@ if (what === 'bed') {
     await page.evaluate(() => document.querySelector('.dash-hide').click())
     await tucked()
     if (!isUnder(await where())) bad('the cross does not send him back under the tree')
-    // Off the top of the page, the tree is below the screen: he leaves by the bottom.
+    // From the top of the page, where the tree is below the screen.
     await page.evaluate(() => document.querySelector('.dash-sprite').click())
     await state('idle')
     await page.evaluate(() => scrollTo({ top: 0, behavior: 'instant' }))
@@ -471,7 +471,16 @@ if (what === 'bed') {
     await page.evaluate(() => document.querySelector('.dash-hide').click())
     await tucked()
     if (!isUnder(await where())) bad('sent to bed from the top, he does not reach the tree')
-    // Ribbon off and on at the top of the page: to the header, and down again.
+    // Ribbon off and on at the top of the page: to the header and back, fading out
+    // of the one and in at the other, without a step.
+    await page.evaluate(() => {
+      globalThis.dashStates = new Set()
+      const layer = document.querySelector('.dash-layer')
+      new MutationObserver(() => {
+        globalThis.dashStates.add(layer.dataset.state)
+        if (layer.dataset.fading) globalThis.dashStates.add('gone')
+      }).observe(layer, { attributes: true })
+    })
     const pull = async () => {
       await page.locator('.ribbon-pull__btn').focus()
       await page.keyboard.press('Enter')
@@ -484,9 +493,12 @@ if (what === 'bed') {
     await pull()
     if (!(await inHeader())) bad('with the theme off he is not in the header')
     await pull()
-    const walked = await state('walk').then(() => true, () => false)
-    if (!walked) bad('he does not walk down to the tree when the ribbon is pulled')
     await tucked()
+    const ways = await page.evaluate(() => [...globalThis.dashStates])
+    if (ways.includes('walk')) bad('he walks to the tree')
+    if (!ways.includes('gone')) bad('he does not fade on his way to the tree')
+    await page.waitForFunction(() => getComputedStyle(document.querySelector('.dash-hop')).opacity === '1', null, { timeout: 3000 }).catch(() => bad('he does not come back into sight'))
+    if (!isUnder(await where())) bad('after the fade he is not under the tree')
     // Another page has no tree; back home he is under it again.
     await page.evaluate(() => document.querySelector('footer a[href="/events"]').click())
     await page.waitForURL('**/events')
@@ -501,8 +513,39 @@ if (what === 'bed') {
   await Promise.all([[375, 720, 'dark'], [820, 1100, 'light'], [1440, 900, 'light']].map(look))
 }
 
-// The snow ends at the bank under the tree: the bank grows, and there is no snow
-// on the screen below it, moving or still.
+// The snow's first fall: pulled on, it drifts in from the top and takes its time.
+if (what === 'arrive') {
+  const look = async ([w, h, theme]) => {
+    const page = await open(w, h, { theme })
+    await page.goto(BASE + '/', { waitUntil: 'networkidle' })
+    await page.locator('.ribbon-pull__btn').focus()
+    await page.keyboard.press('Enter')
+    await page.waitForSelector('.hol-snow')
+    const front = () =>
+      page.evaluate(() => {
+        const c = document.querySelector('.hol-snow')
+        const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data
+        let low = 0
+        let n = 0
+        for (let i = 3; i < d.length; i += 4) if (d[i]) { n++; low = Math.floor(i / 4 / c.width) }
+        return { low: low / c.height, n }
+      })
+    const seen = []
+    for (const at of [1000, 2000, 3000, 8000]) {
+      await page.waitForTimeout(at)
+      seen.push(await front())
+      await page.screenshot({ path: `${OUT}/arrive-${w}-${seen.length}.png` })
+    }
+    if (seen[0].low > 0.4) problems.push(`arrive ${w}: after a second the snow is already ${Math.round(seen[0].low * 100)}% down`)
+    if (seen[3].low < 0.9) problems.push(`arrive ${w}: after 14 seconds it is only ${Math.round(seen[3].low * 100)}% down`)
+    console.log(`arrive ${w}: ${seen.map((s) => `${Math.round(s.low * 100)}%`).join(', ')} down after 1, 3, 6 and 14 s`)
+    await page.context().close()
+  }
+  await Promise.all([[375, 720, 'light'], [820, 1100, 'dark'], [1440, 900, 'light']].map(look))
+}
+
+// The bank under the tree grows as snow falls past it, and it snows down the
+// whole of the page, however it is scrolled, moving or still.
 if (what === 'drift') {
   const look = async ([w, h, theme, reducedMotion]) => {
     const page = await open(w, h, { theme, holiday: true })
@@ -527,32 +570,71 @@ if (what === 'drift') {
         }
         const floor = document.querySelector('.hol-drift').getBoundingClientRect().bottom
         const snow = document.querySelector('.hol-snow')
-        const cut = Number(/inset\(0px 0px ([\d.]+)px/.exec(getComputedStyle(snow).clipPath)?.[1] || 0)
         const from = Math.max(0, floor)
         return {
           bank: count(document.querySelector('.hol-drift canvas')),
           above: floor > 0 ? count(snow) : 0,
-          below: innerHeight - cut <= from + 1 ? 0 : count(snow, from + 1),
+          below: innerHeight <= from + 1 ? 0 : count(snow, from + 1),
           wide: document.documentElement.scrollWidth - innerWidth,
         }
       })
     await to(0.7)
-    await page.waitForTimeout(reducedMotion ? 400 : 4500)
+    await page.waitForTimeout(reducedMotion ? 400 : 14000) // the first fall
     const first = await read()
     await page.screenshot({ path: `${OUT}/${name.replaceAll(' ', '-')}.png` })
     if (!first.bank) problems.push(`${name}: there is no bank`)
     if (!first.above) problems.push(`${name}: no snow falls above the bank`)
-    if (first.below) problems.push(`${name}: snow shows below the bank`)
+    if (!first.below) problems.push(`${name}: no snow falls below the bank`)
     if (first.wide > 0) problems.push(`${name}: the page is ${first.wide}px too wide`)
     await page.waitForTimeout(reducedMotion ? 400 : 8000)
     const second = await read()
     if (reducedMotion ? second.bank !== first.bank : second.bank <= first.bank) problems.push(`${name}: the bank went from ${first.bank} to ${second.bank}`)
-    await to(-1)
-    await page.waitForTimeout(400)
-    if ((await read()).below) problems.push(`${name}: snow shows further down the page`)
-    await page.evaluate(() => scrollTo({ top: 0, behavior: 'instant' }))
-    await page.waitForTimeout(400)
-    if (!(await read()).below && !(await read()).above) problems.push(`${name}: the snow does not come back at the top`)
+    // All the way down the page: snow in each third of the screen, and nothing
+    // solid painted over the whole width in front of it.
+    const thin = await page.evaluate(async () => {
+      const snow = document.querySelector('.hol-snow')
+      const bare = []
+      const end = document.documentElement.scrollHeight - innerHeight
+      for (let y = 0; y <= end; y += innerHeight) {
+        scrollTo({ top: y, behavior: 'instant' })
+        await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))
+        for (const part of [0, 1, 2]) {
+          const d = snow.getContext('2d').getImageData(0, Math.floor((snow.height * part) / 3), snow.width, Math.floor(snow.height / 3)).data
+          let n = 0
+          for (let i = 3; i < d.length; i += 4) if (d[i]) n++
+          if (!n) bare.push(`none at ${y} in third ${part + 1}`)
+        }
+        for (const el of document.elementsFromPoint(3, innerHeight / 2)) {
+          const c = getComputedStyle(el).backgroundColor
+          if (el.matches('main section, main > div') && !/, 0\)$|transparent/.test(c)) bare.push(`#${el.id} hides it at ${y}`)
+        }
+      }
+      return bare
+    })
+    if (thin.length) problems.push(`${name}: ${thin.slice(0, 4).join('; ')}`)
+    // A scroll does not move it: the same picture just before and just after.
+    const kept = await page.evaluate(async () => {
+      const snow = document.querySelector('.hol-snow')
+      const next = () => new Promise((r) => requestAnimationFrame(r))
+      const shape = () => {
+        const d = snow.getContext('2d').getImageData(0, 0, snow.width, snow.height).data
+        return Uint8Array.from({ length: d.length / 4 }, (_, i) => (d[i * 4 + 3] ? 1 : 0))
+      }
+      scrollTo({ top: 300, behavior: 'instant' })
+      await next()
+      const a = shape()
+      scrollTo({ top: 700, behavior: 'instant' })
+      await next()
+      const b = shape()
+      let both = 0
+      let one = 0
+      for (let i = 0; i < a.length; i++) {
+        one += a[i]
+        both += a[i] & b[i]
+      }
+      return both / one
+    })
+    if (kept < 0.8) problems.push(`${name}: scrolling moves the snow (${Math.round(kept * 100)}% stays)`)
     // It snows on the home page and nowhere else.
     await page.evaluate(() => document.querySelector('footer a[href="/events"]').click())
     await page.waitForURL('**/events')

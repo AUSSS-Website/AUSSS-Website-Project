@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react'
 import { prefersReducedMotion } from '../../lib/motion.js'
 import { useTheme } from '../../lib/theme.js'
-import { ground } from './drift.js'
+import { arrive, ground } from './drift.js'
 
 // The snow: one fixed canvas at the very bottom of the page's stacking context
 // (Layout's root), so it falls behind cards, text and buttons. Text has no fill
@@ -12,14 +12,14 @@ import { ground } from './drift.js'
 // soft flakes, then real six-armed crystals that turn as they fall, larger
 // ones nearer, and a few big discs out of focus. Each depth falls, sways and
 // answers the wind at its own rate, and the whole field shifts a little
-// against the pointer, nearer layers more than far ones, which is what gives
-// it depth, and the snow scrolls with the page it falls behind. When the theme
-// comes on the snow starts at the top of the screen and falls into place, the
-// nearest flakes first. It stops while the tab is hidden, draws one still
-// frame for a reader who asked for less motion, and thins out on a phone.
+// against a mouse, nearer layers more than far ones, which is what gives it
+// depth. It belongs to the screen and not to the page: scrolling does not move
+// it, and it falls all the way down wherever the page is. When the theme comes
+// on the first flakes drift in from above and the rest follow over some ten
+// seconds. It stops while the tab is hidden, draws one still frame for a reader
+// who asked for less motion, and thins out on a phone.
 //
-// On the home page it ends at a snowbank under the tree (SnowDrift.jsx): flakes
-// land on it, and none falls below it.
+// Flakes that pass the snowbank under the tree (SnowDrift.jsx) add to it.
 //
 // White snow does not show on the light theme's near-white page. There each
 // flake is white with a cool blue edge and shadow, so it reads as snow and
@@ -34,9 +34,10 @@ const LAYERS = [
   { n: 12, kind: 3, r: [18, 34], vy: [58, 84], sway: 26, a: [0.2, 0.36], depth: 1 },
 ]
 
-// The words the snow keeps clear of, how faint a flake gets behind them, and
+// The words the snow keeps clear of (the last three are the small labels in
+// capitals and the figures that stand over one), how faint a flake gets behind them, and
 // how far off (px) it starts to fade.
-const WORDS = 'main :is(h1, h2, h3, h4, p, li, dt, dd, blockquote, a, button)'
+const WORDS = 'main :is(h1, h2, h3, h4, p, li, dt, dd, blockquote, a, button, .eyebrow, .uppercase, :has(+ .uppercase))'
 const BEHIND = 0.1
 const FADE = 22
 // The words are measured again this often (seconds), or after this much scroll
@@ -45,7 +46,8 @@ const REMEASURE = 0.6
 const REACH = 300
 
 const rnd = (a, b) => a + Math.random() * (b - a)
-const easeOut = (p) => 1 - (1 - p) ** 2
+// How far above the screen the first fall starts (px): past the largest flake.
+const FROM_ABOVE = 80
 
 // Each kind of flake is drawn once, large, and stamped many times.
 function stamps(dark) {
@@ -115,12 +117,10 @@ function stamps(dark) {
   ]
 }
 
-export default function SnowCanvas() {
+// `arrived` is a ref the shell keeps: whether the first fall has happened.
+export default function SnowCanvas({ arrived }) {
   const ref = useRef(null)
   const theme = useTheme()
-  // The fall from the top happens once, not again when the theme of the page
-  // (light or dark) changes and the flakes are redrawn.
-  const arrived = useRef(false)
 
   useEffect(() => {
     const canvas = ref.current
@@ -138,9 +138,8 @@ export default function SnowCanvas() {
     let lookY = 0
     let aimX = 0
     let aimY = 0
-    // Seconds since the snow began to arrive, or null once it is all in place.
-    let arriving = arrived.current || prefersReducedMotion() ? null : 0
-    arrived.current = true
+    // The first fall only: every flake starts above the screen.
+    let fromAbove = !arrived.current && !prefersReducedMotion()
 
     const seed = () => {
       const thin = w < 768 ? 0.5 : w < 1280 ? 0.8 : 1
@@ -153,7 +152,11 @@ export default function SnowCanvas() {
             L,
             img: set[i % set.length],
             x: rnd(0, w),
-            y: rnd(0, h),
+            y: rnd(0, h) - (fromAbove ? h + FROM_ABOVE : 0),
+            // How far it still has to come down to its place, and how fast.
+            owed: fromAbove ? h + FROM_ABOVE : 0,
+            hurry: rnd(55, 90),
+            shows: null, // how much of it shows now (see clear)
             r: rnd(...L.r),
             vy: rnd(...L.vy),
             a: rnd(...L.a),
@@ -165,6 +168,7 @@ export default function SnowCanvas() {
           })
         }
       })
+      fromAbove = false
     }
 
     // Where the words are, in the page's own coordinates.
@@ -199,15 +203,15 @@ export default function SnowCanvas() {
       return BEHIND + (1 - BEHIND) * (near / FADE)
     }
 
-    // Where the ground is on the screen, or Infinity on a page without one.
+    // Where the bank's foot is on the screen, or Infinity on a page without one.
     const groundAt = () => (ground.now ? ground.now.el.getBoundingClientRect().bottom : Infinity)
     let scrollWas = window.scrollY
 
     function draw(dt) {
       const scrollY = window.scrollY
       const floor = groundAt()
-      // Flakes land while the page is still: as it scrolls they and the ground
-      // go by at different speeds.
+      // Flakes land while the page is still: as it scrolls the bank sweeps past
+      // them.
       const lands = dt > 0 && scrollY === scrollWas && floor < h + 100 && floor > 0
       scrollWas = scrollY
       sinceMeasured += dt
@@ -216,10 +220,6 @@ export default function SnowCanvas() {
       const still = prefersReducedMotion()
       if (!still && (sinceMeasured > REMEASURE || Math.abs(scrollY - measuredAt) > REACH / 2)) measure(scrollY)
       g.clearRect(0, 0, w, h)
-      if (arriving !== null) {
-        arriving += dt
-        if (arriving > 5) arriving = null
-      }
       wind += (windAim - wind) * Math.min(1, dt * 1.5)
       windAim *= Math.max(0, 1 - dt * 0.8)
       lookX += (aimX - lookX) * Math.min(1, dt * 3)
@@ -228,7 +228,9 @@ export default function SnowCanvas() {
         const d = f.L.depth
         f.phase += f.rate * dt
         f.turn += f.spin * dt
-        f.y += f.vy * dt
+        const extra = arrive(f.owed, dt, f.hurry)
+        f.owed -= extra
+        f.y += f.vy * dt + extra
         f.x += (Math.cos(f.phase) * f.sway * 0.5 + wind * (0.3 + d)) * dt
         const pad = f.r + 40
         if (f.y - pad > h) {
@@ -239,26 +241,17 @@ export default function SnowCanvas() {
         else if (f.x > w + pad) f.x = -pad
         // Nearer flakes slide further against the pointer than far ones.
         const x = f.x - lookX * d * 26
-        // The snow belongs to the scene and not to the glass: when the page
-        // scrolls, the flakes go with it, the nearest ones all the way and the
-        // far ones less, as things do at a distance. One that leaves at one
-        // edge comes back in at the other.
-        const span = h + pad * 2
-        const held = f.y - scrollY * Math.min(1.15, 0.3 + d * 0.7) - lookY * d * 14
-        let y = ((((held + pad) % span) + span) % span) - pad
-        if (arriving !== null) {
-          // Still on its way down from above the screen: far flakes take longer.
-          const p = Math.min(1, arriving / (2.2 + (1.6 - Math.min(d, 1.6)) * 1.6))
-          y -= (1 - easeOut(p)) * span
-          if (y < -pad) continue
-        }
+        const y = f.y - lookY * d * 14
+        if (y < -pad) continue
         if (floor !== Infinity) {
           const low = y >= floor - ground.now.top(x)
           if (lands && low && f.low === false && f.L.kind !== 3) ground.now.land(x, f.r)
           f.low = low
-          if (y - f.r > floor) continue
         }
-        g.globalAlpha = f.a * (still ? 0.45 : clear(x, y + scrollY, f.r))
+        // It fades and comes back gently, also when a scroll brings words to it.
+        const shows = still ? 0.45 : clear(x, y + scrollY, f.r)
+        f.shows = f.shows === null || !dt ? shows : f.shows + (shows - f.shows) * Math.min(1, dt * 7)
+        g.globalAlpha = f.a * f.shows
         if (f.L.kind === 2) {
           g.setTransform(dpr, 0, 0, dpr, x * dpr, y * dpr)
           g.rotate(f.turn)
@@ -269,17 +262,19 @@ export default function SnowCanvas() {
         }
       }
       g.globalAlpha = 1
-      if (floor < h) g.clearRect(0, Math.max(0, floor), w, h)
     }
 
     let dpr = 1
-    // A phone's address bar sliding away on a scroll changes the height alone:
-    // the same snow carries on, and only a new width scatters it afresh.
+    // The canvas is as tall as the screen with a phone's address bar away
+    // (holiday.css), so the bar sliding in and out on a scroll changes nothing
+    // here. Only a new width scatters the snow afresh.
     const size = () => {
+      const was = `${w} ${h} ${dpr}`
+      const sameWidth = w === canvas.clientWidth && flakes.length > 0
       dpr = Math.min(window.devicePixelRatio || 1, 2)
-      const sameWidth = w === window.innerWidth && flakes.length > 0
-      w = window.innerWidth
-      h = window.innerHeight
+      w = canvas.clientWidth
+      h = canvas.clientHeight
+      if (flakes.length && was === `${w} ${h} ${dpr}`) return
       canvas.width = Math.round(w * dpr)
       canvas.height = Math.round(h * dpr)
       g.setTransform(dpr, 0, 0, dpr, 0, 0)
@@ -291,6 +286,7 @@ export default function SnowCanvas() {
     const frame = (now) => {
       const dt = Math.min((now - last) / 1000, 0.05)
       last = now
+      arrived.current = true
       draw(dt)
       raf = requestAnimationFrame(frame)
     }
@@ -306,37 +302,29 @@ export default function SnowCanvas() {
     const sync = () => (document.hidden ? stop() : start())
 
     // The pointer's sideways travel leans the snow that way for a moment, and
-    // where it rests shifts the layers against each other.
+    // where it rests shifts the layers against each other. A finger does not: it
+    // is there to scroll.
     let px = null
     const onMove = (e) => {
+      if (e.pointerType === 'touch') return
       if (px !== null) windAim = Math.max(-30, Math.min(30, windAim + (e.clientX - px) * 0.25))
       px = e.clientX
       aimX = (e.clientX / w) * 2 - 1
       aimY = (e.clientY / h) * 2 - 1
     }
 
-    // The still frame of a reader who asked for less motion is not drawn again as
-    // the page scrolls: it is cut off at the ground instead.
-    const cut = () => {
-      const below = Math.max(0, h - Math.max(0, groundAt()))
-      canvas.style.clipPath = below ? `inset(0 0 ${below}px 0)` : ''
-    }
-    const motionless = prefersReducedMotion()
-
     size()
     sync()
-    if (motionless) window.addEventListener('scroll', cut, { passive: true })
     window.addEventListener('resize', size)
     window.addEventListener('pointermove', onMove, { passive: true })
     document.addEventListener('visibilitychange', sync)
     return () => {
       stop()
-      window.removeEventListener('scroll', cut)
       window.removeEventListener('resize', size)
       window.removeEventListener('pointermove', onMove)
       document.removeEventListener('visibilitychange', sync)
     }
-  }, [theme])
+  }, [theme, arrived])
 
   return <canvas ref={ref} className="hol-snow hol-piece" aria-hidden="true" />
 }

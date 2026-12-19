@@ -169,6 +169,10 @@ const BED_HURRY = 3
 // In bed he fills up to this much of the header bar's height.
 const BED_FILL = 0.92
 const SETTLED_MS = 450
+// To and from his bed under the Christmas tree he fades out and in again there
+// (Dash.css has the same length). Sent by the cross, he says so first.
+const FADE_MS = 450
+const FADE_SAYS_MS = 1300
 // A jump: how high, and how far forward when there is room, in drawn pixels.
 const JUMP_HIGH = 12
 const JUMP_FAR = 34
@@ -279,7 +283,7 @@ export default function Dash() {
     // His bed is under the Christmas tree: on the home page, with the holiday
     // theme on. Asleep there, `pos` is measured from the top of the page.
     let underTree = false
-    // The theme was switched on this page: his bed may move, and he walks to it.
+    // The theme was switched on this page: his bed may move, and he fades over to it.
     let bedMoves = false
 
     // --- Measuring the page ------------------------------------------------
@@ -497,10 +501,10 @@ export default function Dash() {
 
     const onScreen = (p) => p.y + h > 0 && p.y < viewH()
 
-    // The way to his bed. One under a tree that is off the screen is reached by
-    // leaving at the top or the bottom.
-    function legsToBed(spot) {
-      return eightWayLegs(pos, { x: spot.x, y: Math.max(-h, Math.min(spot.y, viewH())) })
+    // He fades away where he is, after `wait`, and the frame loop lays him down
+    // in his bed once he is gone (lieDown brings him back into sight).
+    function fadeToBed(now, wait = 0) {
+      setState({ name: 'fade', asleep: state.name === 'nap', at: now + wait, until: now + wait + FADE_MS })
     }
 
     // Asleep: the tree may come, go or move with the page around it.
@@ -508,9 +512,9 @@ export default function Dash() {
       const art = tree()
       if (Boolean(art) !== underTree) {
         const at = layer.dataset.tree ? { x: pos.x, y: pos.y - window.scrollY } : pos
-        const walks = bedMoves && !still.matches && onScreen(at)
+        const fades = bedMoves && !still.matches && onScreen(at)
         bedMoves = false
-        if (walks) goToBed(now, true)
+        if (fades) goToBed(now, true)
         else lieDown()
       } else if (art) {
         const spot = treeSpot(art.getBoundingClientRect(), { w, h })
@@ -556,8 +560,9 @@ export default function Dash() {
       layer.dataset.high = spot.inBar ? 'true' : 'false'
     }
 
-    // The cross: off he goes to his bed and lies down there. With reduced
-    // motion he is there at once. `quiet`: his bed has moved, and he says nothing.
+    // The cross: off he goes to his bed and lies down there. He walks to the
+    // header, and fades over to the tree. With reduced motion he is there at
+    // once. `quiet`: his bed has moved, and he fades over to it without a word.
     function goToBed(now, quiet = false) {
       leaveTree()
       setDashNapping(true)
@@ -568,19 +573,24 @@ export default function Dash() {
       bedward = true
       layer.dataset.bed = 'true'
       sprite.title = 'Wake Dash'
+      if (!still.matches && (quiet || tree())) {
+        fadeToBed(now, quiet ? 0 : FADE_SAYS_MS)
+        if (!quiet) say(TREE_BED_PROMPTS, now)
+        return
+      }
       const spot = makeBed()
-      // Down from the header he stays over it until he is out of it.
-      if (!underTree) tuckIn(spot)
+      tuckIn(spot)
       if (still.matches) return lieDown(spot)
-      const legs = legsToBed(spot)
+      const legs = eightWayLegs(pos, spot)
       route = legs.slice(1)
       walkTo(legs[0])
-      if (!quiet) say(underTree ? TREE_BED_PROMPTS : BED_PROMPTS, now)
+      say(BED_PROMPTS, now)
     }
 
     function lieDown(spot = makeBed()) {
       bedward = false
       route = []
+      delete layer.dataset.fading
       if (underTree) {
         layer.dataset.tree = 'true'
         pos = { x: spot.x + window.scrollX, y: spot.y + window.scrollY }
@@ -612,6 +622,7 @@ export default function Dash() {
       hovered = false
       route = []
       delete layer.dataset.bed
+      delete layer.dataset.fading
       sprite.title = ''
       leaveTree()
       underTree = false
@@ -764,8 +775,10 @@ export default function Dash() {
               // The page may have scrolled, or the tree come or gone, since he
               // set out: if he can be seen to be in the wrong place, he goes on.
               const spot = makeBed()
-              if (onScreen(spot) && Math.hypot(spot.x - pos.x, spot.y - pos.y) > 4 * s) {
-                const legs = legsToBed(spot)
+              if (underTree) {
+                fadeToBed(now)
+              } else if (Math.hypot(spot.x - pos.x, spot.y - pos.y) > 4 * s) {
+                const legs = eightWayLegs(pos, spot)
                 route = legs.slice(1)
                 walkTo(legs[0])
               } else {
@@ -788,6 +801,12 @@ export default function Dash() {
         if (now >= state.until) walkTo(state.resume)
       } else if (state.name === 'idle') {
         if (now >= state.until && !hovered && !dragging) setOff()
+      } else if (state.name === 'fade') {
+        if (now >= state.at) layer.dataset.fading = 'true'
+        if (now >= state.until) {
+          hush()
+          lieDown()
+        }
       } else if (state.name === 'nap') {
         keepBed(now)
       } else if (state.name === 'sleep') {
@@ -845,6 +864,8 @@ export default function Dash() {
         draw(ROW[pose.row], pose.col, state.flip, up ? `translateY(${-up}px)` : '')
       } else if (state.name === 'sleep') {
         draw(ROW.sleep, asleepPose(), false, '')
+      } else if (state.name === 'fade' && state.asleep) {
+        draw(ROW.sleep, 1, false, '')
       } else if (state.name === 'nap') {
         draw(ROW.sleep, still.matches ? 1 : asleepPose(), false, '')
       } else if (state.name === 'parked') {
