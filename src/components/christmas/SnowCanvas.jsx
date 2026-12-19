@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react'
 import { prefersReducedMotion } from '../../lib/motion.js'
 import { useTheme } from '../../lib/theme.js'
+import { ground } from './drift.js'
 
 // The snow: one fixed canvas at the very bottom of the page's stacking context
 // (Layout's root), so it falls behind cards, text and buttons. Text has no fill
@@ -16,6 +17,9 @@ import { useTheme } from '../../lib/theme.js'
 // comes on the snow starts at the top of the screen and falls into place, the
 // nearest flakes first. It stops while the tab is hidden, draws one still
 // frame for a reader who asked for less motion, and thins out on a phone.
+//
+// On the home page it ends at a snowbank under the tree (SnowDrift.jsx): flakes
+// land on it, and none falls below it.
 //
 // White snow does not show on the light theme's near-white page. There each
 // flake is white with a cool blue edge and shadow, so it reads as snow and
@@ -195,8 +199,17 @@ export default function SnowCanvas() {
       return BEHIND + (1 - BEHIND) * (near / FADE)
     }
 
+    // Where the ground is on the screen, or Infinity on a page without one.
+    const groundAt = () => (ground.now ? ground.now.el.getBoundingClientRect().bottom : Infinity)
+    let scrollWas = window.scrollY
+
     function draw(dt) {
       const scrollY = window.scrollY
+      const floor = groundAt()
+      // Flakes land while the page is still: as it scrolls they and the ground
+      // go by at different speeds.
+      const lands = dt > 0 && scrollY === scrollWas && floor < h + 100 && floor > 0
+      scrollWas = scrollY
       sinceMeasured += dt
       // A still frame stays put while the page scrolls over it, so there are no
       // words to keep clear of: all of it is drawn faint instead.
@@ -239,6 +252,12 @@ export default function SnowCanvas() {
           y -= (1 - easeOut(p)) * span
           if (y < -pad) continue
         }
+        if (floor !== Infinity) {
+          const low = y >= floor - ground.now.top(x)
+          if (lands && low && f.low === false && f.L.kind !== 3) ground.now.land(x, f.r)
+          f.low = low
+          if (y - f.r > floor) continue
+        }
         g.globalAlpha = f.a * (still ? 0.45 : clear(x, y + scrollY, f.r))
         if (f.L.kind === 2) {
           g.setTransform(dpr, 0, 0, dpr, x * dpr, y * dpr)
@@ -250,6 +269,7 @@ export default function SnowCanvas() {
         }
       }
       g.globalAlpha = 1
+      if (floor < h) g.clearRect(0, Math.max(0, floor), w, h)
     }
 
     let dpr = 1
@@ -295,13 +315,23 @@ export default function SnowCanvas() {
       aimY = (e.clientY / h) * 2 - 1
     }
 
+    // The still frame of a reader who asked for less motion is not drawn again as
+    // the page scrolls: it is cut off at the ground instead.
+    const cut = () => {
+      const below = Math.max(0, h - Math.max(0, groundAt()))
+      canvas.style.clipPath = below ? `inset(0 0 ${below}px 0)` : ''
+    }
+    const motionless = prefersReducedMotion()
+
     size()
     sync()
+    if (motionless) window.addEventListener('scroll', cut, { passive: true })
     window.addEventListener('resize', size)
     window.addEventListener('pointermove', onMove, { passive: true })
     document.addEventListener('visibilitychange', sync)
     return () => {
       stop()
+      window.removeEventListener('scroll', cut)
       window.removeEventListener('resize', size)
       window.removeEventListener('pointermove', onMove)
       document.removeEventListener('visibilitychange', sync)

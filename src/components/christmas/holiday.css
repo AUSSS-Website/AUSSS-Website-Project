@@ -55,6 +55,21 @@ html[data-holiday] #home > .bg-gradient-to-b {
   }
 }
 
+/* The bank the home page's snow ends on (SnowDrift.jsx). */
+.hol-drift {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.hol-drift > canvas {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  max-width: none;
+  image-rendering: pixelated;
+}
+
 /* --- Fairy lights under the bar ------------------------------------------- */
 
 .hol-lights {

@@ -39,7 +39,7 @@ const committee = (abbr, vx, vy) => hang(abbr, vx, vy, {
     to: `/committees/${slugFor(byAbbr[abbr])}`,
   })
 
-// `to` is the page a double click opens.
+// `to` is the page a double click opens; a few things belong to nobody and have none.
 const ORNAMENTS = [
   hang('ausss', 412, 212, { label: 'AUSSS', to: '/#about' }),
   committee('SCOPE', 316, 336),
@@ -48,7 +48,7 @@ const ORNAMENTS = [
   committee('SCOME', 256, 460),
   hang('dashPlush', 412, 448, { label: 'Dash, our mascot', to: '/merch' }),
   committee('SCORP', 568, 460),
-  hang('cane', 196, 600, { label: 'Whoever finds it first', to: '/sorting' }),
+  hang('cane', 196, 600, { label: 'Just a candy cane' }),
   committee('SCOPH', 318, 598),
   hang('wings', 412, 598, { label: 'IFMSA-Egypt', to: '/constitution#ifmsa-egypt' }),
   committee('SCORA', 506, 598),
@@ -56,13 +56,13 @@ const ORNAMENTS = [
   hang('bells', 146, 716, { label: 'Jingle bells', to: '/events' }),
   committee('PSD', 238, 724),
   committee('PNSD', 326, 728),
-  hang('gingerbread', 412, 736, { label: 'Dash’s midnight snack', to: '/magazine' }),
+  hang('gingerbread', 412, 736, { label: 'Just a gingerbread man' }),
   committee('CBSD', 498, 728),
   committee('RSD', 586, 724),
-  hang('bow', 676, 720, { label: 'The spare bow', to: '/gallery' }),
+  hang('bow', 676, 720, { label: 'Just a bow' }),
   hang('stethoscope', 150, 810, { label: 'Every future doctor', to: '/exchange' }),
   hang('coat', 282, 826, { label: 'Your first white coat', to: '/join' }),
-  hang('kit', 548, 824, { label: 'First aid, just in case', to: '/committees/scoph' }),
+  hang('kit', 548, 824, { label: 'Just a first aid kit' }),
   hang('badge', 680, 810, { label: 'Our members', to: '/members' }),
 ]
 
@@ -230,7 +230,7 @@ export default function Tree() {
             const now = performance.now()
             const twice = lastClick.current.i === i && now - lastClick.current.at < DOUBLE_MS
             lastClick.current = { i, at: now }
-            if (twice) {
+            if (twice && o.to) {
               navigate(o.to)
               return
             }

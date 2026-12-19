@@ -377,6 +377,12 @@ if (what === 'links') {
       if (here !== '/') problems.push(`links: one click on ${label} already left for ${here}`)
       await press()
       await press()
+      // The candy cane and the like belong to nobody.
+      if (label.startsWith('Just a')) {
+        await page.waitForTimeout(700)
+        if (await page.evaluate(() => location.pathname + location.hash !== '/')) problems.push(`links: ${label} opens a page`)
+        continue
+      }
       const left = await page.waitForFunction(() => location.pathname + location.hash !== '/', null, { timeout: 3000 }).then(() => true, () => false)
       if (!left) {
         problems.push(`links: a double ${phone ? 'tap' : 'click'} on ${label} goes nowhere`)
@@ -487,6 +493,64 @@ if (what === 'bed') {
     await page.context().close()
   }
   await Promise.all([[375, 720, 'dark'], [820, 1100, 'light'], [1440, 900, 'light']].map(look))
+}
+
+// The snow ends at the bank under the tree: the bank grows, and there is no snow
+// on the screen below it, moving or still.
+if (what === 'drift') {
+  const look = async ([w, h, theme, reducedMotion]) => {
+    const page = await open(w, h, { theme, holiday: true })
+    if (reducedMotion) await page.emulateMedia({ reducedMotion: 'reduce' })
+    const name = `drift ${w}${reducedMotion ? ' still' : ''}`
+    await page.goto(BASE + '/', { waitUntil: 'networkidle' })
+    await page.waitForSelector('.hol-drift canvas')
+    const to = (share) =>
+      page.evaluate((s) => {
+        const r = document.querySelector('.hol-drift').getBoundingClientRect()
+        scrollTo({ top: r.bottom + scrollY - innerHeight * s, behavior: 'instant' })
+      }, share)
+    const read = () =>
+      page.evaluate(() => {
+        const count = (c, y0 = 0) => {
+          const at = Math.round(y0 * (c.height / c.clientHeight))
+          if (at >= c.height) return 0
+          const d = c.getContext('2d').getImageData(0, at, c.width, c.height - at).data
+          let n = 0
+          for (let i = 3; i < d.length; i += 4) if (d[i]) n++
+          return n
+        }
+        const floor = document.querySelector('.hol-drift').getBoundingClientRect().bottom
+        const snow = document.querySelector('.hol-snow')
+        const cut = Number(/inset\(0px 0px ([\d.]+)px/.exec(getComputedStyle(snow).clipPath)?.[1] || 0)
+        const from = Math.max(0, floor)
+        return {
+          bank: count(document.querySelector('.hol-drift canvas')),
+          above: floor > 0 ? count(snow) : 0,
+          below: innerHeight - cut <= from + 1 ? 0 : count(snow, from + 1),
+          wide: document.documentElement.scrollWidth - innerWidth,
+        }
+      })
+    await to(0.7)
+    await page.waitForTimeout(reducedMotion ? 400 : 4500)
+    const first = await read()
+    await page.screenshot({ path: `${OUT}/${name.replaceAll(' ', '-')}.png` })
+    if (!first.bank) problems.push(`${name}: there is no bank`)
+    if (!first.above) problems.push(`${name}: no snow falls above the bank`)
+    if (first.below) problems.push(`${name}: snow shows below the bank`)
+    if (first.wide > 0) problems.push(`${name}: the page is ${first.wide}px too wide`)
+    await page.waitForTimeout(reducedMotion ? 400 : 8000)
+    const second = await read()
+    if (reducedMotion ? second.bank !== first.bank : second.bank <= first.bank) problems.push(`${name}: the bank went from ${first.bank} to ${second.bank}`)
+    await to(-1)
+    await page.waitForTimeout(400)
+    if ((await read()).below) problems.push(`${name}: snow shows further down the page`)
+    await page.evaluate(() => scrollTo({ top: 0, behavior: 'instant' }))
+    await page.waitForTimeout(400)
+    if (!(await read()).below && !(await read()).above) problems.push(`${name}: the snow does not come back at the top`)
+    console.log(`${name}: ${first.bank} to ${second.bank} pixels of snow`)
+    await page.context().close()
+  }
+  await Promise.all([[375, 720, 'dark'], [820, 1100, 'light'], [1440, 900, 'light'], [1440, 900, 'dark', true]].map(look))
 }
 
 if (what === 'pages') {
