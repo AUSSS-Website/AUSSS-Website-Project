@@ -16,6 +16,14 @@ const what = process.argv[2] || 'ribbon'
 const browser = await chromium.launch()
 const problems = []
 
+// How far the page's first line is under the lowest bulb.
+const clearance = (page) =>
+  page.evaluate(() => {
+    const low = Math.max(...[...document.querySelectorAll('.hol-bulb')].map((b) => b.getBoundingClientRect().bottom))
+    const lines = [...document.querySelectorAll('main :is(a, p, h1, h2)')].map((e) => e.getBoundingClientRect()).filter((r) => r.width && r.height)
+    return Math.round(Math.min(...lines.map((r) => r.top)) - low)
+  })
+
 async function open(width, height, { theme = 'light', holiday = false, wake = false, scale = 1 } = {}) {
   const ctx = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: scale })
   await ctx.addInitScript(
@@ -119,7 +127,7 @@ if (what === 'shell') {
       await page.screenshot({ path: `${OUT}/shell-${theme}-${w}-home.png` })
       // The bulbs hang over the top of the hero: none may reach its first line.
       const gap = await page.evaluate(() => {
-        const bulbs = [...document.querySelectorAll('.hol-bulb__body')].map((b) => b.getBoundingClientRect().bottom)
+        const bulbs = [...document.querySelectorAll('.hol-bulb')].map((b) => b.getBoundingClientRect().bottom)
         const line = document.querySelector('#home > .container-prose > p')
         return bulbs.length && line ? line.getBoundingClientRect().top - Math.max(...bulbs) : null
       })
@@ -141,6 +149,66 @@ if (what === 'shell') {
       await page.context().close()
     }
   }
+}
+
+// The fairy lights: they blink, a click turns a bulb off, and no bulb ever takes
+// a click from a control under it or hangs over the floating Back button.
+if (what === 'lights') {
+  const look = async ([w, h, theme]) => {
+    const page = await open(w, h, { theme, holiday: true, scale: 2 })
+    await page.goto(BASE + '/committees/scora', { waitUntil: 'networkidle' })
+    await page.waitForSelector('.hol-lights[data-stage="on"]')
+    const read = () =>
+      page.evaluate(() => [...document.querySelectorAll('.hol-bulb__lit')].map((b) => b.dataset.lit === 'true'))
+    const seen = []
+    for (let i = 0; i < 6; i++) {
+      seen.push(await read())
+      await page.waitForTimeout(900)
+    }
+    if (new Set(seen.map(String)).size < 2) problems.push(`lights ${w}: they never blink`)
+    if (!seen.every((s) => s.every((on, i) => i % 8 !== 1 || on))) problems.push(`lights ${w}: SCORA's bulbs go out on its own page`)
+    await page.screenshot({ path: `${OUT}/lights-${w}.png`, clip: { x: 0, y: 0, width: Math.min(w, 1000), height: 220 } })
+    const facts = await page.evaluate(() => {
+      const bulbs = [...document.querySelectorAll('.hol-bulb')].map((b) => b.getBoundingClientRect())
+      const back = [...document.querySelectorAll('button[aria-label^="Go back"]')].map((b) => b.getBoundingClientRect()).find((r) => r.width)
+      const over = bulbs.filter((b) => back && b.left < back.right && b.right > back.left && b.top < back.bottom && b.bottom > back.top)
+      const taken = bulbs.filter((b) => document.elementFromPoint(b.left + b.width / 2, b.top + 34)?.closest('.hol-lights'))
+      return { bulbs: bulbs.length, over: over.length, taken: taken.length, wide: document.documentElement.scrollWidth - innerWidth }
+    })
+    if (facts.over) problems.push(`lights ${w}: ${facts.over} bulbs hang over Back`)
+    if (facts.taken) problems.push(`lights ${w}: ${facts.taken} bulbs take clicks`)
+    if (facts.wide > 0) problems.push(`lights ${w}: the page is ${facts.wide}px too wide`)
+    // The second bulb is SCORA's, always lit here: a click on bare page puts it out.
+    const first = await clearance(page)
+    console.log(`lights ${w}: the page's first line is ${first}px below the bulbs`)
+    if (first < 0) problems.push(`lights ${w}: the bulbs cover the page's first line`)
+    const spot = await page.evaluate((controls) => {
+      const bulbs = [...document.querySelectorAll('.hol-bulb')]
+      for (let i = 1; i < bulbs.length; i += 8) {
+        const r = bulbs[i].getBoundingClientRect()
+        const at = { i, x: r.left + r.width / 2, y: r.top + 34 }
+        const el = document.elementFromPoint(at.x, at.y)
+        if (el && !el.closest(controls)) return at
+      }
+      return null
+    }, 'a, button, input, select, textarea, label, summary, iframe, [role="button"]')
+    if (!spot) problems.push(`lights ${w}: no bulb to click`)
+    else {
+      await page.mouse.click(spot.x, spot.y)
+      await page.waitForTimeout(100)
+      if ((await read())[spot.i]) problems.push(`lights ${w}: a click does not turn a bulb off`)
+    }
+    await page.locator('footer').scrollIntoViewIfNeeded()
+    await page.evaluate(() => {
+      const top = document.querySelector('footer').getBoundingClientRect().top + scrollY
+      scrollTo({ top: top - 240, behavior: 'instant' })
+    })
+    await page.waitForTimeout(900)
+    await page.screenshot({ path: `${OUT}/lights-${w}-footer.png`, clip: { x: 0, y: 200, width: w, height: 300 } })
+    console.log(`lights ${w}: ${facts.bulbs} bulbs`)
+    await page.context().close()
+  }
+  await Promise.all([[375, 720, 'light'], [820, 900, 'dark'], [1440, 900, 'light']].map(look))
 }
 
 // Dash's Christmas clothes: only fetched once the theme is on, put on and taken
@@ -281,6 +349,8 @@ if (what === 'pages') {
         await page.waitForTimeout(1600)
         const name = path === '/' ? 'home' : path.slice(1).replace(/\//g, '-')
         await page.screenshot({ path: `${OUT}/page-${theme}-${w}-${name}.png` })
+        const clear = await clearance(page)
+        if (!(clear >= 0)) problems.push(`${name} ${theme} ${w}: the bulbs cover its first line by ${-clear}px`)
         const over = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
         if (over > 0) problems.push(`${name} ${theme} ${w}: page is ${over}px wider than the screen`)
       }

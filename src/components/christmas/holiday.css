@@ -64,6 +64,8 @@ html[data-holiday] #home > .bg-gradient-to-b {
   right: 0;
   height: 58px;
   margin-top: -1px;
+  /* The last column of pixels may stand a little past the screen's edge. */
+  overflow-x: clip;
   pointer-events: none;
   transition: opacity 180ms ease-out, visibility 180ms;
 }
@@ -71,75 +73,59 @@ html[data-holiday] #home > .bg-gradient-to-b {
   opacity: 0;
   visibility: hidden;
 }
-.hol-lights > svg {
+/* The lights are pixel art, two CSS pixels to a drawn one, and nothing in them
+   takes a click (NavLights.jsx). */
+.hol-px {
+  position: absolute;
   display: block;
-  overflow: visible;
+  background-repeat: no-repeat;
+  image-rendering: pixelated;
 }
-/* Each bulb throws a shadow on the page behind it, so it stands off it. */
-.hol-bulb__body {
-  filter: drop-shadow(1.5px 4px 3px rgb(0 0 0 / 0.38));
+.hol-cord {
+  position: absolute;
+  top: 0;
+  left: 0;
+  max-width: none;
 }
-html.dark .hol-bulb__body {
-  filter: drop-shadow(1.5px 4px 3px rgb(0 0 0 / 0.7));
+.hol-cord__dark {
+  fill: #0b2423;
 }
-.hol-bulb__lit svg {
-  filter: saturate(1.25) brightness(1.06);
+.hol-cord__green {
+  fill: #35704f;
 }
-.hol-bulb__hit {
-  pointer-events: auto;
-  cursor: pointer;
+html.dark .hol-cord__dark {
+  fill: #16423a;
 }
-.hol-lights.is-hidden .hol-bulb__hit {
-  pointer-events: none;
+html.dark .hol-cord__green {
+  fill: #4f9a6c;
 }
-/* On, one after another from the right; a clicked bulb fades at once. */
+html.dark .hol-day,
+html:not(.dark) .hol-night {
+  display: none;
+}
+.hol-bulb {
+  transform-origin: 50% 2px;
+}
+.hol-glow,
 .hol-bulb__lit {
   opacity: 0;
-  transition: opacity 520ms ease-out;
+  transition: opacity 180ms ease-out;
 }
-.hol-lights[data-lit='true'] .hol-bulb__lit {
+.hol-glow[data-lit='true'],
+.hol-bulb__lit[data-lit='true'] {
   opacity: 1;
-  transition-delay: calc(var(--i) * 48ms);
 }
-/* Each colour's glow swells and fades on its own beat, so the string
-   twinkles in turn and never all at once. */
-@media (prefers-reduced-motion: no-preference) {
-  .hol-bulb__halo {
-    transform-box: fill-box;
-    transform-origin: center;
-    animation: hol-twinkle 2.8s ease-in-out infinite;
-    animation-delay: calc(var(--c) * -0.7s);
-  }
-}
-@keyframes hol-twinkle {
-  0%,
-  100% {
-    opacity: 1;
-    transform: scale(1.1);
-  }
-  50% {
-    opacity: 0.35;
-    transform: scale(0.75);
-  }
-}
-/* On the light page the halos need more body to show. */
-html:not(.dark) .hol-bulb__halo {
-  mix-blend-mode: multiply;
-}
-.hol-lights[data-lit='true'] .hol-bulb[data-off] .hol-bulb__lit {
-  opacity: 0;
-  transition-delay: 0ms;
-}
-.hol-lights[data-lit='true'] .hol-bulb:not([data-off]):active .hol-bulb__lit {
-  transition-delay: 0ms;
+/* When the ribbon is pulled they come on one after another from the right. */
+.hol-lights[data-stage='starting'] :is(.hol-glow, .hol-bulb__lit) {
+  transition-delay: calc(var(--i) * 45ms);
 }
 
 /* --- Garland along the footer --------------------------------------------- */
 
 .hol-garland {
   position: absolute;
-  top: -3px;
-  left: 0;
+  inset: 0 0 auto;
+  height: 104px;
   pointer-events: none;
   --hol-delay: 500ms;
 }
@@ -149,6 +135,7 @@ html:not(.dark) .hol-bulb__halo {
     animation: none;
     transition: none;
   }
+  .hol-glow,
   .hol-bulb__lit {
     transition: none !important;
   }
@@ -253,9 +240,11 @@ html[data-holiday] #officials a.group:focus-visible {
 
 /* Committee pages: the bauble hangs from under the bar, left of the logo on a
    phone (the link above the logo fills the right) and to the right from there. */
+/* The page stands lower while the lights are up (at the end of this file), so
+   the thread starts that much higher in it, out of sight behind the bar. */
 .hol-hang {
   position: absolute;
-  top: 6rem;
+  top: 2rem;
   left: 0.5rem;
   width: 3.4rem;
   overflow: visible;
@@ -275,7 +264,8 @@ html.dark .hol-hang__swing {
 .hol-hang__thread {
   display: block;
   width: 2px;
-  height: 4.6rem;
+  /* Long on a phone, so the bauble hangs under the page's first link. */
+  height: 7.8rem;
   margin: 0 auto -2px;
   background: #b58a32;
 }
@@ -293,11 +283,15 @@ html.dark .hol-hang__swing {
     right: 13%;
     width: 5rem;
   }
+  .hol-hang__thread {
+    height: 4.6rem;
+  }
 }
 /* On the desktop bar the ribbon hangs under "Check membership", so the bauble
    keeps further left of it. */
 @media (min-width: 1024px) {
   .hol-hang {
+    top: 4rem;
     right: 24%;
   }
 }
@@ -759,7 +753,7 @@ html:not(.dark) .hol-ptree__glow {
 /* The home page's first line starts below the bulbs, which hang over the top
    of the hero. */
 html[data-holiday='on'] #home > .container-prose {
-  padding-top: 11rem;
+  padding-top: 11.75rem;
 }
 @media (min-width: 640px) {
   html[data-holiday='on'] #home > .container-prose {
@@ -771,7 +765,19 @@ html[data-holiday='on'] #home > .container-prose {
     padding-top: 12.5rem;
   }
 }
+/* Every other page moves down a little too, so its first line clears them. */
+html[data-holiday='on'] main:not(:has(#home)) {
+  padding-top: 4rem;
+}
+@media (min-width: 1024px) {
+  html[data-holiday='on'] main:not(:has(#home)) {
+    padding-top: 2rem;
+  }
+}
 @media (prefers-reduced-motion: no-preference) {
+  main:not(:has(#home)) {
+    transition: padding-top 500ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
   #home > .container-prose {
     transition: padding-top 500ms cubic-bezier(0.2, 0.8, 0.2, 1);
   }
