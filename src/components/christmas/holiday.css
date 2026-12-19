@@ -585,6 +585,10 @@ html:not(.dark) .hol-ptree__glow {
 .hol-ptree__hang {
   transform: translateX(-50%);
   cursor: pointer;
+  /* A double tap opens a page: it must not zoom or select anything. */
+  touch-action: manipulation;
+  -webkit-user-select: none;
+  user-select: none;
 }
 .hol-ptree__swing {
   display: block;

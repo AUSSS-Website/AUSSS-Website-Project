@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
-import { committees } from '../../data/society.js'
+import { useNavigate } from 'react-router-dom'
+import { committees, slugFor } from '../../data/society.js'
 import { useTermVars } from '../../hooks/useCurrentTerm.js'
 import { prefersReducedMotion } from '../../lib/motion.js'
 import { settled, stepSpring } from './spring.js'
@@ -14,11 +15,15 @@ import { spriteStyle } from './sprite.js'
 // a small Dash, a doctor's things, and sweets, bells, bows and presents.
 //
 // The tree stands still. A pointer over an ornament (or a tap) sets it
-// swinging like a pendulum and names it; a click on the star sends a wave of
+// swinging like a pendulum and names it, and a double click (or tap) opens the
+// page it belongs to; a click on the star sends a wave of
 // brightness down the bulbs. It is decoration: one image to a screen reader,
 // and nothing in it is in the tab order.
 
 const SWING = { stiffness: 34, damping: 1.7 }
+// Two clicks on one ornament within this are a double click. Counted here, as
+// phones do not all send one for a double tap.
+const DOUBLE_MS = 450
 const { width: W, height: H } = PIXEL_TREE
 const byAbbr = Object.fromEntries(committees.map((c) => [c.abbr, c]))
 
@@ -29,32 +34,36 @@ const hang = (sprite, vx, vy, more = {}) => {
   const [x, y] = place(vx, vy)
   return { sprite, x, y, ...more }
 }
-const committee = (abbr, vx, vy) => hang(abbr, vx, vy, { label: `${abbr} · ${byAbbr[abbr]?.name || ''}` })
+const committee = (abbr, vx, vy) => hang(abbr, vx, vy, {
+    label: `${abbr} · ${byAbbr[abbr].name}`,
+    to: `/committees/${slugFor(byAbbr[abbr])}`,
+  })
 
+// `to` is the page a double click opens.
 const ORNAMENTS = [
-  hang('ausss', 412, 212, { label: 'AUSSS' }),
+  hang('ausss', 412, 212, { label: 'AUSSS', to: '/#about' }),
   committee('SCOPE', 316, 336),
-  hang('yellow', 412, 344, { label: '{years} years of AUSSS', years: true }),
+  hang('yellow', 412, 344, { label: '{years} years of AUSSS', years: true, to: '/#about' }),
   committee('SCORE', 508, 336),
   committee('SCOME', 256, 460),
-  hang('dashPlush', 412, 448, { label: 'Dash, our mascot' }),
+  hang('dashPlush', 412, 448, { label: 'Dash, our mascot', to: '/merch' }),
   committee('SCORP', 568, 460),
-  hang('cane', 196, 600, { label: 'Whoever finds it first' }),
+  hang('cane', 196, 600, { label: 'Whoever finds it first', to: '/sorting' }),
   committee('SCOPH', 318, 598),
-  hang('wings', 412, 598, { label: 'IFMSA-Egypt' }),
+  hang('wings', 412, 598, { label: 'IFMSA-Egypt', to: '/constitution#ifmsa-egypt' }),
   committee('SCORA', 506, 598),
-  hang('stocking', 632, 598, { label: 'Dash’s stocking' }),
-  hang('bells', 146, 716, { label: 'Jingle bells' }),
+  hang('stocking', 632, 598, { label: 'Dash’s stocking', to: '/merch' }),
+  hang('bells', 146, 716, { label: 'Jingle bells', to: '/events' }),
   committee('PSD', 238, 724),
   committee('PNSD', 326, 728),
-  hang('gingerbread', 412, 736, { label: 'Dash’s midnight snack' }),
+  hang('gingerbread', 412, 736, { label: 'Dash’s midnight snack', to: '/magazine' }),
   committee('CBSD', 498, 728),
   committee('RSD', 586, 724),
-  hang('bow', 676, 720, { label: 'The spare bow' }),
-  hang('stethoscope', 150, 810, { label: 'Every future doctor' }),
-  hang('coat', 282, 826, { label: 'Your first white coat' }),
-  hang('kit', 548, 824, { label: 'First aid, just in case' }),
-  hang('badge', 680, 810, { label: 'Our members' }),
+  hang('bow', 676, 720, { label: 'The spare bow', to: '/gallery' }),
+  hang('stethoscope', 150, 810, { label: 'Every future doctor', to: '/exchange' }),
+  hang('coat', 282, 826, { label: 'Your first white coat', to: '/join' }),
+  hang('kit', 548, 824, { label: 'First aid, just in case', to: '/committees/scoph' }),
+  hang('badge', 680, 810, { label: 'Our members', to: '/members' }),
 ]
 
 const BULBS = [
@@ -108,7 +117,9 @@ function PixelNumber({ value }) {
 }
 
 export default function Tree() {
+  const navigate = useNavigate()
   const { years } = useTermVars()
+  const lastClick = useRef({ i: -1, at: 0 })
   const boxRef = useRef(null)
   const glowRefs = useRef([])
   const swingRefs = useRef([])
@@ -216,6 +227,13 @@ export default function Tree() {
           }}
           onPointerLeave={(e) => e.pointerType !== 'touch' && hide(120)}
           onClick={() => {
+            const now = performance.now()
+            const twice = lastClick.current.i === i && now - lastClick.current.at < DOUBLE_MS
+            lastClick.current = { i, at: now }
+            if (twice) {
+              navigate(o.to)
+              return
+            }
             nudge(i, 130)
             show(i)
             hide(2400)

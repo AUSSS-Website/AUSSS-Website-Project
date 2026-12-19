@@ -337,6 +337,74 @@ if (what === 'tree') {
 }
 
 
+// A double click (a double tap on a phone) on each ornament opens its page, and
+// a single one does not.
+if (what === 'links') {
+  const visit = async (part) => {
+    const phone = part === 0
+    const ctx = await browser.newContext({ viewport: phone ? { width: 390, height: 844 } : { width: part === 1 ? 820 : 1440, height: 1100 }, hasTouch: phone, isMobile: phone })
+    await ctx.addInitScript(() => localStorage.setItem('ausss-holiday', 'on'))
+    const page = await ctx.newPage()
+    page.on('pageerror', (e) => problems.push(`${page.url()} error: ${e.message}`))
+    await page.goto(BASE + '/', { waitUntil: 'networkidle' })
+    const hang = page.locator('.hol-ptree__hang')
+    await hang.first().waitFor()
+    const n = await hang.count()
+    const went = []
+    for (let i = phone ? 0 : part; i < n; i += phone ? 1 : 2) {
+      // Asked for again until it holds: a page just opened may still go to its top.
+      await page.waitForFunction(
+        (k) => {
+          const el = document.querySelectorAll('.hol-ptree__hang')[k]
+          const r = el.getBoundingClientRect()
+          const there = r.top > 200 && r.bottom < innerHeight - 100
+          if (!there) el.scrollIntoView({ block: 'center', behavior: 'instant' })
+          globalThis.held = there ? (globalThis.held || 0) + 1 : 0
+          return globalThis.held > 3 && document.querySelector('.hol-ptree.is-in')
+        },
+        i,
+        { polling: 100 },
+      )
+      const middle = async () => {
+        const r = await hang.nth(i).boundingBox()
+        return [r.x + r.width / 2, r.y + r.height / 2]
+      }
+      const press = async () => (phone ? page.touchscreen.tap(...(await middle())) : page.mouse.click(...(await middle())))
+      await press()
+      await page.waitForTimeout(600)
+      const label = await page.locator('.hol-tree__tip').textContent()
+      const here = await page.evaluate(() => location.pathname + location.hash)
+      if (here !== '/') problems.push(`links: one click on ${label} already left for ${here}`)
+      await press()
+      await press()
+      const left = await page.waitForFunction(() => location.pathname + location.hash !== '/', null, { timeout: 3000 }).then(() => true, () => false)
+      if (!left) {
+        problems.push(`links: a double ${phone ? 'tap' : 'click'} on ${label} goes nowhere`)
+        continue
+      }
+      await page.locator('main h1, main h2').first().waitFor()
+      const to = await page.evaluate(() => location.pathname + location.hash)
+      const title = await page.title()
+      if (/not found/i.test(title)) problems.push(`links: ${label} goes to a missing page, ${to}`)
+      if (to.includes('#')) {
+        await page.waitForTimeout(1500)
+        const seen = await page.evaluate(() => {
+          const r = document.querySelector(location.hash)?.getBoundingClientRect()
+          return Boolean(r && r.top < innerHeight && r.bottom > 0)
+        })
+        if (!seen) problems.push(`links: ${label} does not scroll to ${to}`)
+      }
+      went.push(`${label} -> ${to}`)
+      await page.goto(BASE + '/', { waitUntil: 'domcontentloaded' })
+      await hang.first().waitFor()
+    }
+    console.log(`${phone ? 'taps' : 'clicks'}: ${went.length}`)
+    if (phone) console.log(went.join('\n'))
+    await ctx.close()
+  }
+  await Promise.all([0, 1, 2].map(visit))
+}
+
 if (what === 'pages') {
   const routes = ['/', ...['scope', 'score', 'scome', 'scorp', 'scoph', 'scora', 'psd', 'pnsd', 'cbsd', 'rsd'].map((c) => `/committees/${c}`), '/exchange/outgoings', '/exchange/join', '/merch', '/gallery', '/events', '/magazine', '/sorting', '/members', '/contact', '/constitution']
   const only = process.argv[3]
