@@ -3,24 +3,21 @@ import { prefersReducedMotion } from '../../lib/motion.js'
 import { useTheme } from '../../lib/theme.js'
 import { arrive, ground } from './drift.js'
 
-// The snow: one fixed canvas at the very bottom of the page's stacking context
-// (Layout's root), so it falls behind cards, text and buttons. It is a background
-// and nothing else: it does not know what is on the page or how far it is
-// scrolled. The words keep themselves readable, with a halo in the page's colour
-// (holiday.css).
+// The snow: it belongs to the page. Every flake starts at the very top of it and
+// falls at its own speed, wherever the reader has scrolled to, until it lands on
+// the bank under the tree (SnowDrift.jsx) and adds to it. No snow falls past that.
+//
+// One canvas, from the top of the page to the foot of the bank, at the very bottom
+// of the page's stacking context (Layout's root): the snow falls behind cards,
+// text and buttons, and the browser scrolls it with the rest. The words keep
+// themselves readable, with a halo in the page's colour (holiday.css).
 //
 // Five depths, as a camera would see them: a dust of pinpoints, small
 // soft flakes, then real six-armed crystals that turn as they fall, larger
-// ones nearer, and a few big discs out of focus. Each depth falls, sways and
-// answers the wind at its own rate, and the whole field shifts a little
-// against a mouse, nearer layers more than far ones, which is what gives it
-// depth. It belongs to the screen and not to the page: scrolling does not move
-// it, and it falls all the way down wherever the page is. When the theme comes
-// on the first flakes drift in from above and the rest follow over some ten
-// seconds. It stops while the tab is hidden, draws one still frame for a reader
+// ones nearer, and a few big discs out of focus. Each depth falls and sways at its
+// own rate, which is what gives it depth; the mouse does nothing to it. It stops
+// while nobody can see it, draws one still frame for a reader
 // who asked for less motion, and thins out on a phone.
-//
-// Flakes that pass the snowbank under the tree (SnowDrift.jsx) add to it.
 //
 // White snow does not show on the light theme's near-white page. There each
 // flake is white with a cool blue edge and shadow, so it reads as snow and
@@ -28,19 +25,23 @@ import { arrive, ground } from './drift.js'
 
 // kind: 0 pinpoint, 1 soft dot, 2 crystal, 3 disc out of focus
 const LAYERS = [
-  { n: 150, kind: 0, r: [1, 2.1], vy: [8, 16], sway: 3, a: [0.7, 1], depth: 0.15 },
-  { n: 95, kind: 1, r: [2.4, 4.4], vy: [16, 28], sway: 9, a: [0.7, 1], depth: 0.3 },
-  { n: 48, kind: 2, r: [7, 11], vy: [26, 42], sway: 16, a: [0.8, 1], depth: 0.5 },
-  { n: 18, kind: 2, r: [12, 17], vy: [42, 60], sway: 22, a: [0.7, 1], depth: 0.75 },
-  { n: 12, kind: 3, r: [18, 34], vy: [58, 84], sway: 26, a: [0.2, 0.36], depth: 1 },
+  { n: 150, kind: 0, r: [1, 2.1], vy: [16, 40], sway: 3, a: [0.7, 1] },
+  { n: 95, kind: 1, r: [2.4, 4.4], vy: [24, 58], sway: 9, a: [0.7, 1] },
+  { n: 48, kind: 2, r: [7, 11], vy: [36, 80], sway: 16, a: [0.8, 1] },
+  { n: 18, kind: 2, r: [12, 17], vy: [55, 105], sway: 22, a: [0.7, 1] },
+  { n: 12, kind: 3, r: [18, 34], vy: [75, 130], sway: 26, a: [0.2, 0.36] },
 ]
+
+// The canvas is as long as the fall, so it is drawn a little coarser where the
+// screen is so large and fine that it would grow past this.
+const MOST_PIXELS = 9_000_000
 
 // White crystals on the dark page are as bright as its text, so they are held
 // back there.
 const DIM_ON_DARK = 0.6
 
 const rnd = (a, b) => a + Math.random() * (b - a)
-// How far above the screen the first fall starts (px): past the largest flake.
+// How far above the page the first fall starts (px): past the largest flake.
 const FROM_ABOVE = 80
 
 // Each kind of flake is drawn once, large, and stamped many times.
@@ -120,26 +121,25 @@ export default function SnowCanvas({ arrived }) {
     const canvas = ref.current
     const g = canvas.getContext('2d')
     const art = stamps(theme === 'dark')
+    const still = prefersReducedMotion()
     let w = 0
-    let h = 0
+    let h = 0 // from the top of the page to the foot of the bank
+    let dpr = 1
     let flakes = []
     let raf = 0
     let last = 0
-    let wind = 0
-    let windAim = 0
-    // Where the pointer is, from -1 to 1 across the screen, eased.
-    let lookX = 0
-    let lookY = 0
-    let aimX = 0
-    let aimY = 0
-    // The first fall only: every flake starts above the screen.
-    let fromAbove = !arrived.current && !prefersReducedMotion()
+    let seen = true
+    // The first fall only: every flake starts above the page. It counts as begun
+    // after a moment, since a page just opened may still change its height, which
+    // scatters the snow again.
+    let fallen = 0
 
     const seed = () => {
-      const thin = w < 768 ? 0.5 : w < 1280 ? 0.8 : 1
+      const fromAbove = !arrived.current && !still
+      const thin = (w < 768 ? 0.5 : w < 1280 ? 0.8 : 1) * Math.min(3.5, h / 900)
       flakes = []
       LAYERS.forEach((L) => {
-        const n = Math.max(4, Math.round(L.n * thin))
+        const n = Math.round(L.n * thin)
         for (let i = 0; i < n; i++) {
           const set = art[L.kind]
           flakes.push({
@@ -149,7 +149,8 @@ export default function SnowCanvas({ arrived }) {
             y: rnd(0, h) - (fromAbove ? h + FROM_ABOVE : 0),
             // How far it still has to come down to its place, and how fast.
             owed: fromAbove ? h + FROM_ABOVE : 0,
-            hurry: rnd(55, 90),
+            hurry: rnd(90, 150),
+            landed: false,
             r: rnd(...L.r),
             vy: rnd(...L.vy),
             a: rnd(...L.a) * (theme === 'dark' && L.kind === 2 ? DIM_ON_DARK : 1),
@@ -161,121 +162,109 @@ export default function SnowCanvas({ arrived }) {
           })
         }
       })
-      fromAbove = false
     }
 
-    // Where the bank's foot is on the screen, or Infinity on a page without one.
-    const groundAt = () => (ground.now ? ground.now.el.getBoundingClientRect().bottom : Infinity)
-    let scrollWas = window.scrollY
-
     function draw(dt) {
-      const scrollY = window.scrollY
-      const floor = groundAt()
-      // Flakes land while the page is still: as it scrolls the bank sweeps past
-      // them.
-      const lands = dt > 0 && scrollY === scrollWas && floor < h + 100 && floor > 0
-      scrollWas = scrollY
-      // A still frame is drawn faint.
-      const still = prefersReducedMotion()
       g.clearRect(0, 0, w, h)
-      wind += (windAim - wind) * Math.min(1, dt * 1.5)
-      windAim *= Math.max(0, 1 - dt * 0.8)
-      lookX += (aimX - lookX) * Math.min(1, dt * 3)
-      lookY += (aimY - lookY) * Math.min(1, dt * 3)
       for (const f of flakes) {
-        const d = f.L.depth
         f.phase += f.rate * dt
         f.turn += f.spin * dt
         const extra = arrive(f.owed, dt, f.hurry)
         f.owed -= extra
         f.y += f.vy * dt + extra
-        f.x += (Math.cos(f.phase) * f.sway * 0.5 + wind * (0.3 + d)) * dt
+        f.x += Math.cos(f.phase) * f.sway * 0.5 * dt
         const pad = f.r + 40
-        if (f.y - pad > h) {
-          f.y = -pad
-          f.x = rnd(0, w)
-        }
         if (f.x < -pad) f.x = w + pad
         else if (f.x > w + pad) f.x = -pad
-        // Nearer flakes slide further against the pointer than far ones.
-        const x = f.x - lookX * d * 26
-        const y = f.y - lookY * d * 14
-        if (y < -pad) continue
-        if (floor !== Infinity) {
-          const low = y >= floor - ground.now.top(x)
-          if (lands && low && f.low === false && f.L.kind !== 3) ground.now.land(x, f.r)
-          f.low = low
+        const { x } = f
+        // Onto the bank: it adds to it as it touches, sinks in, and the next one
+        // starts at the top of the page.
+        const snow = h - (ground.now?.top(x) ?? 0)
+        if (!f.landed && f.y >= snow) {
+          f.landed = true
+          if (dt > 0 && f.L.kind !== 3) ground.now?.land(x, f.r)
         }
-        g.globalAlpha = still ? f.a * 0.45 : f.a
+        if (f.y - f.r > snow) {
+          f.y = -f.r
+          f.x = rnd(0, w)
+          f.landed = false
+          continue
+        }
+        if (f.y < -f.r) continue
+        // What is out of focus is too large to sink: it thins out on the way.
+        const out = f.L.kind === 3 ? Math.max(0, Math.min(1, (snow - f.y) / 120)) : 1
+        g.globalAlpha = f.a * out * (still ? 0.45 : 1)
         if (f.L.kind === 2) {
-          g.setTransform(dpr, 0, 0, dpr, x * dpr, y * dpr)
+          g.setTransform(dpr, 0, 0, dpr, x * dpr, f.y * dpr)
           g.rotate(f.turn)
           g.drawImage(f.img, -f.r, -f.r, f.r * 2, f.r * 2)
           g.setTransform(dpr, 0, 0, dpr, 0, 0)
         } else {
-          g.drawImage(f.img, x - f.r, y - f.r, f.r * 2, f.r * 2)
+          g.drawImage(f.img, x - f.r, f.y - f.r, f.r * 2, f.r * 2)
         }
       }
       g.globalAlpha = 1
     }
 
-    let dpr = 1
-    // The canvas is as tall as the screen with a phone's address bar away
-    // (holiday.css), so the bar sliding in and out on a scroll changes nothing
-    // here. Only a new width scatters the snow afresh.
+    // As wide as the page and down to the bank's foot, wherever the page puts it
+    // now. Only a new width, or a much longer fall, scatters the snow afresh.
     const size = () => {
-      const was = `${w} ${h} ${dpr}`
-      const sameWidth = w === canvas.clientWidth && flakes.length > 0
-      dpr = Math.min(window.devicePixelRatio || 1, 2)
-      w = canvas.clientWidth
-      h = canvas.clientHeight
-      if (flakes.length && was === `${w} ${h} ${dpr}`) return
+      const foot = ground.now ? Math.round(ground.now.el.getBoundingClientRect().bottom + window.scrollY) : 0
+      const wide = document.documentElement.clientWidth
+      if (foot < 1 || (foot === h && wide === w)) return
+      const scatter = wide !== w || Math.abs(foot - h) > h * 0.2
+      w = wide
+      h = foot
+      dpr = Math.min(window.devicePixelRatio || 1, 2, Math.sqrt(MOST_PIXELS / (w * h)))
+      canvas.style.height = `${h}px`
       canvas.width = Math.round(w * dpr)
       canvas.height = Math.round(h * dpr)
       g.setTransform(dpr, 0, 0, dpr, 0, 0)
-      if (!sameWidth) seed()
+      if (scatter) seed()
       draw(0)
     }
 
     const frame = (now) => {
       const dt = Math.min((now - last) / 1000, 0.05)
       last = now
-      arrived.current = true
-      draw(dt)
-      raf = requestAnimationFrame(frame)
-    }
-    const start = () => {
-      if (raf || prefersReducedMotion()) return
-      last = performance.now()
+      if (h) {
+        fallen += dt
+        if (fallen > 3) arrived.current = true
+        draw(dt)
+      }
       raf = requestAnimationFrame(frame)
     }
     const stop = () => {
       cancelAnimationFrame(raf)
       raf = 0
     }
-    const sync = () => (document.hidden ? stop() : start())
-
-    // The pointer's sideways travel leans the snow that way for a moment, and
-    // where it rests shifts the layers against each other. A finger does not: it
-    // is there to scroll.
-    let px = null
-    const onMove = (e) => {
-      if (e.pointerType === 'touch') return
-      if (px !== null) windAim = Math.max(-30, Math.min(30, windAim + (e.clientX - px) * 0.25))
-      px = e.clientX
-      aimX = (e.clientX / w) * 2 - 1
-      aimY = (e.clientY / h) * 2 - 1
+    // It rests while nobody can see it: in a hidden tab, or past the bank.
+    const sync = () => {
+      if (document.hidden || !seen || still) stop()
+      else if (!raf) {
+        last = performance.now()
+        raf = requestAnimationFrame(frame)
+      }
     }
 
     size()
     sync()
-    window.addEventListener('resize', size)
-    window.addEventListener('pointermove', onMove, { passive: true })
+    // The page above the bank can change its height: fonts, pictures, the bank
+    // itself arriving.
+    const ro = new ResizeObserver(size)
+    ro.observe(document.body)
+    const late = setInterval(size, 500)
+    const io = new IntersectionObserver(([e]) => {
+      seen = e.isIntersecting || !h
+      sync()
+    }, { rootMargin: '200px' })
+    io.observe(canvas)
     document.addEventListener('visibilitychange', sync)
     return () => {
       stop()
-      window.removeEventListener('resize', size)
-      window.removeEventListener('pointermove', onMove)
+      clearInterval(late)
+      ro.disconnect()
+      io.disconnect()
       document.removeEventListener('visibilitychange', sync)
     }
   }, [theme, arrived])
