@@ -135,8 +135,6 @@ if (what === 'shell') {
       if (gap === null || gap < 0) problems.push(`shell ${theme} ${w}: the lights cover the hero's first line`)
       if (w === 1440) {
         await page.screenshot({ path: `${OUT}/shell-${theme}-bar.png`, clip: { x: 700, y: 60, width: 740, height: 150 } })
-        const nap = await page.locator('.dash-sprite').boundingBox()
-        if (nap) await page.screenshot({ path: `${OUT}/shell-${theme}-dash-nap.png`, clip: { x: nap.x - 20, y: nap.y - 20, width: nap.width + 40, height: nap.height + 40 } })
       }
       await page.goto(BASE + '/committees/scome', { waitUntil: 'networkidle' })
       await page.waitForTimeout(2500)
@@ -432,7 +430,7 @@ if (what === 'bed') {
         }
       })
     const tucked = () => page.waitForFunction(() => document.querySelector('.dash-layer').dataset.tree === 'true', null, { timeout: 20000 })
-    const isUnder = (p) => p.tree && Math.abs(p.x - 0.5) < 0.03 && Math.abs(p.y - 0.975) < 0.02
+    const isUnder = (p) => p.tree && Math.abs(p.x - 0.605) < 0.03 && Math.abs(p.y - 0.945) < 0.02
     await page.goto(BASE + '/', { waitUntil: 'networkidle' })
     await tucked()
     for (const at of ['start', 'center', 'end']) {
@@ -547,6 +545,15 @@ if (what === 'drift') {
     await page.evaluate(() => scrollTo({ top: 0, behavior: 'instant' }))
     await page.waitForTimeout(400)
     if (!(await read()).below && !(await read()).above) problems.push(`${name}: the snow does not come back at the top`)
+    // It snows on the home page and nowhere else.
+    await page.evaluate(() => document.querySelector('footer a[href="/events"]').click())
+    await page.waitForURL('**/events')
+    const gone = await page.waitForSelector('.hol-snow', { state: 'detached', timeout: 5000 }).then(() => true, () => false)
+    if (!gone) problems.push(`${name}: it snows on another page`)
+    if (!(await page.evaluate(() => document.documentElement.dataset.holiday === 'on'))) problems.push(`${name}: the theme is off on another page`)
+    await page.goBack()
+    const back = await page.waitForSelector('.hol-snow', { state: 'attached', timeout: 5000 }).then(() => true, () => false)
+    if (!back) problems.push(`${name}: no snow back on the home page`)
     console.log(`${name}: ${first.bank} to ${second.bank} pixels of snow`)
     await page.context().close()
   }

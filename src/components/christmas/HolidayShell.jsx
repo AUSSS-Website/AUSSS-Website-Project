@@ -1,4 +1,5 @@
 import { useEffect } from 'react'
+import { useLocation } from 'react-router-dom'
 import SnowCanvas from './SnowCanvas.jsx'
 import { watchTilt } from './tilt.js'
 
@@ -7,9 +8,10 @@ import { watchTilt } from './tilt.js'
 // people and committee cards.
 const TILTS = '.hol-tilt, .hol-pin, #board .reveal > article, #board .reveal > a, #officials a.group'
 
-// What every public page gets while the theme is on: the snow behind the page,
-// and a mark on <html> that the seasonal styles hang from (holiday.css).
+// What every public page gets while the theme is on: a mark on <html> that the
+// seasonal styles hang from (holiday.css). The snow falls on the home page only.
 export default function HolidayShell({ leaving }) {
+  const home = useLocation().pathname === '/'
   useEffect(() => {
     const root = document.documentElement
     root.dataset.holiday = leaving ? 'leaving' : 'on'
@@ -18,5 +20,5 @@ export default function HolidayShell({ leaving }) {
     }
   }, [leaving])
   useEffect(() => watchTilt(TILTS), [])
-  return <SnowCanvas />
+  return home ? <SnowCanvas /> : null
 }
