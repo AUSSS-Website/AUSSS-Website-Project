@@ -85,12 +85,14 @@ BULB_X.forEach((bx, i) => {
     stamp(SMALL.map((row) => [...row].map((k) => tones[k] || null)), i * CELL + 14, y)
   glow(i * CELL + 14, 89, 17, GLOW[i])
 })
-// The corners twice: as drawn, and for the dark theme with a lighter cord. The
+// The corners twice, for the light theme and the dark, their cord lightened to
+// match the string's (.hol-cord in holiday.css), more so on the dark theme. The
 // cord is the near-black that leans green; the bulbs' outlines lean another way.
-const isCord = (c) => Math.max(...c) < 75 && c[1] > c[0] + 8 && c[1] >= c[2] - 6
+const isCord = (c) => Math.max(...c) < 75 && c[1] > c[0] + 4 && c[1] >= c[2] - 20
 ;[cut(10, 154, 59, 51), cut(82, 154, 59, 51)].forEach((corner, i) => {
-  stamp(corner, i * 60, 106)
-  stamp(corner.map((row) => row.map((c) => (c && isCord(c) ? mix(c, [79, 154, 108], 0.6) : c))), i * 60, 157)
+  const lighter = (t) => corner.map((row) => row.map((c) => (c && isCord(c) ? mix(c, [111, 191, 139], t) : c)))
+  stamp(lighter(0.45), i * 60, 106)
+  stamp(lighter(0.65), i * 60, 157)
 })
 
 ctx.putImageData(out, 0, 0)

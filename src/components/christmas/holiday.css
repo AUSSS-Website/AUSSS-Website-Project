@@ -88,16 +88,16 @@ html[data-holiday] #home > .bg-gradient-to-b {
   max-width: none;
 }
 .hol-cord__dark {
-  fill: #0b2423;
+  fill: #1f5a41;
 }
 .hol-cord__green {
-  fill: #35704f;
+  fill: #6fbf8b;
 }
 html.dark .hol-cord__dark {
-  fill: #16423a;
+  fill: #2a6b50;
 }
 html.dark .hol-cord__green {
-  fill: #4f9a6c;
+  fill: #86d3a2;
 }
 html.dark .hol-day,
 html:not(.dark) .hol-night {
