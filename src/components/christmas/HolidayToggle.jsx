@@ -1,5 +1,4 @@
-import { CHRISTMAS_FEATURE_ENABLED } from './flag.js'
-import { setHolidayActive, useHolidayActive } from '../../lib/holiday.js'
+import { setHolidayActive, useHolidayActive, useHolidayOffered } from '../../lib/holiday.js'
 
 // The footer's link for the holiday theme: the same switch as the ribbon, as
 // plain text, for anyone who would not find or could not pull the ribbon.
@@ -13,5 +12,5 @@ function Toggle({ className }) {
 }
 
 export default function HolidayToggle({ className = '' }) {
-  return CHRISTMAS_FEATURE_ENABLED ? <Toggle className={className} /> : null
+  return useHolidayOffered() ? <Toggle className={className} /> : null
 }

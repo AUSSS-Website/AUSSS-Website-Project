@@ -108,6 +108,8 @@ export default function PortalLayout() {
     isEB || assignments.some((a) => a.position?.level === 'officer' && a.position?.committee)
   // The gallery belongs to PNSD (and the EB).
   const canEditGallery = officerOf('pnsd')
+  // So does the switch for the Christmas theme.
+  const canEditHoliday = officerOf('pnsd')
   // The magazine belongs to CBSD (and the EB).
   const canEditMagazine = officerOf('cbsd')
   // Submissions: the EB triages orders, stories and the waitlist; the exchange
@@ -139,6 +141,7 @@ export default function PortalLayout() {
       canEditGallery && { to: '/portal/gallery', label: 'Gallery' },
       canEditMagazine && { to: '/portal/magazine', label: 'Magazine' },
       canEditContent && { to: '/portal/content', label: 'Site content' },
+      canEditHoliday && { to: '/portal/holiday', label: 'Holiday mode' },
       isEB && { to: '/portal/merch', label: 'Merch' },
       canTriage && { to: '/portal/submissions', label: 'Submissions' },
     ],

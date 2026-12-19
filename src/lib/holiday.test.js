@@ -15,7 +15,9 @@ async function load(init = {}) {
   local = fakeStorage(init)
   vi.stubGlobal('window', { localStorage: local })
   vi.resetModules()
-  return import('./holiday.js')
+  const h = await import('./holiday.js')
+  h.applyHolidaySetting({ on: true })
+  return h
 }
 
 describe('the holiday theme', () => {
@@ -60,9 +62,38 @@ describe('the holiday theme', () => {
     })
     vi.resetModules()
     const h = await import('./holiday.js')
+    h.applyHolidaySetting({ on: true })
     expect(h.holidayActive()).toBe(false)
     h.setHolidayActive(true)
     expect(h.holidayActive()).toBe(true)
+  })
+
+  it('goes when the portal switches it off, and is remembered for next time', async () => {
+    const h = await load({ 'ausss-holiday': 'on' })
+    const heard = vi.fn()
+    h.onHolidayChange(heard)
+    expect(h.holidayOffered()).toBe(true)
+    h.applyHolidaySetting({ on: false })
+    expect(h.holidayOffered()).toBe(false)
+    expect(h.holidayActive()).toBe(false)
+    h.applyHolidaySetting({ on: true, until: '2000-01-01' })
+    expect(heard).toHaveBeenCalledTimes(1)
+    h.applyHolidaySetting({ on: true })
+    expect(h.holidayActive()).toBe(true)
+  })
+
+  it('turns itself off when its last day has passed', async () => {
+    vi.useFakeTimers({ now: new Date('2027-01-07T20:00:00Z') }) // 22:00 in Cairo
+    try {
+      const h = await load({ 'ausss-holiday': 'on' })
+      h.applyHolidaySetting({ on: true, until: '2027-01-07' })
+      expect(h.holidayActive()).toBe(true)
+      vi.setSystemTime(new Date('2027-01-07T22:30:00Z')) // past midnight there
+      h.checkHolidayDates()
+      expect(h.holidayActive()).toBe(false)
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('is off for everyone while the feature is switched off, whatever was saved', async () => {

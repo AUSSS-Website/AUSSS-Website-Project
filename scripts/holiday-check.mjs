@@ -24,8 +24,16 @@ const clearance = (page) =>
     return Math.round(Math.min(...lines.map((r) => r.top)) - low)
   })
 
-async function open(width, height, { theme = 'light', holiday = false, wake = false, scale = 1 } = {}) {
+// The site settings a visitor reads, with the portal's holiday mode as given:
+// on, whatever the live site has. `offer` is an object whose `value` may change.
+const offering = (ctx, offer) =>
+  ctx.route('**/rest/v1/site_settings*', (route) =>
+    route.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify([{ key: 'holidayMode', value: offer.value }]) }),
+  )
+
+async function open(width, height, { theme = 'light', holiday = false, wake = false, scale = 1, offer = { value: { on: true } } } = {}) {
   const ctx = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: scale })
+  await offering(ctx, offer)
   await ctx.addInitScript(
     ([t, h, w]) => {
       localStorage.setItem('theme', t)
@@ -558,6 +566,125 @@ if (what === 'drift') {
     await page.context().close()
   }
   await Promise.all([[375, 720, 'dark'], [820, 1100, 'light'], [1440, 900, 'light'], [1440, 900, 'dark', true]].map(look))
+}
+
+// What the portal's switch does to the public site: nothing of the theme is there
+// unless it is on offer today, whatever the visitor chose before.
+if (what === 'offer') {
+  const day = (n) => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10)
+  const cases = [
+    ['off', { on: false }, false],
+    ['waiting', { on: true, from: day(3) }, false],
+    ['over', { on: true, until: day(-3) }, false],
+    ['on', { on: true }, true],
+    ['within', { on: true, from: day(-3), until: day(3) }, true],
+  ]
+  await Promise.all(
+    cases.map(async ([name, value, shown], i) => {
+      const page = await open([375, 820, 1440][i % 3], 900, { holiday: true, offer: { value } })
+      await page.goto(BASE + '/', { waitUntil: 'networkidle' })
+      await page.waitForTimeout(2500)
+      const seen = await page.evaluate(() => ({
+        ribbon: Boolean(document.querySelector('.ribbon-pull__btn')),
+        link: [...document.querySelectorAll('footer button')].some((b) => /holiday mode/.test(b.textContent)),
+        tree: Boolean(document.querySelector('.hol-ptree')),
+        snow: Boolean(document.querySelector('.hol-snow')),
+        lights: Boolean(document.querySelector('.hol-bulb')),
+        dash: getComputedStyle(document.querySelector('.dash-sprite')).backgroundImage.includes('christmas'),
+      }))
+      const wrong = Object.keys(seen).filter((k) => seen[k] !== shown)
+      if (wrong.length) problems.push(`offer ${name}: ${wrong.join(', ')} ${shown ? 'missing' : 'still there'}`)
+      console.log(`offer ${name}: ${shown ? 'all there' : 'nothing there'}`)
+      await page.context().close()
+    }),
+  )
+}
+
+// The portal's page, with a made-up session: who gets it, and what it saves.
+if (what === 'portal') {
+  const { installSample } = await import('./portal-sample.mjs')
+  const holds = (level, committee, title) => [{ id: 'a1', status: 'active', position: { id: 'p1', key: 'x', title, short_title: title, level, can_assign_tasks: true, committee }, term: { id: 't1', label: '2026-27', is_current: true } }]
+  const pnsd = { id: 'c-pnsd', slug: 'pnsd', abbr: 'PNSD', name: 'Publications Support Division' }
+  const day = (n) => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10)
+  const visit = async (width, theme, assignments) => {
+    const ctx = await browser.newContext({ viewport: { width, height: 900 }, colorScheme: theme })
+    await installSample(ctx, theme)
+    const db = { value: { on: false, from: null, until: null }, writes: [], fail: false }
+    const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' }
+    await ctx.route('**/rest/v1/assignments*', (route) => (route.request().method() === 'GET' ? route.fulfill({ status: 200, contentType: 'application/json', headers: cors, body: JSON.stringify(assignments) }) : route.fallback()))
+    await ctx.route('**/rest/v1/site_settings*', (route) => {
+      const req = route.request()
+      if (req.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: cors })
+      if (req.method() === 'GET') return route.fulfill({ status: 200, contentType: 'application/json', headers: cors, body: JSON.stringify([{ key: 'holidayMode', value: db.value }]) })
+      if (db.fail) return route.fulfill({ status: 403, contentType: 'application/json', headers: cors, body: JSON.stringify({ code: '42501', message: 'new row violates row-level security policy' }) })
+      db.value = req.postDataJSON().value
+      db.writes.push(db.value)
+      return route.fulfill({ status: 201, contentType: 'application/json', headers: cors, body: JSON.stringify({ key: 'holidayMode', value: db.value }) })
+    })
+    const page = await ctx.newPage()
+    page.on('pageerror', (e) => problems.push(`portal ${width} error: ${e.message}`))
+    await page.goto(BASE + '/portal/holiday', { waitUntil: 'networkidle' })
+    return { page, db }
+  }
+  const run = async ([who, width, theme, assignments]) => {
+    const name = `portal ${who} ${width}`
+    const { page, db } = await visit(width, theme, assignments)
+    const phase = (p) => page.waitForSelector(`[data-holiday-state="${p}"]`, { timeout: 6000 }).then(() => true, () => problems.push(`${name}: never says ${p}`))
+    const link = await page.locator('nav[aria-label="Portal"] a[href="/portal/holiday"]').count()
+    if (who === 'member' || who === 'cbsd') {
+      if (link || (await page.getByRole('switch').count())) problems.push(`${name}: gets the page`)
+      await page.context().close()
+      return console.log(`${name}: turned away`)
+    }
+    if (!link) problems.push(`${name}: no link in the header`)
+    const same = (want) => JSON.stringify(db.value) === JSON.stringify(want) || problems.push(`${name}: saved ${JSON.stringify(db.value)}, not ${JSON.stringify(want)}`)
+    await phase('off')
+    await page.getByRole('switch').click()
+    await phase('on')
+    same({ on: true, from: null, until: null })
+    // Dates: the wrong way round, then days to come, then running now.
+    await page.fill('#holiday-from', day(9))
+    await page.fill('#holiday-until', day(5))
+    await page.getByRole('button', { name: 'Save dates' }).click()
+    await page.getByText('The last day is before the first day.').waitFor({ timeout: 4000 })
+    if (db.writes.length !== 1) problems.push(`${name}: dates the wrong way round were saved`)
+    await page.fill('#holiday-until', day(20))
+    await page.getByRole('button', { name: 'Save dates' }).click()
+    await phase('waiting')
+    same({ on: true, from: day(9), until: day(20) })
+    await page.screenshot({ path: `${OUT}/portal-${who}-${width}.png`, fullPage: true })
+    // Off keeps the dates, and the button brings them back.
+    await page.getByRole('switch').click()
+    await phase('off')
+    same({ on: false, from: day(9), until: day(20) })
+    await page.getByRole('button', { name: 'Turn on for these dates' }).click()
+    await phase('waiting')
+    // A save that is refused says so and changes nothing.
+    db.fail = true
+    await page.getByRole('switch').click()
+    await page.locator('[role="alert"], .text-danger').first().waitFor({ timeout: 8000 }).catch(() => problems.push(`${name}: a refused save says nothing`))
+    if ((await page.getByRole('switch').getAttribute('aria-checked')) !== 'true') problems.push(`${name}: a refused save moved the switch`)
+    db.fail = false
+    // Past its last day: off by itself, and switched on again without the old dates.
+    db.value = { on: true, from: day(-20), until: day(-2) }
+    await page.reload({ waitUntil: 'networkidle' })
+    await phase('over')
+    if ((await page.getByRole('switch').getAttribute('aria-checked')) !== 'false') problems.push(`${name}: the switch is still on after the last day`)
+    await page.getByRole('switch').click()
+    await phase('on')
+    same({ on: true, from: null, until: null })
+    console.log(`${name}: done`)
+    await page.context().close()
+  }
+  await Promise.all(
+    [
+      ['eb', 1440, 'light', holds('eb', null, 'President')],
+      ['pnsd', 375, 'dark', holds('officer', pnsd, 'Division Director')],
+      ['pnsd', 820, 'light', holds('officer', pnsd, 'Division Director')],
+      ['cbsd', 1440, 'light', holds('officer', { ...pnsd, id: 'c-cbsd', slug: 'cbsd', abbr: 'CBSD' }, 'Division Director')],
+      ['member', 375, 'light', []],
+    ].map(run),
+  )
 }
 
 if (what === 'pages') {

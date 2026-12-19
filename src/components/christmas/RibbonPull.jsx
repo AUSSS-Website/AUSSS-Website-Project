@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { CHRISTMAS_FEATURE_ENABLED } from './flag.js'
-import { setHolidayActive, useHolidayActive } from '../../lib/holiday.js'
+import { setHolidayActive, useHolidayActive, useHolidayOffered } from '../../lib/holiday.js'
 import { prefersReducedMotion } from '../../lib/motion.js'
 import { rubberBand, settled, stepSpring } from './spring.js'
 import './RibbonPull.css'
@@ -336,5 +335,5 @@ function Ribbon({ hidden }) {
 }
 
 export default function RibbonPull({ hidden = false }) {
-  return CHRISTMAS_FEATURE_ENABLED ? <Ribbon hidden={hidden} /> : null
+  return useHolidayOffered() ? <Ribbon hidden={hidden} /> : null
 }

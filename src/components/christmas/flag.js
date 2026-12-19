@@ -1,4 +1,5 @@
 // The winter holiday theme, all of it: the red ribbon at the top right of the
-// public site, the footer's link, and everything the ribbon unwraps. Set this
-// to false after the holidays and none of it is drawn or downloaded.
+// public site, the footer's link, and everything the ribbon unwraps. It is
+// switched on and off in the portal (/portal/holiday); setting this to false
+// takes it out of the site altogether.
 export const CHRISTMAS_FEATURE_ENABLED = true
