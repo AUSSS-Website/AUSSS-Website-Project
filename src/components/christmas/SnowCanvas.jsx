@@ -117,12 +117,10 @@ function stamps(dark) {
   ]
 }
 
-export default function SnowCanvas() {
+// `arrived` is a ref the shell keeps: whether the first fall has happened.
+export default function SnowCanvas({ arrived }) {
   const ref = useRef(null)
   const theme = useTheme()
-  // The fall from the top happens once, not again when the theme of the page
-  // (light or dark) changes and the flakes are redrawn.
-  const arrived = useRef(false)
 
   useEffect(() => {
     const canvas = ref.current
@@ -326,7 +324,7 @@ export default function SnowCanvas() {
       window.removeEventListener('pointermove', onMove)
       document.removeEventListener('visibilitychange', sync)
     }
-  }, [theme])
+  }, [theme, arrived])
 
   return <canvas ref={ref} className="hol-snow hol-piece" aria-hidden="true" />
 }

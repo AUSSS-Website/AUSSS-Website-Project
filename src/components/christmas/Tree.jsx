@@ -5,7 +5,7 @@ import { useTermVars } from '../../hooks/useCurrentTerm.js'
 import { prefersReducedMotion } from '../../lib/motion.js'
 import { settled, stepSpring } from './spring.js'
 import { PIXEL_TREE } from './pixelTree.js'
-import { spriteStyle } from './sprite.js'
+import { spriteBackground, spriteStyle } from './sprite.js'
 
 // The home page's Christmas tree, in its own band under the hero: pixel art,
 // like Dash. The tree and everything on it are the society's own drawings
@@ -96,8 +96,9 @@ const GIFTS = [
   const [x, y] = place(vx, vy)
   return { sprite, x, y }
 })
-// Down over the tip, its two lower points either side of it.
-const STAR = place(412, 116)
+// The star is the tree's own tip: its middle is where the tree comes to a
+// point, which is hidden behind it. Its foot, in the drawing's pixels.
+const STAR = [516 / W, 121 / H]
 
 // The years on the anniversary bauble, in pixels like everything else.
 const DIGITS = {
@@ -253,7 +254,7 @@ export default function Tree() {
       <span
         ref={starRef}
         className="hol-ptree__star"
-        style={{ left: `${STAR[0] * 100}%`, top: `${STAR[1] * 100}%`, ...spriteStyle('star', 0.8) }}
+        style={{ left: `${STAR[0] * 100}%`, top: `${STAR[1] * 100}%`, width: spriteStyle('star', 0.9).width }}
         onClick={() => {
           if (prefersReducedMotion()) return
           sim.current.wave = -0.05
@@ -267,7 +268,9 @@ export default function Tree() {
             { duration: 420, easing: 'steps(4, end)' },
           )
         }}
-      />
+      >
+        <span className="hol-ptree__star-art" style={spriteBackground('star')} />
+      </span>
 
       <span
         className="hol-tree__tip"

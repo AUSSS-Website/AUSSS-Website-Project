@@ -634,6 +634,15 @@ html:not(.dark) .hol-ptree__glow {
   cursor: pointer;
   filter: drop-shadow(0 0 10px rgb(255 214 110 / 0.75));
 }
+/* The drawing has a stem under the star. It is cut off along the star's own
+   lower edge: the tree is what the star stands on. */
+.hol-ptree__star-art {
+  display: block;
+  clip-path: polygon(
+    0 0, 100% 0, 100% 88%, 68.1% 88%, 68.1% 80%, 60.9% 80%, 60.9% 76.7%, 53.7% 76.7%, 53.7% 73.6%,
+    46.8% 73.6%, 46.8% 76.7%, 39.9% 76.7%, 39.9% 80%, 33% 80%, 33% 88%, 0 88%
+  );
+}
 @media (prefers-contrast: more) {
   .hol-ptree__glow {
     display: none;

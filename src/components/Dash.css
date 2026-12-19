@@ -130,6 +130,8 @@
 }
 .dash-layer[data-bed='true'] .dash-sprite {
   cursor: pointer;
+  /* He cannot be picked up there, so a finger that lands on him scrolls. */
+  touch-action: manipulation;
 }
 
 /* Asleep under the Christmas tree he is part of the page and scrolls with it:
@@ -139,6 +141,17 @@
   inset: 0 0 auto;
   height: 0;
   overflow: visible;
+}
+/* There only his body takes a click, not the empty corners of his picture: an
+   ornament hangs just over his back. */
+.dash-layer[data-tree='true'] .dash-sprite {
+  pointer-events: none;
+}
+.dash-layer[data-tree='true'] .dash-sprite::before {
+  content: '';
+  position: absolute;
+  inset: 22% 15% 24%;
+  pointer-events: auto;
 }
 
 /* A pawprint, the size of his foot: three toes and a pad, in the page's ink,

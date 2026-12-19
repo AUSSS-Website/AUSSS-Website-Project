@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { useEffect, useRef } from 'react'
 import { useLocation } from 'react-router-dom'
 import SnowCanvas from './SnowCanvas.jsx'
 import { watchTilt } from './tilt.js'
@@ -12,6 +12,9 @@ const TILTS = '.hol-tilt, .hol-pin, #board .reveal > article, #board .reveal > a
 // seasonal styles hang from (holiday.css). The snow falls on the home page only.
 export default function HolidayShell({ leaving }) {
   const home = useLocation().pathname === '/'
+  // The snow's fall from the top happens once: not again when the page turns light
+  // or dark, nor on coming back to the home page, where it is already snowing.
+  const snowed = useRef(false)
   useEffect(() => {
     const root = document.documentElement
     root.dataset.holiday = leaving ? 'leaving' : 'on'
@@ -20,5 +23,5 @@ export default function HolidayShell({ leaving }) {
     }
   }, [leaving])
   useEffect(() => watchTilt(TILTS), [])
-  return home ? <SnowCanvas /> : null
+  return home ? <SnowCanvas arrived={snowed} /> : null
 }
