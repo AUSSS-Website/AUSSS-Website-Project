@@ -1,657 +1,437 @@
-// Builds Dash's sprite sheet for the site from the drawn sheet. Run once after
-// the drawing changes:
+// Builds Dash's two sprite sheets from the drawings: his everyday one, with the
+// green scarf, and his Christmas one, in a hat and jumper. Run once after a
+// drawing changes:
 //   node scripts/make-dash-sprites.mjs
 //
-// The drawing (_source/Dash/, not in the repository) is one 2048px picture of
-// Dash seen from above, on a grey chequered ground: six rows of four poses,
-// each row named in letters on the left. It is pixel art blown up: every drawn
-// pixel is a 5.12px square (a 400 by 400 grid), softened by the JPEG. This
-// reads it back to one pixel per square, so the site can show it sharp at any
-// whole size:
+// The drawings (_source/Dash/, not in the repository) are pixel art blown up on
+// a clear ground. The two walking sheets have the same poses in the same places,
+// about 3.8 of their pixels to a drawn one, but not evenly: the squares are three
+// to five wide. So each pose finds its own grid, the lines that best follow the
+// steps in colour, and is read back to one pixel a square. The sheet of moves
+// (sitting, playing, jumping) is even, 5.84 to a drawn pixel.
 //
-//   1. the ground is everything pale and grey that can be reached from the
-//      picture's edge, so the whites of his eyes and belly, inside a dark
-//      outline, stay;
-//   2. each big island left over is one pose; a small island close to one (the
-//      "zzz" of a nap, the flick of his tail) belongs to it; the letters are
-//      of a size between the two and are dropped;
-//   3. each square takes the middle colour of the pixels round its centre;
-//   4. a pose is set in its cell by its centre of weight, so the body holds
-//      still while legs and tail move.
-//
-// WALK LEFT is not used: it is a different drawing from WALK RIGHT (no
-// badges), so the site mirrors WALK RIGHT instead. The first IDLE pose is
-// kept but has lost the tip of its tail under the row's name; the component
-// plays the other three.
-//
-// Two rows are made here rather than cut out: the diagonal walks. Seen from
-// above, walking down-right is walking down turned 45 degrees, so those rows
-// are the walk down and the walk up, legs and all, turned (the left-hand
-// diagonals are the same, mirrored, as walking left is).
-//
-// The script also records where each foot touches the ground in every
-// walking pose, so his pawprints fall where his paws are.
-//
-// Output: src/assets/mascot/dash-sprites.png (imported, so the built file's
-// name carries a hash of its content and a new drawing is never mistaken for
-// an old one a browser has kept), and src/lib/dashSheet.js with
-// the sheet's measures and the footfalls for the component
-// (src/components/Dash.jsx).
+// Both sheets come out with the same cell and the same first eight rows, so
+// Dash.jsx only changes the picture. The moves are drawn in the scarf alone, so
+// only the everyday sheet has their three rows, at the end.
+//   - walking left is walking right mirrored: the drawing's left-hand rows have
+//     no badges and are not used;
+//   - the drawn poses of a walk hardly differ, so one is used and its legs and
+//     tail are moved here. Each is bent from where it joins the body (nothing
+//     there, the full step at the foot), so it never comes away from him;
+//   - standing and sleeping keep one body, and only the eyes and the "zzz"
+//     come from the other poses, so he holds still;
+//   - the script records where each foot lands, for his pawprints.
 import fs from 'node:fs/promises'
-import path from 'node:path'
 import { createCanvas, loadImage } from '@napi-rs/canvas'
 
-const root = process.cwd()
-const SRC = path.join(root, '_source/Dash/Gemini_Generated_Image_d3jnxwd3jnxwd3jn.jpg')
-const OUT_IMG = path.join(root, 'src/assets/mascot/dash-sprites.png')
-const OUT_JS = path.join(root, 'src/lib/dashSheet.js')
+const CW = 92 // a cell, in drawn pixels
+const CH = 74
+const COLS = 8
+const POSES = { walkDown: 8, walkUp: 8, walkRight: 8, idle: 8, sleep: 4, blink: 4, walkDownRight: 8, walkUpRight: 8 }
+const MOVE_POSES = { sit: 4, play: 4, jump: 4 }
 
-const DRAWN = ['walkDown', 'walkUp', 'walkRight', 'walkLeft', 'idle', 'sleep']
-const KEPT = ['walkDown', 'walkUp', 'walkRight', 'idle', 'sleep']
-const COLS = 4 // poses a row has in the drawing
-// Poses in each walking row of the sheet: enough for every leg to have a
-// place of its own in each (see step 5).
-const WALK_COLS = 8
-const WALKS = ['walkDown', 'walkUp', 'walkRight']
-const GRID = 400 // drawn pixels across the picture
-const MIN_POSE = 15000 // a pose covers ~45,000 pixels; a letter about 1,500
-const MAX_EXTRA = 600 // a "z" or a tail flick covers about 200
-const EXTRA_REACH = 70 // how far from a pose one of those may sit
-const PAD = 1 // clear squares round a pose
-// The "zzz" and the tail flicks are drawn in black, which is lost on the dark
-// theme: they take a mid green that reads on both.
-const EXTRA_COLOUR = [96, 150, 112]
-
-const img = await loadImage(SRC)
-const W = img.width
-const H = img.height
-const P = W / GRID
-const full = createCanvas(W, H)
-const fctx = full.getContext('2d')
-fctx.drawImage(img, 0, 0)
-const data = fctx.getImageData(0, 0, W, H).data
-
-// 1. The ground.
-const pale = (i) => {
-  const r = data[i * 4]
-  const g = data[i * 4 + 1]
-  const b = data[i * 4 + 2]
-  return Math.min(r, g, b) > 196 && Math.max(r, g, b) - Math.min(r, g, b) < 14
+const EVERYDAY = {
+  src: '_source/Dash/Scarf Dash.png',
+  moves: '_source/Dash/Scarf Dash moves.png',
+  png: 'src/assets/mascot/dash-sprites.png',
 }
-const ground = new Uint8Array(W * H)
-{
-  const stack = []
-  for (let x = 0; x < W; x++) stack.push(x, (H - 1) * W + x)
-  for (let y = 0; y < H; y++) stack.push(y * W, y * W + W - 1)
-  while (stack.length) {
-    const i = stack.pop()
-    if (ground[i] || !pale(i)) continue
-    ground[i] = 1
-    const x = i % W
-    if (x > 0) stack.push(i - 1)
-    if (x < W - 1) stack.push(i + 1)
-    if (i >= W) stack.push(i - W)
-    if (i < W * (H - 1)) stack.push(i + W)
-  }
-}
+const CHRISTMAS = { src: '_source/Dash/Christmas Dash.png', png: 'src/assets/christmas/dash-christmas.png' }
 
-// 2. The islands.
-const label = new Int32Array(W * H)
-const islands = []
-for (let start = 0; start < W * H; start++) {
-  if (ground[start] || label[start]) continue
-  const id = islands.length + 1
-  const p = { id, n: 0, x0: W, x1: 0, y0: H, y1: 0, sumX: 0, sumY: 0 }
-  const stack = [start]
-  label[start] = id
-  while (stack.length) {
-    const i = stack.pop()
-    const x = i % W
-    const y = (i / W) | 0
-    p.n++
-    p.sumX += x
-    p.sumY += y
-    if (x < p.x0) p.x0 = x
-    if (x > p.x1) p.x1 = x
-    if (y < p.y0) p.y0 = y
-    if (y > p.y1) p.y1 = y
-    for (let dy = -1; dy <= 1; dy++) {
-      for (let dx = -1; dx <= 1; dx++) {
-        const nx = x + dx
-        const ny = y + dy
-        if (nx < 0 || nx >= W || ny < 0 || ny >= H) continue
-        const j = ny * W + nx
-        if (!ground[j] && !label[j]) {
-          label[j] = id
-          stack.push(j)
-        }
-      }
+// Where each pose is in the picture: x0, y0, x1, y1.
+const BOXES = {
+  walkDown: [532, 32, 685, 263],
+  walkUp: [531, 294, 685, 556],
+  walkRight: [350, 612, 668, 762],
+  walkDownRight: [789, 1029, 1023, 1225], // the second: the first has lost its tail's tip
+  walkUpRight: [758, 1525, 1017, 1728],
+  idle: [490, 2020, 651, 2239],
+  sleep: [443, 2296, 680, 2466],
+}
+const HALF_SHUT = 313 // how far right of the open-eyed pose the others are
+const SHUT = 625
+
+// Each move's pose: its box, and how far in from its left edge (drawn pixels)
+// the hind foot is. Sitting and playing are set by that foot, so he gets up and
+// down on the spot; a jump is set by its middle.
+const MOVES = {
+  sit: [
+    [[420, 269, 886, 455], 22],
+    [[946, 191, 1374, 455], 37],
+    [[1477, 164, 1804, 455], 28],
+    [[1921, 164, 2241, 455], 27],
+  ],
+  play: [
+    [[456, 765, 865, 1039], 32],
+    [[940, 748, 1336, 1039], 32],
+    [[1413, 748, 1803, 1039], 29],
+    [[1870, 789, 2283, 1039], 31],
+  ],
+  jump: [[[438, 1414, 881, 1611]], [[916, 1314, 1361, 1611]], [[1398, 1320, 1845, 1577]], [[1880, 1402, 2311, 1611]]],
+}
+const MOVE_PITCH = 5.84
+const MOVE_GROUND = { sit: 455, play: 1039, jump: 1611 } // the line he stands on
+const HIND_FOOT = 39 // where that foot goes in the cell
+
+// The picture being read.
+let data
+let W
+async function open(src) {
+  const img = await loadImage(src)
+  W = img.width
+  const canvas = createCanvas(W, img.height)
+  canvas.getContext('2d').drawImage(img, 0, 0)
+  data = canvas.getContext('2d').getImageData(0, 0, W, img.height).data
+}
+const solidAt = (x, y) => data[(y * W + x) * 4 + 3] > 128
+
+// The grid lines along one axis: a path of steps of 3, 4 or 5 that passes
+// through the strongest edges.
+function lines([x0, y0, x1, y1], vertical) {
+  const lo = (vertical ? y0 : x0) - 2
+  const n = (vertical ? y1 : x1) + 4 - lo
+  const edge = new Float64Array(n)
+  for (let y = y0 - 2; y <= y1 + 2; y++) {
+    for (let x = x0 - 2; x <= x1 + 2; x++) {
+      const [px, py] = vertical ? [x, y - 1] : [x - 1, y]
+      const a = solidAt(x, y)
+      const b = solidAt(px, py)
+      if (!a && !b) continue
+      const i = (y * W + x) * 4
+      const j = (py * W + px) * 4
+      const step = Math.abs(data[i] - data[j]) + Math.abs(data[i + 1] - data[j + 1]) + Math.abs(data[i + 2] - data[j + 2])
+      edge[(vertical ? y : x) - lo] += a !== b ? 250 : Math.min(200, step)
     }
   }
-  islands.push(p)
-}
-const poses = islands.filter((p) => p.n >= MIN_POSE)
-if (poses.length !== DRAWN.length * COLS) {
-  throw new Error(`Expected ${DRAWN.length * COLS} poses in the drawing, found ${poses.length}.`)
-}
-
-// A small island joins the pose it sits beside. `owner` maps every island's
-// id to the pose it is part of (0: none).
-const owner = new Int32Array(islands.length + 1)
-for (const p of poses) {
-  owner[p.id] = p.id
-  p.cx = p.sumX / p.n
-  p.cy = p.sumY / p.n
-}
-for (const e of islands) {
-  if (e.n < 40 || e.n > MAX_EXTRA) continue
-  const gap = (p) =>
-    Math.max(0, p.x0 - e.x1, e.x0 - p.x1) + Math.max(0, p.y0 - e.y1, e.y0 - p.y1)
-  const near = poses.reduce((a, b) => (gap(a) <= gap(b) ? a : b))
-  if (gap(near) > EXTRA_REACH) continue
-  owner[e.id] = near.id
-  near.x0 = Math.min(near.x0, e.x0)
-  near.x1 = Math.max(near.x1, e.x1)
-  near.y0 = Math.min(near.y0, e.y0)
-  near.y1 = Math.max(near.y1, e.y1)
-}
-
-// Rows from the top of the picture down, four to a row, then left to right.
-poses.sort((a, b) => a.cy - b.cy)
-const rows = {}
-for (const [r, name] of DRAWN.entries()) {
-  rows[name] = poses.slice(r * COLS, r * COLS + COLS).sort((a, b) => a.cx - b.cx)
-}
-
-// 3. One square of the grid: is it part of this pose, and what colour.
-const SPOTS = [-1.2, 0, 1.2]
-function square(gx, gy, id) {
-  const cx = (gx + 0.5) * P
-  const cy = (gy + 0.5) * P
-  let inside = 0
-  let extra = 0
-  const rs = []
-  const gs = []
-  const bs = []
-  for (const dy of SPOTS) {
-    for (const dx of SPOTS) {
-      const x = Math.round(cx + dx)
-      const y = Math.round(cy + dy)
-      if (x < 0 || x >= W || y < 0 || y >= H) continue
-      const i = y * W + x
-      if (owner[label[i]] === id) {
-        inside++
-        if (label[i] !== id) extra++
-      }
-      rs.push(data[i * 4])
-      gs.push(data[i * 4 + 1])
-      bs.push(data[i * 4 + 2])
+  const mean = edge.reduce((a, b) => a + b) / n
+  const best = new Float64Array(n).fill(-Infinity)
+  const prev = new Int32Array(n).fill(-1)
+  for (let k = 0; k < n; k++) {
+    if (k < 5) best[k] = edge[k] / mean
+    for (const s of [3, 4, 5]) {
+      if (k < s) continue
+      const v = best[k - s] + edge[k] / mean - (s === 5 ? 1.8 : 1)
+      if (v > best[k]) [best[k], prev[k]] = [v, k - s]
     }
   }
-  if (inside < 5) return null
-  if (extra * 2 > inside) return EXTRA_COLOUR
+  let k = n - 1
+  for (let q = n - 5; q < n; q++) if (best[q] > best[k]) k = q
+  const out = []
+  for (; k >= 0; k = prev[k]) out.push(k + lo)
+  return out.reverse()
+}
+
+// A pose as a grid of colours (null: clear), each the middle colour of its
+// square, the square's own middle counting for more than its blurred rim.
+function read(X, Y, shift = 0) {
   const mid = (list) => list.sort((a, b) => a - b)[list.length >> 1]
-  return [mid(rs), mid(gs), mid(bs)]
-}
-
-// 4. One cell size for every kept pose, wide and tall enough either side of
-// the centre of weight.
-const kept = KEPT.flatMap((name) => rows[name])
-let halfW = 0
-let halfH = 0
-for (const p of kept) {
-  p.gx0 = Math.floor(p.x0 / P)
-  p.gx1 = Math.floor(p.x1 / P)
-  p.gy0 = Math.floor(p.y0 / P)
-  p.gy1 = Math.floor(p.y1 / P)
-  p.gcx = Math.round(p.cx / P)
-  p.gcy = Math.round(p.cy / P)
-  halfW = Math.max(halfW, p.gcx - p.gx0, p.gx1 - p.gcx + 1)
-  halfH = Math.max(halfH, p.gcy - p.gy0, p.gy1 - p.gcy + 1)
-}
-const cellW = (halfW + PAD) * 2
-const cellH = (halfH + PAD) * 2
-
-const DIAGONALS = [
-  // [new row, the row it is turned from, degrees clockwise]
-  ['walkDownRight', 'walkDown', -45],
-  ['walkUpRight', 'walkUp', 45],
-]
-// Standing is the drawing's open-eyed pose eight times over, its tail
-// wagging (step 5b); the blink keeps the drawing's own four poses.
-const SHEET_ROWS = [...KEPT, 'blink', ...DIAGONALS.map(([name]) => name)]
-const POSES = {
-  ...Object.fromEntries(SHEET_ROWS.map((name) => [name, WALK_COLS])),
-  blink: COLS,
-  sleep: COLS,
-}
-const sheet = createCanvas(cellW * WALK_COLS, cellH * SHEET_ROWS.length)
-const sctx = sheet.getContext('2d')
-const out = sctx.createImageData(sheet.width, sheet.height)
-for (const [r, name] of [...KEPT, 'blink'].entries()) {
-  // A walk is the drawing's first pose of it every time, with the legs
-  // moved by step 5; standing is its open-eyed pose (the second); blinking
-  // and sleeping are the drawing's own poses.
-  const poses = WALKS.includes(name)
-    ? Array.from({ length: WALK_COLS }, () => rows[name][0])
-    : name === 'idle'
-      ? Array.from({ length: WALK_COLS }, () => rows.idle[1])
-      : rows[name === 'blink' ? 'idle' : name]
-  for (const [c, p] of poses.entries()) {
-    const offX = c * cellW + cellW / 2 - p.gcx
-    const offY = r * cellH + cellH / 2 - p.gcy
-    for (let gy = p.gy0; gy <= p.gy1; gy++) {
-      for (let gx = p.gx0; gx <= p.gx1; gx++) {
-        const colour = square(gx, gy, p.id)
-        if (!colour) continue
-        const o = ((gy + offY) * sheet.width + gx + offX) * 4
-        out.data[o] = colour[0]
-        out.data[o + 1] = colour[1]
-        out.data[o + 2] = colour[2]
-        out.data[o + 3] = 255
-      }
-    }
-  }
-}
-
-// 5. The walk. The drawing's walking poses hardly differ, so on their own he
-// seems to glide. Here the legs are found and moved: from above, they are
-// the bumps on his sides; from the side, the bumps under his belly. Each leg
-// keeps its own time, a quarter of a stride after the one before it (back
-// left, front left, back right, front right, as a four-legged walk goes):
-// it comes down forward, slides back as the body passes over it, then lifts
-// and swings forward again. So in every pose each leg is somewhere else.
-const STANCE = [3, 2, 1, 0, -1, -2] // drawn pixels along the body, foot down
-const SWING = [0, 2] // the foot up, coming forward again
-const PLACE = [...STANCE, ...SWING] // where a leg is at each beat of its stride
-const LIFTED = (beat) => beat >= STANCE.length
-const SIDE_STRETCH = 1.5 // from the side a leg swings further
-const SIDE_HIP = 6 // rows above the belly line the swing starts from
-// Each leg's start in the stride: hind left, fore left, hind right, fore right.
-const START = { hind: { left: 0, right: WALK_COLS / 2 }, fore: { left: WALK_COLS / 4, right: (WALK_COLS * 3) / 4 } }
-const beatOf = (leg, col) => (col - leg.start + WALK_COLS * 2) % WALK_COLS
-const at = (x, y) => (y * sheet.width + x) * 4
-
-// Narrow bumps along a profile (one number a scan line, -Infinity where the
-// line is empty): the profile minus its morphological opening. Returns, per
-// scan line, the baseline the body would have without the bump, or null.
-function bumps(profile, window) {
-  const n = profile.length
-  const filter = (list, pick) =>
-    list.map((_, i) => {
-      let v = list[i]
-      for (let j = Math.max(0, i - window); j <= Math.min(n - 1, i + window); j++) v = pick(v, list[j])
-      return v
-    })
-  const base = filter(filter(profile, Math.min), Math.max)
-  const first = profile.findIndex((v) => v > -Infinity)
-  const last = n - 1 - [...profile].reverse().findIndex((v) => v > -Infinity)
-  const out = profile.map((v, i) => (v > base[i] + 1 ? base[i] : null))
-  // Bumps that run into either end of him are his snout or tail, not legs.
-  const segments = []
-  for (let i = 0; i < n; i++) {
-    if (out[i] === null) continue
-    const start = i
-    while (i + 1 < n && out[i + 1] !== null) i++
-    if (start <= first + 1 || i >= last - 1) for (let j = start; j <= i; j++) out[j] = null
-    else segments.push([start, i])
-  }
-  return { base: out, segments }
-}
-
-function walkCell(row, col, mode, headSign) {
-  const x0 = col * cellW
-  const y0 = row * cellH
-  const solid = (x, y) => out.data[at(x0 + x, y0 + y) + 3] > 0
-  const legs = [] // { pixels: [[x, y, rgba]], start, side }
-  const plants = [] // [x, y] of each foot that touches down in this pose
-  const planted = (leg) => beatOf(leg, col) === 0
-  const centre = { x: 0, y: 0, n: 0 }
-  for (let y = 0; y < cellH; y++) {
-    for (let x = 0; x < cellW; x++) {
-      if (!solid(x, y)) continue
-      centre.x += x
-      centre.y += y
-      centre.n++
-    }
-  }
-  centre.x /= centre.n
-  centre.y /= centre.n
-
-  const take = (inLeg, start, side) => {
-    const pixels = []
-    for (let y = 0; y < cellH; y++) {
-      for (let x = 0; x < cellW; x++) {
-        if (!solid(x, y) || !inLeg(x, y)) continue
-        const o = at(x0 + x, y0 + y)
-        pixels.push([x, y, out.data.slice(o, o + 4)])
-      }
-    }
-    if (pixels.length) legs.push({ pixels, start, side })
-  }
-
-  if (mode === 'top') {
-    for (const side of [-1, 1]) {
-      // How far out his edge is on this side, a row at a time.
-      const profile = []
-      for (let y = 0; y < cellH; y++) {
-        let edge = -Infinity
-        for (let x = 0; x < cellW; x++) if (solid(x, y)) edge = Math.max(edge, side * x)
-        profile.push(edge)
-      }
-      const { base, segments } = bumps(profile, 7)
-      for (const [from, to] of segments) {
-        const front = ((from + to) / 2 - centre.y) * headSign > 0
-        // His own left: on the screen's left when he walks up, its right when down.
-        const left = (side < 0) === (headSign < 0)
-        const start = START[front ? 'fore' : 'hind'][left ? 'left' : 'right']
-        take((x, y) => y >= from && y <= to && base[y] !== null && side * x > base[y], start, side)
-      }
-    }
-  } else {
-    const profile = []
-    for (let x = 0; x < cellW; x++) {
-      let edge = -Infinity
-      for (let y = 0; y < cellH; y++) if (solid(x, y)) edge = y
-      profile.push(edge)
-    }
-    const { base, segments: found } = bumps(profile, 12)
-    // Two legs side by side make one bump (the far hind leg peeps out just
-    // behind the near one): it is split where the foot line dips between them.
-    const segments = []
-    for (const [from, to] of found) {
-      let cut = null
-      for (let x = from + 3; x <= to - 3 && cut === null; x++) {
-        const left = Math.max(...profile.slice(from, x))
-        const right = Math.max(...profile.slice(x + 1, to + 1))
-        if (profile[x] < Math.min(left, right) && profile[x] <= profile[x - 1] && profile[x] <= profile[x + 1]) cut = x
-      }
-      if (cut === null) segments.push([from, to])
-      else segments.push([from, cut], [cut + 1, to])
-    }
-    // Which leg a column under the belly belongs to: the one it is in, or
-    // failing that the nearest within two columns.
-    const owner = (x) => {
-      let best = -1
-      let gap = 3
-      segments.forEach(([from, to], i) => {
-        const d = x < from ? from - x : x > to ? x - to : 0
-        if (d < gap) [best, gap] = [i, d]
-      })
-      return best
-    }
-    // From the side only the feet stand out below the belly, and a foot moved
-    // on its own would come off. So the whole leg swings: from a few rows
-    // above the belly line down to the foot, each row is moved further the
-    // lower it is, nothing at the hip and the full step at the foot.
-    const swing = segments.map(([from, to], i) => {
-      let belly = Infinity
-      let foot = 0
-      for (let x = from; x <= to; x++) {
-        belly = Math.min(belly, base[x])
-        foot = Math.max(foot, profile[x])
-      }
-      const hip = Math.max(0, belly - SIDE_HIP)
-      const x1 = Math.max(0, from - 2)
-      const x2 = Math.min(cellW - 1, to + 2)
-      const rows = []
-      for (let y = hip; y <= foot; y++) {
-        const row = []
-        for (let x = x1; x <= x2; x++) {
-          const rgba = out.data.slice(at(x0 + x, y0 + y), at(x0 + x, y0 + y) + 4)
-          // Under the belly, only this leg's own pixels.
-          if (y > belly && owner(x) !== i) rgba[3] = 0
-          row.push(rgba)
-        }
-        rows.push(row)
-      }
-      const fore = ((from + to) / 2 - centre.x) * headSign > 0
-      return { x1, x2, hip, belly, foot, rows, fore, lift: 0, far: false }
-    })
-    // Of two legs at the hind or the fore, the one reaching lower is the near
-    // one, the other the far one. A pair with only its near leg drawn gets a
-    // far one: the near one again, two rows higher and a shade darker, the way
-    // the drawing has the far hind leg.
-    const legsOut = []
-    for (const fore of [false, true]) {
-      const pair = swing.filter((leg) => leg.fore === fore).sort((p, q) => q.foot - p.foot)
-      if (!pair.length) continue
-      const near = pair[0]
-      const far = pair[1] || {
-        ...near,
-        lift: 2,
-        rows: near.rows.map((row) => row.map((rgba) => Uint8ClampedArray.from([rgba[0] * 0.85, rgba[1] * 0.85, rgba[2] * 0.85, rgba[3]]))),
-      }
-      // Facing right he shows his left side: the near legs are his left.
-      const end = fore ? 'fore' : 'hind'
-      legsOut.push({ ...near, far: false, start: START[end].left }, { ...far, far: true, start: START[end].right })
-    }
-    // Below the belly every old leg is cleared; above it the body stays, and
-    // the sheared rows are drawn over it, so no gap opens.
-    for (const leg of swing) {
-      for (let y = leg.belly + 1; y <= leg.foot; y++) {
-        for (let x = leg.x1; x <= leg.x2; x++) out.data.fill(0, at(x0 + x, y0 + y), at(x0 + x, y0 + y) + 4)
-      }
-    }
-    // The far legs go behind (only where nothing is drawn yet), the near ones
-    // over them.
-    for (const leg of [...legsOut.filter((l) => l.far), ...legsOut.filter((l) => !l.far)]) {
-      const beat = beatOf(leg, col)
-      const shift = Math.round(PLACE[beat] * SIDE_STRETCH) * headSign
-      const lifted = LIFTED(beat)
-      leg.rows.forEach((row, k) => {
-        const y = leg.hip + k
-        const t = (y - leg.hip) / Math.max(1, leg.foot - leg.hip)
-        const dx = Math.round(shift * t)
-        const ny = y - leg.lift - (lifted && y > leg.belly ? 1 : 0)
-        row.forEach((rgba, j) => {
-          if (rgba[3] === 0) return
-          const nx = leg.x1 + j + dx
-          if (nx < 0 || nx >= cellW || ny < 0) return
-          const o = at(x0 + nx, y0 + ny)
-          if (leg.far && out.data[o + 3] > 0) return
-          out.data.set(rgba, o)
-        })
-      })
-      if (planted(leg)) {
-        // The middle of the sole: the lowest row of the leg, moved a full step.
-        const sole = leg.rows[leg.rows.length - 1]
-        const xs = sole.map((rgba, j) => (rgba[3] ? leg.x1 + j + shift : null)).filter((x) => x !== null)
-        if (xs.length) plants.push([xs.reduce((p, q) => p + q, 0) / xs.length + 0.5, leg.foot - leg.lift + 0.5])
-      }
-    }
-    return plants
-  }
-
-  // Lift the legs out, then put each back where this pose has it.
-  for (const leg of legs) for (const [x, y] of leg.pixels) out.data.fill(0, at(x0 + x, y0 + y), at(x0 + x, y0 + y) + 4)
-  for (const leg of legs) {
-    const beat = beatOf(leg, col)
-    const shift = PLACE[beat] * headSign
-    // A lifted foot is tucked a pixel in towards him, so it looks raised.
-    const tuck = LIFTED(beat) ? -leg.side : 0
-    for (const [x, y, rgba] of leg.pixels) {
-      const nx = x + tuck
-      const ny = y + shift
-      if (nx < 0 || ny < 0 || nx >= cellW || ny >= cellH) continue
-      const o = at(x0 + nx, y0 + ny)
-      if (out.data[o + 3] > 0) continue // behind the body
-      out.data.set(rgba, o)
-    }
-    if (planted(leg)) {
-      // The middle of the outermost edge of the foot.
-      const reach = Math.max(...leg.pixels.map(([x]) => leg.side * x))
-      const tip = leg.pixels.filter(([x]) => leg.side * x >= reach - 1)
-      const x = tip.reduce((a, [px]) => a + px, 0) / tip.length + 0.5
-      const y = tip.reduce((a, [, py]) => a + py, 0) / tip.length + shift + 0.5
-      plants.push([x - leg.side * 1.5, y])
-    }
-  }
-  return plants
-}
-
-const footfalls = {}
-for (const [name, mode, headSign] of [
-  ['walkDown', 'top', 1],
-  ['walkUp', 'top', -1],
-  ['walkRight', 'side', 1],
-]) {
-  const row = KEPT.indexOf(name)
-  footfalls[name] = Array.from({ length: WALK_COLS }, (_, col) => walkCell(row, col, mode, headSign))
-}
-
-// 5b. The tail wags, in every row but the blink: one swing each way a
-// stride when he walks, the same pace standing, slow and small asleep. The
-// tail is a box of the cell, from its root (where it leaves the body, which
-// stays still) to its tip; each line across it is moved sideways by more the
-// nearer it is the tip, so the outline bends and does not break. The first
-// pose of each row is the tail at rest, which is what reduced motion shows.
-// Boxes are in the cell's own pixels, read off the drawing.
-const TAILS = {
-  // From above, walking down or standing: the tip points up behind his head.
-  walkDown: { along: 'y', root: 24, tip: 2, box: [0, 0, cellW, 24], amp: 3 },
-  idle: { along: 'y', root: 26, tip: 3, box: [0, 0, cellW, 26], amp: 3 },
-  // From above, walking up: the tail trails below him.
-  walkUp: { along: 'y', root: 54, tip: 72, box: [0, 54, cellW, cellH], amp: 3 },
-  // From the side: the long taper at the back, swaying up and down.
-  walkRight: { along: 'x', root: 17, tip: 2, box: [0, 0, 17, cellH], amp: 2 },
-  // Curled up asleep: the curl round his right side, a pixel each way.
-  sleep: { along: 'x', root: 66, tip: 80, box: [66, 16, cellW, cellH], amp: 1 },
-}
-function wagCell(name, col) {
-  const tail = TAILS[name]
-  const r = SHEET_ROWS.indexOf(name)
-  const sway = Math.sin((2 * Math.PI * col) / POSES[name])
-  const [bx0, by0, bx1, by1] = tail.box
-  const cell = (x, y) => at(col * cellW + x, r * cellH + y)
-  const moved = []
-  for (let y = by0; y < by1; y++) {
-    for (let x = bx0; x < bx1; x++) {
-      const o = cell(x, y)
-      if (!out.data[o + 3]) continue
-      const along = tail.along === 'y' ? y : x
-      const t = Math.min(1, Math.max(0, (along - tail.root) / (tail.tip - tail.root)))
-      const shift = Math.round(tail.amp * t ** 1.5 * sway)
-      if (!shift) continue
-      moved.push([x, y, shift, out.data.slice(o, o + 4)])
-    }
-  }
-  for (const [x, y] of moved) out.data.fill(0, cell(x, y), cell(x, y) + 4)
-  for (const [x, y, shift, rgba] of moved) {
-    // Lines across the tail move sideways to it: rows for a tail along y,
-    // columns for one along x.
-    const nx = tail.along === 'y' ? x + shift : x
-    const ny = tail.along === 'y' ? y : y + shift
-    if (nx < 0 || ny < 0 || nx >= cellW || ny >= cellH) continue
-    out.data.set(rgba, cell(nx, ny))
-  }
-}
-for (const name of Object.keys(TAILS)) for (let col = 0; col < POSES[name]; col++) wagCell(name, col)
-
-// 6. The diagonals: each walking pose turned about the middle of its cell.
-// Turning pixel art a pixel at a time breaks its outline, so the pose is
-// sampled four times finer, turned, and each pixel takes the colour most of
-// its sixteen samples have (clear if most are clear).
-const FINE = 4
-function turnCell(fromRow, toRow, col, degrees) {
-  const angle = (degrees * Math.PI) / 180
-  const cos = Math.cos(angle)
-  const sin = Math.sin(angle)
-  const cx = cellW / 2
-  const cy = cellH / 2
-  // His outline is left out of the turn (a turned one-pixel line breaks up)
-  // and drawn again round the turned shape. The outline is the dark pixels on
-  // his edge; dark pixels inside him (eyes, mouth) are turned like the rest.
-  const src = (x, y) => at(col * cellW + x, fromRow * cellH + y)
-  const filled = (x, y) => x >= 0 && y >= 0 && x < cellW && y < cellH && out.data[src(x, y) + 3] > 0
-  const dark = (x, y) => out.data[src(x, y)] + out.data[src(x, y) + 1] + out.data[src(x, y) + 2] < 150
-  const rim = new Uint8Array(cellW * cellH)
-  for (let y = 0; y < cellH; y++) {
-    for (let x = 0; x < cellW; x++) {
-      if (!filled(x, y) || !dark(x, y)) continue
-      let open = false
-      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if (!filled(x + dx, y + dy)) open = true
-      if (open) rim[y * cellW + x] = 1
-    }
-  }
-  for (let y = 0; y < cellH; y++) {
-    for (let x = 0; x < cellW; x++) {
-      const votes = new Map()
-      let clear = 0
-      for (let sy = 0; sy < FINE; sy++) {
-        for (let sx = 0; sx < FINE; sx++) {
-          // Where this sample came from, turned back the other way.
-          const dx = x + (sx + 0.5) / FINE - cx
-          const dy = y + (sy + 0.5) / FINE - cy
-          const fx = Math.floor(cx + dx * cos + dy * sin)
-          const fy = Math.floor(cy - dx * sin + dy * cos)
-          if (fx < 0 || fy < 0 || fx >= cellW || fy >= cellH) {
-            clear++
-            continue
+  const px = Array.from({ length: Y.length - 1 }, (_, j) =>
+    Array.from({ length: X.length - 1 }, (_, i) => {
+      let all = 0
+      let inside = 0
+      const rgb = [[], [], []]
+      for (let y = Y[j]; y < Y[j + 1]; y++) {
+        for (let x = X[i]; x < X[i + 1]; x++) {
+          all++
+          if (!solidAt(x + shift, y)) continue
+          inside++
+          const rim = x === X[i] || x === X[i + 1] - 1 || y === Y[j] || y === Y[j + 1] - 1
+          for (let c = 0; c < 3; c++) {
+            const v = data[(y * W + x + shift) * 4 + c]
+            rgb[c].push(v)
+            if (!rim) rgb[c].push(v, v)
           }
-          const o = src(fx, fy)
-          if (out.data[o + 3] === 0 || rim[fy * cellW + fx]) {
-            clear++
-            continue
-          }
-          const key = (out.data[o] << 16) | (out.data[o + 1] << 8) | out.data[o + 2]
-          votes.set(key, (votes.get(key) || 0) + 1)
         }
       }
-      if (clear * 2 >= FINE * FINE) continue
-      let best = 0
-      let most = 0
-      for (const [key, n] of votes) if (n > most) [best, most] = [key, n]
-      out.data.set([best >> 16, (best >> 8) & 255, best & 255, 255], at(col * cellW + x, toRow * cellH + y))
+      return inside * 2 < all ? null : rgb.map((l) => Math.min(255, Math.round(mid(l) / 4) * 4))
+    }),
+  )
+  return px
+}
+
+// His body is the largest piece; whatever else is there (the "zzz", a flick of
+// the tail) is returned apart.
+function split(px) {
+  const h = px.length
+  const w = px[0].length
+  const seen = new Set()
+  const parts = []
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      if (!px[y][x] || seen.has(y * w + x)) continue
+      const part = []
+      const stack = [[x, y]]
+      seen.add(y * w + x)
+      while (stack.length) {
+        const [a, b] = stack.pop()
+        part.push([a, b])
+        for (let dy = -1; dy <= 1; dy++) {
+          for (let dx = -1; dx <= 1; dx++) {
+            const [nx, ny] = [a + dx, b + dy]
+            if (!px[ny]?.[nx] || seen.has(ny * w + nx)) continue
+            seen.add(ny * w + nx)
+            stack.push([nx, ny])
+          }
+        }
+      }
+      parts.push(part)
     }
   }
-  // A pixel left on its own by the turn is dropped; then the outline goes
-  // round the outside of what is left, a pixel wide.
-  const dst = (x, y) => at(col * cellW + x, toRow * cellH + y)
-  const solid = (x, y) => x >= 0 && y >= 0 && x < cellW && y < cellH && out.data[dst(x, y) + 3] > 0
-  const neighbours = (x, y) => [solid(x - 1, y), solid(x + 1, y), solid(x, y - 1), solid(x, y + 1)].filter(Boolean).length
-  const lone = []
-  for (let y = 0; y < cellH; y++) for (let x = 0; x < cellW; x++) if (solid(x, y) && neighbours(x, y) < 2) lone.push([x, y])
-  for (const [x, y] of lone) out.data.fill(0, dst(x, y), dst(x, y) + 4)
-  const ring = []
-  for (let y = 0; y < cellH; y++) for (let x = 0; x < cellW; x++) if (!solid(x, y) && neighbours(x, y) > 0) ring.push([x, y])
-  for (const [x, y] of ring) out.data.set(outline, dst(x, y))
+  parts.sort((a, b) => b.length - a.length)
+  const pick = (list) => {
+    const out = px.map((row) => row.map(() => null))
+    for (const [x, y] of list) out[y][x] = px[y][x]
+    return out
+  }
+  return [pick(parts[0]), pick(parts.slice(1).flat())]
 }
-// The outline's colour: the commonest dark colour in the walk down.
-const outline = (() => {
-  const count = new Map()
-  const row = SHEET_ROWS.indexOf('walkDown')
-  for (let y = 0; y < cellH; y++) {
-    for (let x = 0; x < cellW; x++) {
-      const o = at(x, row * cellH + y)
-      if (!out.data[o + 3] || out.data[o] + out.data[o + 1] + out.data[o + 2] > 150) continue
-      const key = `${out.data[o] >> 4},${out.data[o + 1] >> 4},${out.data[o + 2] >> 4}`
-      const was = count.get(key) || { n: 0, rgba: out.data.slice(o, o + 4) }
-      was.n++
-      count.set(key, was)
+
+// A pose set in a cell by its centre of weight, kept a pixel inside the edges.
+const blank = () => Array.from({ length: CH }, () => Array(CW).fill(null))
+function place(px) {
+  let [n, sx, sy, x1, y1] = [0, 0, 0, 0, 0]
+  let [x0, y0] = [Infinity, Infinity]
+  px.forEach((row, y) =>
+    row.forEach((c, x) => {
+      if (!c) return
+      n++
+      sx += x
+      sy += y
+      x0 = Math.min(x0, x)
+      x1 = Math.max(x1, x)
+      y0 = Math.min(y0, y)
+      y1 = Math.max(y1, y)
+    }),
+  )
+  const fit = (mid, lo, hi, size) => Math.max(1 - lo, Math.min(size - 2 - hi, Math.round(size / 2 - mid)))
+  return [fit(sx / n, x0, x1, CW), fit(sy / n, y0, y1, CH)]
+}
+function stamp(cell, px, [ox, oy]) {
+  px.forEach((row, y) => row.forEach((c, x) => c && cell[y + oy]?.[x + ox] !== undefined && (cell[y + oy][x + ox] = c)))
+}
+
+// Bends the part of a cell inside `box`: each pixel looks back along
+// `move(t)`, where t is 0 at `from` and 1 at `to` along the axis. `copy` leaves
+// the part where it is too; `over` draws it on top of him and not behind.
+function bend(cell, off, { box, axis, from, to }, move, { copy = false, over = false, dim = 1, lift = 0 } = {}) {
+  const [x0, y0, x1, y1] = box
+  const part = new Map()
+  for (let y = y0; y <= y1; y++) {
+    for (let x = x0; x <= x1; x++) {
+      const c = cell[y + off[1]]?.[x + off[0]]
+      if (!c) continue
+      part.set(`${x},${y}`, c)
+      if (!copy) cell[y + off[1]][x + off[0]] = null
     }
   }
-  return [...count.values()].sort((a, b) => b.n - a.n)[0].rgba
-})()
-const turn = (degrees) => ([x, y]) => {
-  const angle = (degrees * Math.PI) / 180
-  const dx = x - cellW / 2
-  const dy = y - cellH / 2
-  return [cellW / 2 + dx * Math.cos(angle) - dy * Math.sin(angle), cellH / 2 + dx * Math.sin(angle) + dy * Math.cos(angle)]
+  const R = 7
+  for (let y = y0 - R; y <= y1 + R; y++) {
+    for (let x = x0 - R; x <= x1 + R; x++) {
+      const t = Math.max(0, Math.min(1, ((axis === 'x' ? x : y) - from) / (to - from)))
+      const [dx, dy] = move(t)
+      const c = part.get(`${x - Math.round(dx)},${y + lift - Math.round(dy)}`)
+      const [cx, cy] = [x + off[0], y + off[1]]
+      if (!c || cx < 0 || cy < 0 || cx >= CW || cy >= CH) continue
+      if (cell[cy][cx] && !over) continue
+      cell[cy][cx] = c.map((v) => Math.round(v * dim))
+    }
+  }
 }
-for (const [name, from, degrees] of DIAGONALS) {
-  const toRow = SHEET_ROWS.indexOf(name)
-  for (let col = 0; col < WALK_COLS; col++) turnCell(SHEET_ROWS.indexOf(from), toRow, col, degrees)
-  footfalls[name] = footfalls[from].map((list) => list.map(turn(degrees)))
+
+// Where a leg is at each beat of its stride, along the way he goes: down and
+// sliding back for six, then up and forward again for two.
+const PLACE = [3, 2, 1, 0, -1, -2, 0, 2]
+const LIFTED = (beat) => beat > 5
+// Measures are in each pose's own pixels, read off the drawing. `start` is the
+// leg's place in the stride: hind left 0, fore left 2, hind right 4, fore
+// right 6. `sole` is where the foot stands. A leg with no box is hidden behind
+// him: it only leaves its print.
+const WALKS = {
+  walkDown: {
+    step: [0, 1],
+    legs: [
+      { box: [0, 20, 5, 35], axis: 'x', from: 6, to: 1, start: 4, tuck: 1, sole: [2, 32] },
+      { box: [35, 20, 40, 35], axis: 'x', from: 34, to: 39, start: 0, tuck: -1, sole: [37, 32] },
+      { box: [0, 36, 6, 51], axis: 'x', from: 7, to: 1, start: 6, tuck: 1, sole: [3, 48] },
+      { box: [33, 36, 40, 51], axis: 'x', from: 32, to: 38, start: 2, tuck: -1, sole: [36, 48] },
+    ],
+    tail: { box: [0, 0, 40, 18], axis: 'y', from: 19, to: 0, sway: [3, 0] },
+  },
+  walkUp: {
+    step: [0, -1],
+    legs: [
+      { box: [0, 26, 6, 40], axis: 'x', from: 7, to: 1, start: 2, tuck: 1, sole: [2, 31] },
+      { box: [35, 26, 41, 40], axis: 'x', from: 34, to: 40, start: 6, tuck: -1, sole: [39, 31] },
+      { box: [0, 49, 9, 62], axis: 'x', from: 10, to: 4, start: 0, tuck: 1, sole: [6, 58] },
+      { box: [32, 49, 41, 62], axis: 'x', from: 31, to: 37, start: 4, tuck: -1, sole: [35, 58] },
+    ],
+    tail: { box: [11, 56, 31, 72], axis: 'y', from: 55, to: 71, sway: [3, 0] },
+  },
+  walkRight: {
+    step: [1.4, 0],
+    legs: [
+      { box: [26, 33, 34, 39], axis: 'y', from: 31, to: 38, start: 4, far: true, sole: [30, 38] },
+      { box: [45, 35, 60, 42], axis: 'y', from: 33, to: 40, start: 6, far: true, copy: true, sole: [54, 39] },
+      { box: [14, 32, 25, 41], axis: 'y', from: 31, to: 39, start: 0, over: true, sole: [22, 40] },
+      { box: [45, 35, 60, 42], axis: 'y', from: 33, to: 40, start: 2, over: true, sole: [54, 41] },
+    ],
+    tail: { box: [0, 0, 16, 31], axis: 'x', from: 17, to: 1, sway: [0, 2] },
+  },
+  walkDownRight: {
+    step: [1, 0.6],
+    legs: [
+      { box: [3, 34, 15, 47], axis: 'y', from: 32, to: 45, start: 0, over: true, sole: [10, 45] },
+      { box: [22, 49, 36, 58], axis: 'y', from: 47, to: 56, start: 2, over: true, sole: [30, 56] },
+      { start: 4, sole: [24, 39] },
+      { start: 6, sole: [44, 50] },
+    ],
+    tail: { box: [0, 0, 14, 16], axis: 'y', from: 17, to: 0, sway: [2, 0] },
+  },
+  walkUpRight: {
+    step: [1, -0.6],
+    legs: [
+      { box: [14, 53, 24, 55], axis: 'y', from: 51, to: 54, start: 4, far: true, sole: [19, 54] },
+      { box: [26, 47, 42, 59], axis: 'y', from: 45, to: 56, start: 0, over: true, sole: [36, 57] },
+      { box: [52, 40, 65, 48], axis: 'y', from: 38, to: 46, start: 2, over: true, sole: [59, 47] },
+      { start: 6, sole: [45, 40] },
+    ],
+    tail: { box: [0, 30, 18, 51], axis: 'x', from: 19, to: 1, sway: [0, 2] },
+  },
 }
-sctx.putImageData(out, 0, 0)
+const WAG = {
+  idle: { box: [0, 0, 45, 16], axis: 'y', from: 17, to: 0, sway: [3, 0] },
+  sleep: { box: [50, 8, 63, 46], axis: 'x', from: 50, to: 62, sway: [0, 1] },
+}
+const wag = (cell, off, tail, col, poses) => {
+  const s = Math.sin((2 * Math.PI * col) / poses)
+  bend(cell, off, tail, (t) => tail.sway.map((v) => v * s * t ** 1.5))
+}
+// After the bending: a one-pixel gap it opened inside him is closed, and where
+// a moved part was left without its dark outline the outline is drawn again.
+const INK = [0, 0, 0]
+function finish(cell, off, boxes, before) {
+  const near = (x, y) =>
+    boxes.some(([x0, y0, x1, y1]) => x >= x0 + off[0] - 5 && x <= x1 + off[0] + 5 && y >= y0 + off[1] - 5 && y <= y1 + off[1] + 5)
+  const each = (fn) => {
+    const add = []
+    for (let y = 1; y < CH - 1; y++) for (let x = 1; x < CW - 1; x++) if (!cell[y][x] && near(x, y) && fn(x, y)) add.push([x, y])
+    for (const [x, y] of add) cell[y][x] = INK
+  }
+  each((x, y) => before[y][x] && ((cell[y - 1][x] && cell[y + 1][x]) || (cell[y][x - 1] && cell[y][x + 1])))
+  const light = (c) => c && c[0] + c[1] + c[2] > 270
+  each((x, y) => [cell[y - 1][x], cell[y + 1][x], cell[y][x - 1], cell[y][x + 1]].some(light))
+}
 
-await fs.mkdir(path.dirname(OUT_IMG), { recursive: true })
-const png = await sheet.encode('png')
-await fs.writeFile(OUT_IMG, png)
+// One outfit's sheet. Returns where his feet land in each walk.
+async function build({ src, moves, png: file }) {
+  await open(src)
+  const ROWS = [...Object.keys(POSES), ...(moves ? Object.keys(MOVE_POSES) : [])]
+  const sheet = createCanvas(CW * COLS, CH * ROWS.length)
+  const ctx = sheet.getContext('2d')
+  const out = ctx.createImageData(sheet.width, sheet.height)
+  function save(name, col, cell) {
+    const r = ROWS.indexOf(name)
+    cell.forEach((row, y) =>
+      row.forEach((c, x) => c && out.data.set([...c, 255], ((r * CH + y) * sheet.width + col * CW + x) * 4)),
+    )
+  }
 
+  const footfalls = {}
+  let ground = 0 // the row his feet stand on, seen from the side
+  for (const [name, walk] of Object.entries(WALKS)) {
+    const [body] = split(read(lines(BOXES[name], false), lines(BOXES[name], true)))
+    const off = place(body)
+    footfalls[name] = []
+    if (name === 'walkRight') ground = off[1] + body.findLastIndex((row) => row.some(Boolean))
+    for (let col = 0; col < POSES[name]; col++) {
+      const cell = blank()
+      stamp(cell, body, off)
+      const marks = []
+      for (const leg of walk.legs) {
+        const beat = (col - leg.start + 8) % 8
+        const step = walk.step.map((v) => v * PLACE[beat])
+        const up = LIFTED(beat)
+        if (leg.box) bend(
+          cell,
+          off,
+          leg,
+          // A lifted foot is tucked in towards him from above, raised from the side.
+          (t) => [step[0] * t + (up && leg.tuck ? leg.tuck * t : 0), step[1] * t - (up && !leg.tuck ? t : 0)],
+          { copy: leg.copy, over: leg.over, dim: leg.copy ? 0.85 : 1, lift: leg.copy ? 2 : 0 },
+        )
+        if (beat === 0) marks.push([0, 1].map((k) => Math.round((leg.sole[k] + off[k] + step[k] + 0.5) * 2) / 2))
+      }
+      wag(cell, off, walk.tail, col, POSES[name])
+      const before = blank()
+      stamp(before, body, off)
+      finish(cell, off, [...walk.legs.map((leg) => leg.box).filter(Boolean), walk.tail.box], before)
+      footfalls[name].push(marks)
+      save(name, col, cell)
+    }
+  }
+
+  {
+    const X = lines(BOXES.idle, false)
+    const Y = lines(BOXES.idle, true)
+    const [open] = split(read(X, Y))
+    const off = place(open)
+    for (let col = 0; col < POSES.idle; col++) {
+      const cell = blank()
+      stamp(cell, open, off)
+      wag(cell, off, WAG.idle, col, POSES.idle)
+      finish(cell, off, [WAG.idle.box], cell)
+      save('idle', col, cell)
+    }
+    // The blink, in the order Dash.jsx plays it: open, open, half shut, shut.
+    for (const [col, shift] of [0, 0, HALF_SHUT, SHUT].entries()) {
+      const cell = blank()
+      stamp(cell, open, off)
+      if (shift) {
+        const eyes = read(X, Y, shift).map((row, y) => row.map((c, x) => (y >= 31 && y <= 41 && x >= 10 && x <= 34 ? c : null)))
+        stamp(cell, eyes, off)
+      }
+      save('blink', col, cell)
+    }
+  }
+  {
+    const [body, zzz] = split(read(lines(BOXES.sleep, false), lines(BOXES.sleep, true)))
+    const off = place(body)
+    // The "zzz" as the drawing plays it: there, there, gone, and drifted up.
+    for (const [col, drift] of [[0, 0], [0, 0], null, [1, -2]].entries()) {
+      const cell = blank()
+      stamp(cell, body, off)
+      wag(cell, off, WAG.sleep, col, POSES.sleep)
+      if (drift) stamp(cell, zzz, [off[0] + drift[0], off[1] + drift[1]])
+      save('sleep', col, cell)
+    }
+  }
+
+  if (moves) {
+    await open(moves)
+    for (const [name, list] of Object.entries(MOVES)) {
+      for (const [col, [[x0, y0, x1, y1], foot]] of list.entries()) {
+        const even = (from, to) =>
+          Array.from({ length: Math.round((to + 1 - from) / MOVE_PITCH) + 1 }, (_, k) => from + Math.round(k * MOVE_PITCH))
+        const px = read(even(x0, x1), even(y0, y1))
+        const raised = Math.round((MOVE_GROUND[name] - y1) / MOVE_PITCH)
+        const wide = px[0].length
+        const left = foot === undefined ? Math.round((CW - wide) / 2) : Math.min(HIND_FOOT - foot, CW - 1 - wide)
+        const cell = blank()
+        stamp(cell, px, [left, ground - raised - px.length + 1])
+        save(name, col, cell)
+      }
+    }
+  }
+
+  ctx.putImageData(out, 0, 0)
+  const png = await sheet.encode('png')
+  await fs.writeFile(file, png)
+  console.log(`${file}: ${sheet.width}x${sheet.height}, ${(png.length / 1024).toFixed(1)} KB`)
+  return { footfalls, rows: ROWS, poses: { ...POSES, ...(moves ? MOVE_POSES : {}) } }
+}
+
+const everyday = await build(EVERYDAY)
 await fs.writeFile(
-  OUT_JS,
+  'src/lib/dashSheet.js',
   `// Written by scripts/make-dash-sprites.mjs: the measures of Dash's sprite sheet,
 // in the drawing's own pixels. Do not edit by hand; run the script again after
 // the drawing changes.
@@ -659,25 +439,30 @@ import src from '../assets/mascot/dash-sprites.png'
 
 export const DASH_SHEET = {
   src,
-  // Poses in each row (standing and sleeping have fewer than walking).
-  cols: ${WALK_COLS},
-  poses: ${JSON.stringify(POSES)},
-  rows: ${JSON.stringify(SHEET_ROWS)},
-  cellW: ${cellW},
-  cellH: ${cellH},
+  // Poses in each row (some have fewer than walking).
+  cols: ${COLS},
+  poses: ${JSON.stringify(everyday.poses)},
+  rows: ${JSON.stringify(everyday.rows)},
+  cellW: ${CW},
+  cellH: ${CH},
   // Per walking row, per pose: where each foot that touches down in that pose
   // lands, in the cell's own pixels.
-  footfalls: ${JSON.stringify(
-    Object.fromEntries(
-      Object.entries(footfalls).map(([name, poses]) => [
-        name,
-        poses.map((list) => list.map(([x, y]) => [Math.round(x * 2) / 2, Math.round(y * 2) / 2])),
-      ]),
-    ),
-  )},
+  footfalls: ${JSON.stringify(everyday.footfalls)},
 }
 `,
 )
+const christmas = await build(CHRISTMAS)
+await fs.writeFile(
+  'src/components/christmas/dashChristmasSheet.js',
+  `// Written by scripts/make-dash-sprites.mjs: Dash in his Christmas hat and
+// jumper. Its cell and rows are the first eight of src/lib/dashSheet.js: he has
+// no sitting, playing or jumping in these clothes. Do not edit by hand.
+import src from '../../assets/christmas/dash-christmas.png'
 
-console.log(`${path.relative(root, OUT_IMG)}: ${sheet.width}x${sheet.height}, ${(png.length / 1024).toFixed(1)} KB`)
-console.log(`cell ${cellW}x${cellH}; footfalls per walking pose:`, Object.entries(footfalls).map(([n, p]) => `${n} ${p.map((l) => l.length).join('')}`).join(', '))
+export const DASH_CHRISTMAS = {
+  src,
+  rows: ${JSON.stringify(christmas.rows)},
+  footfalls: ${JSON.stringify(christmas.footfalls)},
+}
+`,
+)

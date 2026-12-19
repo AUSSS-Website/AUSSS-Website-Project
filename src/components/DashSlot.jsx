@@ -8,7 +8,7 @@ import christmasUrl from '../assets/christmas/dash-christmas.png'
 // Dash's place in the public layout. He is not part of the page that is
 // pre-rendered or of the first bundle: right after the page has drawn, his
 // code and his picture are fetched side by side (both small: about 10 KB of
-// script and 83 KB of picture), and he shows once both are in and the picture
+// script and 91 KB of picture), and he shows once both are in and the picture
 // is decoded, so his first frame never waits on either.
 //
 // He shows unless the Executive Board has switched him off for everyone

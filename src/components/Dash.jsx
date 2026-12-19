@@ -9,6 +9,9 @@ import {
   dozesOff,
   eightWayLegs,
   idleFor,
+  moveFor,
+  movePose,
+  pickRest,
   feetOnScreen,
   napSpot,
   pickPrompt,
@@ -138,13 +141,14 @@ const PAGE_LINE_SHARE = 0.6
 const BUBBLE_SHOWS_MS = 4000
 
 const { cols, poses, rows, cellW, cellH } = DASH_SHEET
-// What he wears: the winter holiday theme puts him in a hat and jumper, a sheet
-// laid out exactly as the plain one.
+// What he wears: his scarf, or under the winter holiday theme a hat and jumper, a
+// sheet with the same cell and the same first rows. He sits, plays and jumps only
+// in the scarf: those rows are not drawn in the other clothes.
 const outfit = () => (holidayActive() ? DASH_CHRISTMAS : DASH_SHEET)
 const ROW = Object.fromEntries(rows.map((name, i) => [name, i]))
 
-// Poses, as columns of a row, and how many a second. The first idle pose is
-// left out: it lost the tip of its tail in the drawing.
+// Poses, as columns of a row, and how many a second. The blink row: 1 is eyes
+// open, 2 half shut, 3 shut.
 const WALK_FPS = 14 // eight poses a stride, so a stride a little over half a second
 const IDLE_STEPS = [...Array(18).fill(1), 2, 3, 3, 2]
 const IDLE_FPS = 8
@@ -159,6 +163,9 @@ const BED_HURRY = 3
 // In bed he fills up to this much of the header bar's height.
 const BED_FILL = 0.92
 const SETTLED_MS = 450
+// A jump: how high, and how far forward when there is room, in drawn pixels.
+const JUMP_HIGH = 12
+const JUMP_FAR = 34
 const CHECK_MS = 200
 
 // Pawprints: one where each foot touches the ground (the sprite script
@@ -350,7 +357,7 @@ export default function Dash() {
       h = cellH * s
       sprite.style.width = `${w}px`
       sprite.style.height = `${h}px`
-      sprite.style.backgroundSize = `${cols * cellW * s}px ${rows.length * cellH * s}px`
+      sprite.style.backgroundSize = `${cols * cellW * s}px ${wearing.rows.length * cellH * s}px`
       layer.style.setProperty('--dash-s', String(s))
       pos = { x: pos.x + (before.w - w) / 2, y: pos.y + (before.h - h) / 2 }
       drawn = ''
@@ -372,9 +379,8 @@ export default function Dash() {
       layer.dataset.row = rows[row]
     }
 
-    // The drawing's first sleeping pose has his eyes half open: it is the
-    // moment he drops off, and after it he sleeps on through the other three,
-    // eyes shut.
+    // The first sleeping pose is the moment he drops off; after it he sleeps on
+    // through the other three.
     function asleepPose() {
       const at = Math.floor(frame * SLEEP_FPS)
       return at < 1 ? 0 : 1 + ((at - 1) % (poses.sleep - 1))
@@ -416,6 +422,28 @@ export default function Dash() {
 
     function stand(now) {
       setState({ name: 'idle', until: now + idleFor() })
+    }
+
+    // At the end of a walk of his own: he stands, or does one of his moves.
+    const canMove = () => wearing.rows.includes('jump') && !still.matches
+    function rest(now) {
+      const what = canMove() ? pickRest() : 'stand'
+      if (what === 'stand') stand(now)
+      else startMove(what, { forward: true })
+    }
+
+    // Sitting, playing or jumping, facing the way he was last going. `resume` is
+    // the walk to take up again after it. A jump goes `forward` only onto a spot
+    // no worse for the reader than the one he is on.
+    function startMove(move, { resume = null, forward = false } = {}) {
+      const flip = heading.x < 0
+      const from = { ...pos }
+      let to = from
+      if (move === 'jump' && forward) {
+        const there = clamp({ x: pos.x + (flip ? -1 : 1) * JUMP_FAR * s, y: pos.y })
+        if (boxHits(there) <= chosenHits) to = there
+      }
+      setState({ name: 'move', move, stay: moveFor(move), flip, from, to, resume })
     }
 
     // Off to a spot someone dragged out: his middle ends on it.
@@ -631,7 +659,7 @@ export default function Dash() {
         !hovered &&
         !bedward &&
         dozesOff(now - activeAt) &&
-        (state.name === 'idle' || state.name === 'walk' || state.name === 'paused')
+        (state.name === 'idle' || state.name === 'walk' || state.name === 'paused' || state.name === 'move')
       ) {
         setState({ name: 'sleep', until: Infinity })
       }
@@ -651,7 +679,7 @@ export default function Dash() {
         const { before, furthest = 0 } = state
         scrollV = 0
         if (before.name === 'walk') walkTo(before.target)
-        else if (before.name === 'paused') walkTo(before.resume)
+        else if (before.resume) walkTo(before.resume)
         else stand(now)
         if (furthest >= viewH() * LAG_MOST * SLOW_AFTER) say(SLOW_PROMPTS, now)
       }
@@ -675,7 +703,7 @@ export default function Dash() {
               hideMark()
               setState({ name: 'idle', until: now + SENT_STAYS_MS })
             } else {
-              stand(now)
+              rest(now)
             }
           } else {
             heading = { x: dx / far, y: dy / far }
@@ -690,6 +718,18 @@ export default function Dash() {
         if (now >= state.until && !hovered && !dragging) setOff()
       } else if (state.name === 'sleep') {
         if (now >= state.until) stand(now)
+      } else if (state.name === 'move') {
+        const pose = movePose(state.move, frame, state.stay)
+        // With a mouse on him he stays at it, so the cross can be reached.
+        if (hovered && pose.round) state.stay += dt / 1000
+        pos = { x: state.from.x + (state.to.x - state.from.x) * pose.air, y: state.from.y }
+        if (pose.done) {
+          const { resume } = state
+          if (!resume) stand(now)
+          // His line has a link: he waits by it, as he does out walking.
+          else if (link) setState({ name: 'paused', until: bubbleUntil, resume })
+          else walkTo(resume)
+        }
       }
 
       if (state.name === 'run') {
@@ -725,6 +765,10 @@ export default function Dash() {
           lastStep = step
           dropPrints(step)
         }
+      } else if (state.name === 'move') {
+        const pose = movePose(state.move, frame, state.stay)
+        const up = Math.round(pose.rise * JUMP_HIGH) * s
+        draw(ROW[pose.row], pose.col, state.flip, up ? `translateY(${-up}px)` : '')
       } else if (state.name === 'sleep') {
         draw(ROW.sleep, asleepPose(), false, '')
       } else if (state.name === 'nap') {
@@ -776,7 +820,7 @@ export default function Dash() {
       if (!over || sent || dragging || performance.now() - scrolledAt < SETTLED_MS) return
       // Asleep, he stays where he is: the click goes through him anyway, and
       // getting up would wake him while nobody is there.
-      if (state.name === 'idle') {
+      if (state.name === 'idle' || (state.name === 'move' && state.move !== 'jump')) {
         if (boxHits(pos) > chosenHits) setOff()
       } else if (state.name === 'parked') {
         park()
@@ -861,6 +905,7 @@ export default function Dash() {
       if (bedward || state.name === 'nap') return lieDown()
       if (state.name === 'parked') return park()
       pos = clamp(pos)
+      if (state.name === 'move') stand(performance.now())
       if (state.name === 'walk') walkTo(clamp(state.target))
       if (state.name === 'paused') state.resume = clamp(state.resume)
       route = route.map(clamp)
@@ -944,8 +989,13 @@ export default function Dash() {
       }
       const now = performance.now()
       const woke = bedward || state.name === 'nap'
+      // Up and about in his scarf, he jumps for real; otherwise it is the hop.
+      const jumps = !woke && canMove() && ['idle', 'walk', 'paused', 'move'].includes(state.name)
       if (woke) {
         wake(now)
+      } else if (jumps) {
+        // A second click while he is in the air does not start him again.
+        if (state.move !== 'jump') startMove('jump', { resume: state.name === 'walk' ? state.target : state.resume })
       } else if (state.name === 'sleep') {
         stand(now)
       } else if (state.name === 'walk') {
@@ -953,7 +1003,7 @@ export default function Dash() {
       } else if (state.name === 'paused') {
         state.until = Math.max(state.until, now + PAUSE_MS)
       }
-      startHop()
+      if (!jumps) startHop()
       if (!woke) say(CLICK_PROMPTS, now)
     }
     function startHop() {
@@ -981,6 +1031,8 @@ export default function Dash() {
         wearing = next
         sprite.style.backgroundImage = `url(${next.src})`
         if (timer) {
+          if (state.name === 'move') stand(performance.now())
+          setScale() // the other sheet has its own number of rows
           startHop()
           return
         }

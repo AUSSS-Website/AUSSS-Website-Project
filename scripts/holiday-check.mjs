@@ -186,6 +186,66 @@ if (what === 'dash') {
 }
 
 
+// Dash in his scarf, up and about: watched through every pose of his three moves,
+// then clicked, which makes him jump. Which move ends a walk is a dice roll on the
+// site; here they are dealt in turn, so the check never waits on luck.
+if (what === 'moves') {
+  const watch = async ([w, h, theme]) => {
+    const page = await open(w, h, { theme, scale: 2, wake: true })
+    let dealt = false
+    await page.route('**/src/lib/dashBrain.js*', async (route) => {
+      const answer = await route.fetch()
+      const code = await answer.text()
+      const start = 'export function pickRest(roll = Math.random) {'
+      dealt = code.includes(start)
+      const turn = "const n = (globalThis.__rest = (globalThis.__rest ?? -1) + 1); return ['sit', 'play', 'jump'][n % 3]"
+      await route.fulfill({ response: answer, body: code.replace(start, `${start} ${turn};`) })
+    })
+    await page.goto(BASE + '/privacy', { waitUntil: 'networkidle' })
+    await page.waitForSelector('.dash-layer[data-ready="true"]')
+    if (!dealt) problems.push(`moves ${w}: pickRest has changed, so the moves could not be dealt in turn`)
+    const all = ['sit', 'play', 'jump'].flatMap((m) => [0, 1, 2, 3].map((c) => `${m}-${c}`))
+    const shots = new Set()
+    const until = Date.now() + 150000
+    for (let i = 0; Date.now() < until && !all.every((id) => shots.has(id)); i++) {
+      // Someone is there, so he does not doze off.
+      if (i % 40 === 0) await page.mouse.move(2 + (i % 80) / 20, 2)
+      const at = await page.evaluate(() => {
+        const layer = document.querySelector('.dash-layer')
+        const el = document.querySelector('.dash-sprite')
+        const r = el.getBoundingClientRect()
+        const col = Math.round(-parseFloat(el.style.backgroundPositionX) / r.width)
+        return { state: layer.dataset.state, row: layer.dataset.row, col, x: r.x, y: r.y, w: r.width, h: r.height }
+      })
+      if (at.state === 'move') {
+        const id = `${at.row}-${at.col}`
+        if (!shots.has(id)) {
+          shots.add(id)
+          const x = Math.max(0, Math.min(w - 220, at.x - 40))
+          const y = Math.max(0, Math.min(h - 180, at.y - 40))
+          await page.screenshot({ path: `${OUT}/move-${w}-${id}.png`, clip: { x, y, width: 220, height: 180 } })
+        }
+      }
+      await page.waitForTimeout(60)
+    }
+    console.log(`moves ${w}: saw ${[...shots].sort().join(' ')}`)
+    const missed = all.filter((id) => !shots.has(id))
+    if (missed.length) problems.push(`moves ${w}: never saw ${missed.join(' ')}`)
+    // The click: sent straight to him, as he may be walking.
+    await page.waitForFunction(() => ['walk', 'idle'].includes(document.querySelector('.dash-layer').dataset.state))
+    await page.evaluate(() => document.querySelector('.dash-sprite').click())
+    const row = await page
+      .waitForFunction(() => document.querySelector('.dash-layer').dataset.row === 'jump', null, { timeout: 1000 })
+      .then(() => 'jump', () => 'nothing')
+    if (row !== 'jump') problems.push(`moves ${w}: a click does not make him jump`)
+    await page.waitForFunction(() => document.querySelector('.dash-layer').dataset.state !== 'move', null, { timeout: 3000 })
+    console.log(`moves ${w}: a click makes him ${row}, and he goes on after it`)
+    await page.context().close()
+  }
+  await Promise.all([[375, 720, 'light'], [820, 900, 'dark'], [1440, 900, 'light']].map(watch))
+}
+
+
 if (what === 'tree') {
   for (const theme of ['light', 'dark']) {
     for (const [w, h] of [[390, 844], [820, 1100], [1440, 900]]) {
