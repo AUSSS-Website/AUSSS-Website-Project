@@ -753,3 +753,30 @@ html:not(.dark) .hol-ptree__glow {
     rotate: -180deg;
   }
 }
+
+/* The string of lights passes behind the banner, which hangs at -1 on the
+   desktop bar (RibbonPull.css). */
+.hol-lights {
+  z-index: -2;
+}
+
+/* The home page's first line starts below the bulbs, which hang over the top
+   of the hero. */
+html[data-holiday='on'] #home > .container-prose {
+  padding-top: 11rem;
+}
+@media (min-width: 640px) {
+  html[data-holiday='on'] #home > .container-prose {
+    padding-top: 12rem;
+  }
+}
+@media (min-width: 1024px) {
+  html[data-holiday='on'] #home > .container-prose {
+    padding-top: 12.5rem;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  #home > .container-prose {
+    transition: padding-top 500ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+}

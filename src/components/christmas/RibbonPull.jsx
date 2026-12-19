@@ -296,6 +296,7 @@ function Ribbon({ hidden }) {
               {/* The greeting, read down the banner, each letter with the
                   printed shadow of the cloth ones. */}
               <g
+                className="ribbon-pull__word"
                 fontFamily="Georgia, 'Times New Roman', serif"
                 fontWeight="700"
                 fontSize="29"
@@ -320,6 +321,9 @@ function Ribbon({ hidden }) {
                 <text x="61.5" y="429.3" fill="#6E0F14">S</text>
                 <text x="60" y="428" fill="#fff">S</text>
               </g>
+              {/* Rolled up, the tab would show the end of the word: one large
+                  snowflake takes the letters' place. */}
+              <use className="ribbon-pull__mark" href="#rb-flake" transform="translate(60 392) scale(25)" />
             </svg>
           </span>
         </span>

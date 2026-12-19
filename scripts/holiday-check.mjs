@@ -109,6 +109,14 @@ if (what === 'shell') {
       await page.goto(BASE + '/', { waitUntil: 'networkidle' })
       await page.waitForTimeout(3500)
       await page.screenshot({ path: `${OUT}/shell-${theme}-${w}-home.png` })
+      // The bulbs hang over the top of the hero: none may reach its first line.
+      const gap = await page.evaluate(() => {
+        const bulbs = [...document.querySelectorAll('.hol-bulb__body')].map((b) => b.getBoundingClientRect().bottom)
+        const line = document.querySelector('#home > .container-prose > p')
+        return bulbs.length && line ? line.getBoundingClientRect().top - Math.max(...bulbs) : null
+      })
+      console.log(`${theme} ${w}: first line is ${gap === null ? '?' : Math.round(gap)}px below the bulbs`)
+      if (gap === null || gap < 0) problems.push(`shell ${theme} ${w}: the lights cover the hero's first line`)
       if (w === 1440) {
         await page.screenshot({ path: `${OUT}/shell-${theme}-bar.png`, clip: { x: 700, y: 60, width: 740, height: 150 } })
         const nap = await page.locator('.dash-sprite').boundingBox()
@@ -187,7 +195,7 @@ if (what === 'pages') {
     for (const [w, h] of [[390, 844], [820, 1100], [1440, 900]]) {
       const page = await open(w, h, { theme, holiday: true })
       for (const path of routes) {
-        if (only && !path.startsWith(only)) continue
+        if (only && !(only === '/' ? path === '/' : path.startsWith(only))) continue
         await page.goto(BASE + path, { waitUntil: 'networkidle' })
         await page.waitForTimeout(1600)
         const name = path === '/' ? 'home' : path.slice(1).replace(/\//g, '-')

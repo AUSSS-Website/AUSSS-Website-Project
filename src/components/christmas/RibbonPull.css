@@ -165,3 +165,22 @@
 .ribbon-pull:not([data-hung]) .ribbon-pull__clip {
   clip-path: inset(-10px -60px -600px -60px);
 }
+
+/* The word while the banner is down, the snowflake while it is rolled up. */
+.ribbon-pull__word,
+.ribbon-pull__mark {
+  transition: opacity 260ms ease-out;
+}
+.ribbon-pull__mark,
+.ribbon-pull__btn[aria-pressed='true'] .ribbon-pull__word {
+  opacity: 0;
+}
+.ribbon-pull__btn[aria-pressed='true'] .ribbon-pull__mark {
+  opacity: 1;
+}
+@media (prefers-reduced-motion: reduce) {
+  .ribbon-pull__word,
+  .ribbon-pull__mark {
+    transition: none;
+  }
+}
