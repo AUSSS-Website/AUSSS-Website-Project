@@ -51,9 +51,45 @@ export function arrive(owed, dt, hurry) {
   return Math.min(owed, Math.min(hurry, 5 + owed * 0.5) * dt)
 }
 
-// The bank on the page now, or null: SnowDrift.jsx puts it here and
-// SnowCanvas.jsx drops its flakes on it as they fall past.
-//   el       its box, whose bottom edge is the ground
-//   top(x)   how far above the ground the snow lies at x, in CSS pixels
-//   land(x, r)
+// The bank on the page now, or null: SnowDrift.jsx puts it here. SnowCanvas.jsx
+// drops its flakes on it, and Dash plays in it. All in CSS pixels, x from the
+// bank's left edge and heights from the ground.
+//   el          its box, whose bottom edge is the ground
+//   top(x)      how high the snow lies
+//   land(list)  flakes have come down: [x, r, x, r, ...]
+//   shape()     { heights, scale, version }, for the flakes to land on
+//   plough(x, r, push, up)  something goes through the top of it, throwing snow
+//   puff(x, y, n)           n bits of snow in the air, from nowhere
+//   touchedAt   when the reader last played with it
 export const ground = { now: null }
+
+// --- Playing in it ---------------------------------------------------------
+
+// Something round goes through the snow, its middle at (x, y) and `r` across
+// either side: whatever it touches comes away. Returns how many pixels did.
+// Never down to the bare ground.
+export function dig(heights, x, y, r, bare = 2) {
+  let out = 0
+  for (let i = Math.max(0, Math.ceil(x - r)); i <= Math.min(heights.length - 1, x + r); i++) {
+    const half = Math.sqrt(r * r - (i - x) ** 2)
+    const low = Math.max(bare, Math.round(y - half))
+    if (heights[i] <= low) continue
+    out += heights[i] - low
+    heights[i] = low
+  }
+  return out
+}
+
+// Walls steeper than `steep` a column give way, a pixel at a time, until they
+// lie like snow. None is lost. Returns whether any moved.
+export function slump(heights, steep = 2) {
+  let moved = false
+  for (let i = 1; i < heights.length; i++) {
+    const d = heights[i] - heights[i - 1]
+    if (Math.abs(d) <= steep) continue
+    heights[i] -= Math.sign(d)
+    heights[i - 1] += Math.sign(d)
+    moved = true
+  }
+  return moved
+}

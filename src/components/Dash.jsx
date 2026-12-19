@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { holidayActive, onHolidayChange } from '../lib/holiday.js'
 import { DASH_CHRISTMAS } from './christmas/dashChristmasSheet.js'
+import { ground } from './christmas/drift.js'
 import './Dash.css'
 import { DASH_SHEET } from '../lib/dashSheet.js'
 import {
@@ -21,6 +22,9 @@ import {
   placeBubble,
   rowFor,
   runRate,
+  LEAP_HIGH,
+  snowGame,
+  snowPose,
   between,
 } from '../lib/dashBrain.js'
 import { dashMode, setDashNapping } from '../lib/dash.js'
@@ -138,6 +142,20 @@ const WAKE_PROMPTS = [
   { text: 'Five more minutes... fine.' },
   { text: 'Good nap. Where were we?' },
 ]
+
+// Off to play in the snowbank under the Christmas tree.
+const SNOW_PROMPTS = [
+  { text: 'Snow! Snow! Snow!' },
+  { text: 'Alligators are not built for this. Watch me anyway.' },
+  { text: 'Cannonball!' },
+  { text: 'Run your hand through it. It flies everywhere.' },
+  { text: 'It is in my jumper. Worth it.' },
+]
+// The first walk he takes with the bank in sight is to it, and then this share of
+// them; always when the reader has just been playing in it.
+const SNOW_SHARE = 0.4
+const SNOW_CALLS_MS = 8000
+const KICK_EVERY_S = 0.07
 
 const AMBIENT_EVERY_S = [20, 40]
 // A page's own lines (src/lib/dashPages.js): the first comes this long after
@@ -285,6 +303,10 @@ export default function Dash() {
     let underTree = false
     // The theme was switched on this page: his bed may move, and he fades over to it.
     let bedMoves = false
+    // On his way to play in the snow, and whether he has yet.
+    let toSnow = false
+    let hasPlayed = false
+    let hidden = 0
 
     // --- Measuring the page ------------------------------------------------
 
@@ -384,7 +406,12 @@ export default function Dash() {
       return { x: pos.x, y: pos.y + lag }
     }
 
-    function draw(row, col, flip, wobble) {
+    // `under`: how many drawn pixels of his cell's lower edge the snow hides.
+    function draw(row, col, flip, wobble, under = 0) {
+      if (under !== hidden) {
+        hidden = under
+        hop.style.clipPath = under ? `inset(-100% -100% ${under * s}px)` : ''
+      }
       const at = shown()
       const key = `${row},${col},${flip},${wobble},${at.x.toFixed(1)},${at.y.toFixed(1)}`
       if (key === drawn) return
@@ -426,6 +453,7 @@ export default function Dash() {
       route = []
       sent = false
       hideMark()
+      if (goPlay()) return
       const target = pickWaypoint({
         from: pos,
         bounds: bounds(),
@@ -434,6 +462,70 @@ export default function Dash() {
       })
       chosenHits = boxHits(target)
       walkTo(target)
+    }
+
+    // Where the top of the snowbank is on the screen under him, standing at `x`, or
+    // null when there is none, or not all of it can be seen.
+    function snowLine(x) {
+      const bank = ground.now
+      if (!bank || still.matches) return null
+      const box = bank.el.getBoundingClientRect()
+      if (box.bottom > viewH() + 4 || box.top < headerBottom() + h) return null
+      const tops = [0.3, 0.4, 0.5, 0.6, 0.7].map((k) => bank.top(x + w * k - box.left))
+      return box.bottom - tops.reduce((sum, t) => sum + t, 0) / tops.length
+    }
+
+    function goPlay() {
+      toSnow = false
+      const b = bounds()
+      const x = Math.max(b.minX, Math.min(pos.x, b.maxX))
+      const line = snowLine(x)
+      if (line === null) return false
+      const called = performance.now() - ground.now.touchedAt < SNOW_CALLS_MS
+      if (hasPlayed && !called && Math.random() > SNOW_SHARE) return false
+      const legs = eightWayLegs(pos, { x, y: line - 52 * s })
+      route = legs.slice(1)
+      chosenHits = Infinity // he goes there whatever is in the way
+      walkTo(legs[0])
+      toSnow = true
+      return true
+    }
+
+    function play(now) {
+      toSnow = false
+      const line = snowLine(pos.x)
+      // The page may have moved since he set out.
+      if (line === null || Math.abs(line - 52 * s - pos.y) > 40 * s) return rest(now)
+      const b = bounds()
+      hasPlayed = true
+      setState({ name: 'snow', game: snowGame({ x: pos.x, min: b.minX, max: b.maxX, s }), at: -1, kicked: 0 })
+      say(SNOW_PROMPTS, now)
+    }
+
+    // One frame of it: where he is, and what he does to the snow. False when it
+    // is over.
+    function playOn() {
+      const pose = snowPose(state.game, frame)
+      const line = snowLine(pose.x)
+      if (line === null || pose.done) return false
+      pos = { x: pose.x, y: line - (pose.foot - pose.sink) * s }
+      heading = { x: pose.way, y: 0 }
+      const bank = ground.now
+      const mid = pose.x + w / 2 - bank.el.getBoundingClientRect().left
+      if (pose.i !== state.at) {
+        // Down from a leap, he goes in with a thump.
+        if (state.game[state.at]?.act === 'leap') bank.plough(mid, 24 * s, 0, 200)
+        state.at = pose.i
+      }
+      if (frame - state.kicked > KICK_EVERY_S && pose.act !== 'leap') {
+        state.kicked = frame
+        if (pose.act === 'run') bank.plough(mid - pose.way * 20 * s, 7 * s, -pose.way * 60, 90)
+        else if (pose.act === 'roll') bank.plough(mid + pose.way * 10 * s, 10 * s, pose.way * 45, 80)
+        else bank.puff(mid + (Math.random() * 2 - 1) * 18 * s, bank.top(mid) + (10 + Math.random() * 25) * s, 4)
+      }
+      const move = pose.turn ? `rotate(${pose.turn}deg)` : pose.rise ? `translateY(${-Math.round(pose.rise * LEAP_HIGH) * s}px)` : ''
+      draw(ROW[pose.row], pose.col, pose.flip, move, pose.sink ? cellH - (pose.foot - pose.sink) : 0)
+      return true
     }
 
     function stand(now) {
@@ -473,6 +565,7 @@ export default function Dash() {
       }
       const legs = eightWayLegs(pos, spot)
       route = legs.slice(1)
+      toSnow = false
       sent = true
       walkTo(legs[0])
       say(SENT_PROMPTS, now)
@@ -570,6 +663,7 @@ export default function Dash() {
       hideMark()
       route = []
       sent = false
+      toSnow = false
       bedward = true
       layer.dataset.bed = 'true'
       sprite.title = 'Wake Dash'
@@ -746,6 +840,7 @@ export default function Dash() {
       // In bed, or on his way there, the page scrolling does not set him running.
       if (scrolling && state.name !== 'run' && state.name !== 'parked' && state.name !== 'nap' && !bedward) {
         const before = state
+        toSnow = false
         setState({ name: 'run', before, row: 'walkDown', flip: false })
         runPhase = 0
         if (!bubbleSize && Math.random() * RUN_TALKS < 1) say(RUN_PROMPTS, now)
@@ -784,6 +879,8 @@ export default function Dash() {
               } else {
                 lieDown(spot)
               }
+            } else if (toSnow) {
+              play(now)
             } else if (sent) {
               hideMark()
               setState({ name: 'idle', until: now + SENT_STAYS_MS })
@@ -825,7 +922,10 @@ export default function Dash() {
         }
       }
 
-      if (state.name === 'run') {
+      if (state.name === 'snow' && !playOn()) stand(now)
+      if (state.name === 'snow') {
+        // playOn has drawn him
+      } else if (state.name === 'run') {
         state.row = scrollV > 0 ? 'walkDown' : 'walkUp'
         heading = { x: 0, y: scrollV > 0 ? 1 : -1 }
         // Behind, he falls further back the faster the page goes, never off
@@ -1001,7 +1101,7 @@ export default function Dash() {
       if (bedward || state.name === 'nap') return lieDown()
       if (state.name === 'parked') return park()
       pos = clamp(pos)
-      if (state.name === 'move') stand(performance.now())
+      if (state.name === 'move' || state.name === 'snow') stand(performance.now())
       if (state.name === 'walk') walkTo(clamp(state.target))
       if (state.name === 'paused') state.resume = clamp(state.resume)
       route = route.map(clamp)
@@ -1127,7 +1227,7 @@ export default function Dash() {
         wearing = next
         sprite.style.backgroundImage = `url(${next.src})`
         if (timer) {
-          if (state.name === 'move') stand(performance.now())
+          if (state.name === 'move' || state.name === 'snow') stand(performance.now())
           setScale() // the other sheet has its own number of rows
           startHop()
           return

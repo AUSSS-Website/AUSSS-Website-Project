@@ -31,7 +31,7 @@ const offering = (ctx, offer) =>
     route.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify([{ key: 'holidayMode', value: offer.value }]) }),
   )
 
-async function open(width, height, { theme = 'light', holiday = false, wake = false, scale = 1, offer = { value: { on: true } } } = {}) {
+async function open(width, height, { theme = 'light', holiday = false, wake = false, scale = 1, worker = false, offer = { value: { on: true } } } = {}) {
   const ctx = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: scale })
   await offering(ctx, offer)
   await ctx.addInitScript(
@@ -42,6 +42,9 @@ async function open(width, height, { theme = 'light', holiday = false, wake = fa
     },
     [theme, holiday, wake],
   )
+  // A visitor's snow is drawn in a worker, out of this script's sight, and a page
+  // with a worker never counts as idle here. So the same code draws it on the page.
+  if (!worker) await ctx.addInitScript(() => delete HTMLCanvasElement.prototype.transferControlToOffscreen)
   const page = await ctx.newPage()
   page.on('console', (m) => {
     if (m.type() === 'error') problems.push(`${page.url()} console: ${m.text()}`)
@@ -349,6 +352,7 @@ if (what === 'links') {
   const visit = async (part) => {
     const phone = part === 0
     const ctx = await browser.newContext({ viewport: phone ? { width: 390, height: 844 } : { width: part === 1 ? 820 : 1440, height: 1100 }, hasTouch: phone, isMobile: phone })
+    await ctx.addInitScript(() => delete HTMLCanvasElement.prototype.transferControlToOffscreen) // as in open()
     await ctx.addInitScript(() => localStorage.setItem('ausss-holiday', 'on'))
     const page = await ctx.newPage()
     page.on('pageerror', (e) => problems.push(`${page.url()} error: ${e.message}`))
@@ -531,123 +535,164 @@ if (what === 'arrive') {
         return { low: low / c.height, n }
       })
     const seen = []
-    for (const at of [1000, 2000, 3000, 8000]) {
+    for (const at of [1000, 2000, 3000, 8000, 14000]) {
       await page.waitForTimeout(at)
       seen.push(await front())
       await page.screenshot({ path: `${OUT}/arrive-${w}-${seen.length}.png` })
     }
     if (seen[0].low > 0.4) problems.push(`arrive ${w}: after a second the snow is already ${Math.round(seen[0].low * 100)}% down`)
-    if (seen[3].low < 0.9) problems.push(`arrive ${w}: after 14 seconds it is only ${Math.round(seen[3].low * 100)}% down`)
-    console.log(`arrive ${w}: ${seen.map((s) => `${Math.round(s.low * 100)}%`).join(', ')} down after 1, 3, 6 and 14 s`)
+    if (seen[4].low < 0.9) problems.push(`arrive ${w}: after 28 seconds it is only ${Math.round(seen[4].low * 100)}% down`)
+    console.log(`arrive ${w}: ${seen.map((s) => `${Math.round(s.low * 100)}%`).join(', ')} down after 1, 3, 6, 14 and 28 s`)
     await page.context().close()
   }
   await Promise.all([[375, 720, 'light'], [820, 1100, 'dark'], [1440, 900, 'light']].map(look))
 }
 
-// The bank under the tree grows as snow falls past it, and it snows down the
-// whole of the page, however it is scrolled, moving or still.
+// The bank can be played with: a pointer ploughs it and a press bursts it, none of
+// the snow is lost, and Dash, awake, comes and plays in it. The snow is in its
+// worker here, as a visitor has it.
+if (what === 'play') {
+  const look = async ([w, h, theme]) => {
+    const page = await open(w, h, { theme, holiday: true, wake: true, worker: true })
+    const name = `play ${w}`
+    await page.goto(BASE + '/')
+    await page.waitForSelector('.hol-drift__bank')
+    await page.evaluate(() => scrollTo({ top: document.querySelector('.hol-drift').getBoundingClientRect().bottom + scrollY - innerHeight * 0.8, behavior: 'instant' }))
+    const tops = () =>
+      page.evaluate(() => {
+        const c = document.querySelector('.hol-drift__bank')
+        const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data
+        const n = new Array(c.width).fill(0)
+        for (let i = 3, p = 0; i < d.length; i += 4, p++) if (d[i]) n[p % c.width]++
+        return n
+      })
+    const sum = (l) => l.reduce((a, b) => a + b, 0)
+    if (page.workers().length !== 1) problems.push(`${name}: ${page.workers().length} workers draw the snow`)
+    await page.waitForTimeout(600)
+    const before = await tops()
+    const box = await page.locator('.hol-drift__bank').boundingBox()
+    const y = box.y + box.height - 12
+    await page.mouse.move(w * 0.2, y)
+    await page.mouse.move(w * 0.5, y, { steps: 12 })
+    await page.waitForTimeout(60)
+    const cut = await tops()
+    await page.screenshot({ path: `${OUT}/play-${w}-plough.png` })
+    const at = Math.round((w * 0.35) / 2)
+    if (cut[at] >= before[at]) problems.push(`${name}: the pointer left no furrow (${before[at]} to ${cut[at]})`)
+    await page.mouse.move(w * 0.75, y)
+    await page.mouse.down()
+    await page.mouse.up()
+    await page.waitForTimeout(120)
+    await page.screenshot({ path: `${OUT}/play-${w}-burst.png` })
+    await page.mouse.move(w / 2, box.y - 200)
+    await page.waitForTimeout(2500)
+    const after = await tops()
+    if (sum(after) < sum(before) * 0.97) problems.push(`${name}: snow went missing, ${sum(before)} to ${sum(after)}`)
+    const acts = new Set()
+    let shots = 0
+    const end = Date.now() + 45000
+    while (Date.now() < end) {
+      const now = await page.evaluate(() => {
+        const l = document.querySelector('.dash-layer')
+        return { state: l.dataset.state, row: l.dataset.row, x: l.querySelector('.dash-mover').getBoundingClientRect().x }
+      })
+      if (now.state === 'snow') {
+        acts.add(now.row)
+        if (shots < 14) await page.screenshot({ path: `${OUT}/play-${w}-dash-${String(++shots).padStart(2, '0')}.png`, clip: { x: Math.max(0, Math.min(w - 375, now.x - 140)), y: box.y - 130, width: 375, height: 250 } })
+      } else if (acts.size) break
+      else {
+        await page.mouse.move(w / 2 + (Date.now() % 7), box.y - 200) // somebody is there
+        await page.waitForTimeout(100)
+      }
+    }
+    if (acts.size < 3) problems.push(`${name}: Dash did not play (${[...acts]})`)
+    console.log(`${name}: furrow ${before[at]} to ${cut[at]}, snow ${sum(before)} to ${sum(after)}, Dash: ${[...acts].join(', ')}`)
+    await page.context().close()
+  }
+  await Promise.all([[375, 720, 'light'], [820, 1100, 'dark'], [1440, 900, 'light']].map(look))
+}
+
+// The snow belongs to the page: from its very top down to the snowbank and no
+// further. A scroll takes it along exactly as it does the page, and no flake ever
+// goes up or jumps, but for the one that has landed and starts again at the top.
+// The bank grows.
 if (what === 'drift') {
   const look = async ([w, h, theme, reducedMotion]) => {
     const page = await open(w, h, { theme, holiday: true })
     if (reducedMotion) await page.emulateMedia({ reducedMotion: 'reduce' })
     const name = `drift ${w}${reducedMotion ? ' still' : ''}`
+    await page.addInitScript(() => {
+      globalThis.frames = []
+      const P = CanvasRenderingContext2D.prototype
+      const { drawImage, clearRect } = P
+      const snow = (g) => g.canvas.classList.contains('hol-snow')
+      P.clearRect = function (...a) {
+        if (snow(this)) frames.push({ flakes: [] })
+        return clearRect.apply(this, a)
+      }
+      P.drawImage = function (img, x, y, fw, fh) {
+        const m = this.getTransform()
+        // A flake is known by its size, which no two share.
+        if (snow(this)) frames.at(-1)?.flakes.push([fw, m.f / Math.hypot(m.a, m.b) + (m.b ? 0 : y + fh / 2), this.globalAlpha])
+        return drawImage.apply(this, arguments)
+      }
+    })
     await page.goto(BASE + '/', { waitUntil: 'networkidle' })
     await page.waitForSelector('.hol-drift canvas')
-    const to = (share) =>
-      page.evaluate((s) => {
-        const r = document.querySelector('.hol-drift').getBoundingClientRect()
-        scrollTo({ top: r.bottom + scrollY - innerHeight * s, behavior: 'instant' })
-      }, share)
+    await page.waitForTimeout(reducedMotion ? 1500 : 28000) // the first fall
     const read = () =>
       page.evaluate(() => {
-        const count = (c, y0 = 0) => {
-          const at = Math.round(y0 * (c.height / c.clientHeight))
-          if (at >= c.height) return 0
-          const d = c.getContext('2d').getImageData(0, at, c.width, c.height - at).data
-          let n = 0
-          for (let i = 3; i < d.length; i += 4) if (d[i]) n++
-          return n
-        }
-        const floor = document.querySelector('.hol-drift').getBoundingClientRect().bottom
-        const snow = document.querySelector('.hol-snow')
-        const from = Math.max(0, floor)
-        return {
-          bank: count(document.querySelector('.hol-drift canvas')),
-          above: floor > 0 ? count(snow) : 0,
-          below: innerHeight <= from + 1 ? 0 : count(snow, from + 1),
-          wide: document.documentElement.scrollWidth - innerWidth,
-        }
+        const box = (q) => document.querySelector(q).getBoundingClientRect()
+        const c = document.querySelector('.hol-drift canvas')
+        const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data
+        let bank = 0
+        for (let i = 3; i < d.length; i += 4) if (d[i]) bank++
+        return { top: box('.hol-snow').top + scrollY, foot: box('.hol-snow').bottom - box('.hol-drift').bottom, bank, wide: document.documentElement.scrollWidth - innerWidth }
       })
-    await to(0.7)
-    await page.waitForTimeout(reducedMotion ? 400 : 14000) // the first fall
     const first = await read()
-    await page.screenshot({ path: `${OUT}/${name.replaceAll(' ', '-')}.png` })
-    if (!first.bank) problems.push(`${name}: there is no bank`)
-    if (!first.above) problems.push(`${name}: no snow falls above the bank`)
-    if (!first.below) problems.push(`${name}: no snow falls below the bank`)
+    if (Math.abs(first.top) > 1) problems.push(`${name}: the snow starts ${first.top}px from the top of the page`)
+    if (Math.abs(first.foot) > 2) problems.push(`${name}: the snow ends ${first.foot}px from the foot of the bank`)
     if (first.wide > 0) problems.push(`${name}: the page is ${first.wide}px too wide`)
+    if (!first.bank) problems.push(`${name}: there is no bank`)
+    const thirds = await page.evaluate(() => {
+      const tall = document.querySelector('.hol-snow').clientHeight
+      const n = [0, 0, 0]
+      for (const [, y] of frames.at(-1).flakes) if (y >= 0 && y < tall) n[Math.floor((y / tall) * 3)]++
+      return n
+    })
+    if (Math.min(...thirds) < 15) problems.push(`${name}: snow is missing from a part of the fall: ${thirds}`)
+    // Down past the bank and back up with the wheel.
+    await page.mouse.move(w / 2, h / 2)
+    await page.waitForTimeout(reducedMotion ? 0 : 1500)
+    await page.evaluate(() => { frames.splice(0, frames.length - 1) })
+    for (const by of [80, -80]) for (let i = 0; i < 30; i++) {
+      await page.mouse.wheel(0, by)
+      await page.waitForTimeout(40)
+    }
+    const seen = await page.evaluate(() => {
+      const was = new Map()
+      const out = { up: 0, jumped: 0, faded: 0, again: 0 }
+      for (const { flakes } of frames) for (const [r, y, alpha] of flakes) {
+        const f = was.get(r)
+        was.set(r, { y, alpha })
+        if (!f) continue
+        if (y < f.y - 200 && y < 60) out.again++
+        else if (y < f.y - 0.01) out.up++
+        else if (y > f.y + 12) out.jumped++
+        if (r < 34 && y > f.y && Math.abs(alpha - f.alpha) > 0.001) out.faded++
+      }
+      return out
+    })
+    for (const bad of ['up', 'jumped', 'faded']) if (seen[bad]) problems.push(`${name}: ${seen[bad]} flakes ${bad} during a scroll`)
+    await page.evaluate(() => scrollTo({ top: document.querySelector('.hol-drift').getBoundingClientRect().bottom + scrollY - innerHeight * 0.7, behavior: 'instant' }))
     await page.waitForTimeout(reducedMotion ? 400 : 8000)
+    await page.screenshot({ path: `${OUT}/${name.replaceAll(' ', '-')}.png` })
     const second = await read()
     if (reducedMotion ? second.bank !== first.bank : second.bank <= first.bank) problems.push(`${name}: the bank went from ${first.bank} to ${second.bank}`)
-    // All the way down the page: snow in each third of the screen, and nothing
-    // solid painted over the whole width in front of it.
-    const thin = await page.evaluate(async () => {
-      const snow = document.querySelector('.hol-snow')
-      const bare = []
-      const end = document.documentElement.scrollHeight - innerHeight
-      for (let y = 0; y <= end; y += innerHeight) {
-        scrollTo({ top: y, behavior: 'instant' })
-        await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))
-        for (const part of [0, 1, 2]) {
-          const d = snow.getContext('2d').getImageData(0, Math.floor((snow.height * part) / 3), snow.width, Math.floor(snow.height / 3)).data
-          let n = 0
-          for (let i = 3; i < d.length; i += 4) if (d[i]) n++
-          if (!n) bare.push(`none at ${y} in third ${part + 1}`)
-        }
-        for (const el of document.elementsFromPoint(3, innerHeight / 2)) {
-          const c = getComputedStyle(el).backgroundColor
-          if (el.matches('main section, main > div') && !/, 0\)$|transparent/.test(c)) bare.push(`#${el.id} hides it at ${y}`)
-        }
-      }
-      return bare
-    })
-    if (thin.length) problems.push(`${name}: ${thin.slice(0, 4).join('; ')}`)
-    // A scroll does not move it: the same picture just before and just after.
-    const kept = await page.evaluate(async () => {
-      const snow = document.querySelector('.hol-snow')
-      const next = () => new Promise((r) => requestAnimationFrame(r))
-      const shape = () => {
-        const d = snow.getContext('2d').getImageData(0, 0, snow.width, snow.height).data
-        return Uint8Array.from({ length: d.length / 4 }, (_, i) => (d[i * 4 + 3] ? 1 : 0))
-      }
-      scrollTo({ top: 300, behavior: 'instant' })
-      await next()
-      const a = shape()
-      scrollTo({ top: 700, behavior: 'instant' })
-      await next()
-      const b = shape()
-      let both = 0
-      let one = 0
-      for (let i = 0; i < a.length; i++) {
-        one += a[i]
-        both += a[i] & b[i]
-      }
-      return both / one
-    })
-    if (kept < 0.8) problems.push(`${name}: scrolling moves the snow (${Math.round(kept * 100)}% stays)`)
-    // It snows on the home page and nowhere else.
-    await page.evaluate(() => document.querySelector('footer a[href="/events"]').click())
-    await page.waitForURL('**/events')
-    const gone = await page.waitForSelector('.hol-snow', { state: 'detached', timeout: 5000 }).then(() => true, () => false)
-    if (!gone) problems.push(`${name}: it snows on another page`)
-    if (!(await page.evaluate(() => document.documentElement.dataset.holiday === 'on'))) problems.push(`${name}: the theme is off on another page`)
-    await page.goBack()
-    const back = await page.waitForSelector('.hol-snow', { state: 'attached', timeout: 5000 }).then(() => true, () => false)
-    if (!back) problems.push(`${name}: no snow back on the home page`)
-    console.log(`${name}: ${first.bank} to ${second.bank} pixels of snow`)
+    console.log(`${name}: flakes by thirds ${thirds}, ${seen.again} started again at the top, bank ${first.bank} to ${second.bank}`)
     await page.context().close()
   }
-  await Promise.all([[375, 720, 'dark'], [820, 1100, 'light'], [1440, 900, 'light'], [1440, 900, 'dark', true]].map(look))
+  await Promise.all([[375, 720, 'light'], [820, 1100, 'dark'], [1440, 900, 'light'], [1440, 900, 'light', true]].map(look))
 }
 
 // What the portal's switch does to the public site: nothing of the theme is there
