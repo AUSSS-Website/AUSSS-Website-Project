@@ -282,3 +282,77 @@ export function crispScale(want, dpr = 1) {
   const ratio = dpr > 0 ? dpr : 1
   return Math.max(1, Math.round(want * ratio)) / ratio
 }
+
+// --- Playing in the snow ----------------------------------------------------
+// Under the winter theme he plays in the bank below the Christmas tree: he runs
+// through it, leaps and dives in, rolls over and over, and shakes it off. He has
+// no drawings for that, so these are his walking, sleeping and standing ones, put
+// to it. Where his lowest pixel is in each, and how deep he is in the snow:
+const IN_SNOW = {
+  run: { row: 'walkRight', foot: 57, sink: 6 },
+  leap: { row: 'walkUpRight', foot: 61, sink: 0 },
+  roll: { row: 'sleep', foot: 55, sink: 4 },
+  shake: { row: 'idle', foot: 60, sink: 5 },
+}
+const GAMES = [
+  ['run', 'leap', 'roll', 'shake'],
+  ['run', 'leap', 'run', 'leap', 'shake'],
+  ['roll', 'run', 'leap', 'shake'],
+]
+// Drawn pixels: how fast he goes, how far a leap and one roll over take him, and
+// how high he leaps.
+const SNOW_SPEED = { run: 120, roll: 95 }
+const LEAP_FAR = 62
+const ROUND = 110
+const LEAP_S = 0.72
+const SHAKE_S = 1.1
+export const LEAP_HIGH = 30
+
+// A game from `x`, between `min` and `max` (his left edge, CSS pixels), `s` of
+// them to a drawn one: what he does, in turn. He turns round where he would run
+// out of snow.
+export function snowGame({ x, min, max, s, roll = Math.random }) {
+  let at = Math.min(Math.max(x, min), Math.max(min, max))
+  let way = max - at >= at - min ? 1 : -1
+  return GAMES[Math.floor(roll() * GAMES.length) % GAMES.length].map((act) => {
+    if (act === 'shake') return { act, from: at, to: at, way, secs: SHAKE_S }
+    const rounds = 1 + Math.floor(roll() * 2)
+    const want = (act === 'leap' ? LEAP_FAR : act === 'roll' ? ROUND * rounds : between(80, 220, roll)) * s
+    const room = () => Math.max(0, way > 0 ? max - at : at - min)
+    if (room() < want) {
+      const here = room()
+      way = -way
+      if (room() < here) way = -way
+    }
+    const far = Math.min(want, room())
+    const from = at
+    at += way * far
+    const secs = act === 'leap' ? LEAP_S : Math.max(0.5, far / (SNOW_SPEED[act] * s))
+    return { act, from, to: at, way, secs, rounds }
+  })
+}
+
+// Where he is in it after `t` seconds. `foot` and `sink` as above; `rise` is how
+// high in the leap (0 to 1), `turn` how far round he has rolled, in degrees.
+export function snowPose(game, t) {
+  let left = t
+  let i = 0
+  while (i < game.length - 1 && left >= game[i].secs) left -= game[i++].secs
+  const { act, from, to, way, secs, rounds } = game[i]
+  const k = Math.min(1, left / secs)
+  const pose = { i, act, way, x: from + (to - from) * k, rise: 0, turn: 0, col: 0, flip: way < 0, ...IN_SNOW[act], done: left >= secs }
+  if (act === 'run') pose.col = Math.floor(left * 24) % 8
+  if (act === 'leap') {
+    pose.rise = 4 * k * (1 - k)
+    if (k > 0.5) pose.row = 'walkDownRight'
+  }
+  if (act === 'roll') {
+    pose.col = 2 // the sleeping pose with nothing drawn over his head
+    pose.turn = Math.round(k * 8 * rounds) * 45
+  }
+  if (act === 'shake') {
+    pose.flip = false
+    pose.x += Math.floor(left * 22) % 2 ? 1 : -1
+  }
+  return pose
+}

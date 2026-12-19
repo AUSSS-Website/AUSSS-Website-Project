@@ -31,7 +31,7 @@ const offering = (ctx, offer) =>
     route.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify([{ key: 'holidayMode', value: offer.value }]) }),
   )
 
-async function open(width, height, { theme = 'light', holiday = false, wake = false, scale = 1, offer = { value: { on: true } } } = {}) {
+async function open(width, height, { theme = 'light', holiday = false, wake = false, scale = 1, worker = false, offer = { value: { on: true } } } = {}) {
   const ctx = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: scale })
   await offering(ctx, offer)
   await ctx.addInitScript(
@@ -42,6 +42,9 @@ async function open(width, height, { theme = 'light', holiday = false, wake = fa
     },
     [theme, holiday, wake],
   )
+  // A visitor's snow is drawn in a worker, out of this script's sight, and a page
+  // with a worker never counts as idle here. So the same code draws it on the page.
+  if (!worker) await ctx.addInitScript(() => delete HTMLCanvasElement.prototype.transferControlToOffscreen)
   const page = await ctx.newPage()
   page.on('console', (m) => {
     if (m.type() === 'error') problems.push(`${page.url()} console: ${m.text()}`)
@@ -349,6 +352,7 @@ if (what === 'links') {
   const visit = async (part) => {
     const phone = part === 0
     const ctx = await browser.newContext({ viewport: phone ? { width: 390, height: 844 } : { width: part === 1 ? 820 : 1440, height: 1100 }, hasTouch: phone, isMobile: phone })
+    await ctx.addInitScript(() => delete HTMLCanvasElement.prototype.transferControlToOffscreen) // as in open()
     await ctx.addInitScript(() => localStorage.setItem('ausss-holiday', 'on'))
     const page = await ctx.newPage()
     page.on('pageerror', (e) => problems.push(`${page.url()} error: ${e.message}`))
@@ -539,6 +543,70 @@ if (what === 'arrive') {
     if (seen[0].low > 0.4) problems.push(`arrive ${w}: after a second the snow is already ${Math.round(seen[0].low * 100)}% down`)
     if (seen[4].low < 0.9) problems.push(`arrive ${w}: after 28 seconds it is only ${Math.round(seen[4].low * 100)}% down`)
     console.log(`arrive ${w}: ${seen.map((s) => `${Math.round(s.low * 100)}%`).join(', ')} down after 1, 3, 6, 14 and 28 s`)
+    await page.context().close()
+  }
+  await Promise.all([[375, 720, 'light'], [820, 1100, 'dark'], [1440, 900, 'light']].map(look))
+}
+
+// The bank can be played with: a pointer ploughs it and a press bursts it, none of
+// the snow is lost, and Dash, awake, comes and plays in it. The snow is in its
+// worker here, as a visitor has it.
+if (what === 'play') {
+  const look = async ([w, h, theme]) => {
+    const page = await open(w, h, { theme, holiday: true, wake: true, worker: true })
+    const name = `play ${w}`
+    await page.goto(BASE + '/')
+    await page.waitForSelector('.hol-drift__bank')
+    await page.evaluate(() => scrollTo({ top: document.querySelector('.hol-drift').getBoundingClientRect().bottom + scrollY - innerHeight * 0.8, behavior: 'instant' }))
+    const tops = () =>
+      page.evaluate(() => {
+        const c = document.querySelector('.hol-drift__bank')
+        const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data
+        const n = new Array(c.width).fill(0)
+        for (let i = 3, p = 0; i < d.length; i += 4, p++) if (d[i]) n[p % c.width]++
+        return n
+      })
+    const sum = (l) => l.reduce((a, b) => a + b, 0)
+    if (page.workers().length !== 1) problems.push(`${name}: ${page.workers().length} workers draw the snow`)
+    await page.waitForTimeout(600)
+    const before = await tops()
+    const box = await page.locator('.hol-drift__bank').boundingBox()
+    const y = box.y + box.height - 12
+    await page.mouse.move(w * 0.2, y)
+    await page.mouse.move(w * 0.5, y, { steps: 12 })
+    await page.waitForTimeout(60)
+    const cut = await tops()
+    await page.screenshot({ path: `${OUT}/play-${w}-plough.png` })
+    const at = Math.round((w * 0.35) / 2)
+    if (cut[at] >= before[at]) problems.push(`${name}: the pointer left no furrow (${before[at]} to ${cut[at]})`)
+    await page.mouse.move(w * 0.75, y)
+    await page.mouse.down()
+    await page.mouse.up()
+    await page.waitForTimeout(120)
+    await page.screenshot({ path: `${OUT}/play-${w}-burst.png` })
+    await page.mouse.move(w / 2, box.y - 200)
+    await page.waitForTimeout(2500)
+    const after = await tops()
+    if (sum(after) < sum(before) * 0.97) problems.push(`${name}: snow went missing, ${sum(before)} to ${sum(after)}`)
+    const acts = new Set()
+    let shots = 0
+    const end = Date.now() + 45000
+    while (Date.now() < end) {
+      const now = await page.evaluate(() => {
+        const l = document.querySelector('.dash-layer')
+        return { state: l.dataset.state, row: l.dataset.row, x: l.querySelector('.dash-mover').getBoundingClientRect().x }
+      })
+      if (now.state === 'snow') {
+        acts.add(now.row)
+        if (shots < 14) await page.screenshot({ path: `${OUT}/play-${w}-dash-${String(++shots).padStart(2, '0')}.png`, clip: { x: Math.max(0, Math.min(w - 375, now.x - 140)), y: box.y - 130, width: 375, height: 250 } })
+      } else if (acts.size) break
+      else {
+        await page.mouse.move(w / 2 + (Date.now() % 7), box.y - 200) // somebody is there
+        await page.waitForTimeout(100)
+      }
+    }
+    if (acts.size < 3) problems.push(`${name}: Dash did not play (${[...acts]})`)
+    console.log(`${name}: furrow ${before[at]} to ${cut[at]}, snow ${sum(before)} to ${sum(after)}, Dash: ${[...acts].join(', ')}`)
     await page.context().close()
   }
   await Promise.all([[375, 720, 'light'], [820, 1100, 'dark'], [1440, 900, 'light']].map(look))

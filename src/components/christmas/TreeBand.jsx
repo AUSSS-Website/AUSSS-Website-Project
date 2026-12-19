@@ -6,7 +6,7 @@ import Tree from './Tree.jsx'
 // Home.jsx holds the same height open while this chunk is on its way.
 export default function TreeBand() {
   return (
-    <section className="hol-piece container-prose relative flex min-h-[55rem] min-[480px]:min-h-[63.5rem] flex-col items-center justify-center gap-8 py-16 lg:min-h-[60rem] lg:flex-row lg:gap-16">
+    <section className="hol-band hol-piece container-prose relative flex min-h-[55rem] min-[480px]:min-h-[63.5rem] flex-col items-center justify-center gap-8 py-16 lg:min-h-[60rem] lg:flex-row lg:gap-16">
       <Tree />
       <div className="max-w-md text-center lg:text-left">
         <h2 className="text-balance heading-serif text-3xl text-ink sm:text-4xl">

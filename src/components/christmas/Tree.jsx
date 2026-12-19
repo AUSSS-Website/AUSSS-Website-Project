@@ -126,7 +126,7 @@ export default function Tree() {
   const glowRefs = useRef([])
   const swingRefs = useRef([])
   const starRef = useRef(null)
-  const sim = useRef({ raf: 0, last: 0, wave: null, swings: ORNAMENTS.map(() => ({ x: 0, v: 0, on: false })) })
+  const sim = useRef({ raf: 0, last: 0, swings: ORNAMENTS.map(() => ({ x: 0, v: 0, on: false })) })
   const [tip, setTip] = useState(null)
   // The tree dresses itself the first time it is scrolled into view.
   const [seen, setSeen] = useState(false)
@@ -140,16 +140,7 @@ export default function Tree() {
       s.raf = 0
       const dt = Math.min(0.05, (now - (s.last || now)) / 1000)
       s.last = now
-      const t = now / 1000
-      BULBS.forEach((b, i) => {
-        let bright = 0.62 + 0.3 * Math.sin(t * b.rate + b.phase) + 0.08 * Math.sin(t * 7.3 + b.phase * 3)
-        if (s.wave !== null) bright += 1.1 * Math.exp(-(((b.y - s.wave) / 0.09) ** 2))
-        if (glowRefs.current[i]) glowRefs.current[i].style.opacity = Math.max(0.2, Math.min(1, bright)).toFixed(3)
-      })
-      if (s.wave !== null) {
-        s.wave += dt * 1.1
-        if (s.wave > 1.3) s.wave = null
-      }
+      let moving = false
       s.swings.forEach((sw, i) => {
         if (!sw.on) return
         stepSpring(sw, 0, SWING, dt)
@@ -158,27 +149,40 @@ export default function Tree() {
           sw.on = false
           sw.x = 0
           sw.v = 0
-        }
+        } else moving = true
         if (el) el.style.transform = `rotate(${sw.x.toFixed(2)}deg)`
       })
-      if (visible && !document.hidden && !still) s.raf = requestAnimationFrame(frame)
+      if (moving && visible) s.raf = requestAnimationFrame(frame)
     }
-    const sync = () => {
-      if (visible && !document.hidden && !still && !s.raf) {
-        s.last = 0
-        s.raf = requestAnimationFrame(frame)
-      }
+    // Runs only while an ornament swings.
+    s.kick = () => {
+      if (s.raf || still) return
+      s.last = 0
+      s.raf = requestAnimationFrame(frame)
     }
+    // The bulbs glow and fade each at its own pace. The browser runs these by
+    // itself: done from here, every frame had the whole tree painted again.
+    const twinkles = still
+      ? []
+      : BULBS.map((b, i) =>
+          glowRefs.current[i].animate([{ opacity: 0.32 }, { opacity: 0.94 }], {
+            duration: (Math.PI / b.rate) * 1000,
+            delay: (-b.phase / b.rate) * 1000,
+            direction: 'alternate',
+            iterations: Infinity,
+            easing: 'ease-in-out',
+          }),
+        )
     const io = new IntersectionObserver(([e]) => {
       visible = e.isIntersecting
       if (visible) setSeen(true)
-      sync()
+      for (const a of twinkles) visible ? a.play() : a.pause()
+      s.kick()
     })
     io.observe(boxRef.current)
-    document.addEventListener('visibilitychange', sync)
     return () => {
       io.disconnect()
-      document.removeEventListener('visibilitychange', sync)
+      for (const a of twinkles) a.cancel()
       cancelAnimationFrame(s.raf)
       s.raf = 0
       clearTimeout(tipTimer.current)
@@ -190,6 +194,7 @@ export default function Tree() {
     const sw = sim.current.swings[i]
     sw.v += by
     sw.on = true
+    sim.current.kick?.()
   }
   const name = (o) => (o.label || '').replace('{years}', years)
   const show = (i) => {
@@ -257,7 +262,9 @@ export default function Tree() {
         style={{ left: `${STAR[0] * 100}%`, top: `${STAR[1] * 100}%`, width: spriteStyle('star', 0.9).width }}
         onClick={() => {
           if (prefersReducedMotion()) return
-          sim.current.wave = -0.05
+          BULBS.forEach((b, n) =>
+            glowRefs.current[n]?.animate([{ offset: 0.5, opacity: 1 }], { duration: 360, delay: b.y * 900, easing: 'ease-in-out' }),
+          )
           // A hop in four steps, as a sprite would do it.
           starRef.current?.animate?.(
             [

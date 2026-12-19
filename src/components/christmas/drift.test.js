@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { arrive, bank, land, mounds, settle } from './drift.js'
+import { snowGame, snowPose } from '../../lib/dashBrain.js'
+import { arrive, bank, dig, land, mounds, settle, slump } from './drift.js'
 
 function dice(seed = 1) {
   let s = seed
@@ -60,5 +61,55 @@ describe('the snowbank', () => {
     settle(heights, [5, 5, 5], -20)
     settle(heights, [5, 5, 5], 90)
     expect(sum(heights)).toBe(2)
+  })
+})
+
+describe('playing in the snow', () => {
+  it('cuts a round furrow, counts what came away and leaves the ground covered', () => {
+    const heights = new Array(60).fill(20)
+    const out = dig(heights, 30, 20, 6)
+    expect(heights[30]).toBe(14)
+    expect(heights[20]).toBe(20)
+    expect(out).toBe(60 * 20 - sum(heights))
+    dig(heights, 30, 2, 6)
+    expect(heights[30]).toBe(2)
+    expect(dig(heights, 30, 40, 6)).toBe(0)
+  })
+
+  it('slides in until it lies still, and loses none', () => {
+    const heights = new Array(60).fill(20)
+    dig(heights, 30, 8, 10)
+    const before = sum(heights)
+    let passes = 0
+    while (slump(heights) && passes < 500) passes++
+    expect(passes).toBeLessThan(500)
+    expect(sum(heights)).toBe(before)
+    for (let x = 1; x < heights.length; x++) expect(Math.abs(heights[x] - heights[x - 1])).toBeLessThanOrEqual(2)
+  })
+})
+
+describe('Dash in the snow', () => {
+  it('stays between the ends, joins one act to the next and finishes', () => {
+    for (let seed = 1; seed < 60; seed++) {
+      for (const [max, s] of [[275, 1], [1290, 1.5]]) {
+        const game = snowGame({ x: seed * 20, min: 8, max, s, roll: dice(seed * 7919) })
+        game.forEach((a, i) => {
+          expect(Math.min(a.from, a.to)).toBeGreaterThanOrEqual(8)
+          expect(Math.max(a.from, a.to)).toBeLessThanOrEqual(max)
+          if (i) expect(a.from).toBe(game[i - 1].to)
+          if (a.act === 'leap') expect(Math.abs(a.to - a.from)).toBeGreaterThan(40 * s)
+        })
+        const whole = game.reduce((t, a) => t + a.secs, 0)
+        expect(snowPose(game, whole - 0.05).done).toBe(false)
+        expect(snowPose(game, whole + 0.05).done).toBe(true)
+        expect(whole).toBeLessThan(15)
+      }
+    }
+  })
+
+  it('has him the right way up at both ends of a roll', () => {
+    const game = [{ act: 'roll', from: 0, to: 200, way: 1, secs: 2, rounds: 2 }]
+    expect(snowPose(game, 0).turn % 360).toBe(0)
+    expect(snowPose(game, 2).turn).toBe(720)
   })
 })
