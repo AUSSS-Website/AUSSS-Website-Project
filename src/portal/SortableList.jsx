@@ -23,12 +23,12 @@ import { prefersReducedMotion } from '../lib/motion.js'
 // motion gets the jump, and the rows that make room during a drag do so at
 // once.
 //
-// With `grid` the items are equal tiles laid out in rows (`className` says how
-// many to a row): a tile is dragged any way, lands in the place it is nearest
-// to, and the left and right arrow keys move it one place, up and down a row.
-// Under a mouse the handle covers the whole tile, so the tile (a positioned
-// box, with nothing else in it to click) is picked up anywhere; under a finger
-// it is the corner alone, and the rest of the tile still scrolls the page.
+// With `grid` the items are cards laid out in rows (`className` says how many to
+// a row): a card is dragged any way, lands in the place it is nearest to, and
+// the left and right arrow keys move it one place, up and down a row. Its handle
+// sits in the bottom right corner of the nearest positioned box. `isFixed` names
+// the items that always come first: they get no handle, and nothing is dropped
+// ahead of them.
 //
 // The list shows the new order at once and keeps it until the parent passes a
 // new `items` array (the saved order, or the old one if saving failed), so the
@@ -127,8 +127,16 @@ function Grip() {
 
 const rowHandleCls =
   "relative grid h-10 w-8 shrink-0 place-items-center rounded-lg text-soft/45 transition-colors after:absolute after:left-1/2 after:top-1/2 after:h-[44px] after:w-[44px] after:-translate-x-1/2 after:-translate-y-1/2 after:content-[''] hover:bg-veil/10 hover:text-ink focus-visible:ring-medical/60"
-const tileHandleCls =
-  'absolute bottom-0 right-0 flex h-[44px] w-[44px] items-end justify-end rounded-[inherit] p-1.5 focus-visible:ring-inset focus-visible:ring-accent [@media(pointer:fine)]:h-full [@media(pointer:fine)]:w-full'
+const cardHandleCls =
+  'absolute bottom-0 right-0 grid h-[44px] w-[44px] place-items-center rounded-xl focus-visible:ring-inset focus-visible:ring-accent'
+
+function Lines() {
+  return (
+    <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true">
+      <path d="M5 7h14M5 12h14M5 17h14" />
+    </svg>
+  )
+}
 
 export default function SortableList({
   items,
@@ -138,6 +146,7 @@ export default function SortableList({
   renderItem,
   disabled = false,
   grid = false,
+  isFixed = () => false,
   className = '',
   itemClassName = '',
 }) {
@@ -163,6 +172,9 @@ export default function SortableList({
 
   const byId = new Map(items.map((item) => [getId(item), item]))
   const ids = pending && pending.length === items.length && pending.every((id) => byId.has(id)) ? pending : items.map(getId)
+
+  // How many items, from the front, stay where they are.
+  const fixed = ids.filter((id) => isFixed(byId.get(id))).length
 
   // Moving a row in the document can drop the keyboard focus; put it back.
   useLayoutEffect(() => {
@@ -248,7 +260,7 @@ export default function SortableList({
   }
   const placeAt = (centers, from, dx, dy) =>
     grid
-      ? gridIndex(centers, { x: centers[from].x + dx, y: centers[from].y + dy })
+      ? Math.max(fixed, gridIndex(centers, { x: centers[from].x + dx, y: centers[from].y + dy }))
       : dropIndex(centers, from, centers[from] + dy)
 
   const update = () => {
@@ -292,7 +304,7 @@ export default function SortableList({
     const rest = { dx: grid ? caught.left - rects[from].left : 0, dy: caught.top - rects[from].top }
     const centers = rects.map((r) => {
       const y = r.top + window.scrollY + r.height / 2
-      return grid ? { x: r.left + r.width / 2, y } : y
+      return grid ? { x: r.left + r.width / 2, y, top: r.top + window.scrollY } : y
     })
     live.current = {
       pointer: e.pointerId,
@@ -394,7 +406,7 @@ export default function SortableList({
     e.preventDefault()
     const from = ids.indexOf(id)
     const to = from + step
-    if (to < 0 || to >= ids.length) return
+    if (to < fixed || to >= ids.length) return
     refocus.current = id
     drawn.current = { at: places(), lifted: id }
     commit(moveId(ids, from, to), getLabel(byId.get(id)), to)
@@ -412,7 +424,8 @@ export default function SortableList({
       const room = drag.centers[roomFor(index, drag.from, drag.to)]
       if (home && room) {
         x = room.x - home.x
-        y = room.y - home.y
+        // Rows can differ in height: the cards line up by their top edges.
+        y = room.top - home.top
       }
     } else if (drag.to < drag.from && index >= drag.to && index < drag.from) y = drag.shift
     else if (drag.to > drag.from && index > drag.from && index <= drag.to) y = -drag.shift
@@ -427,7 +440,7 @@ export default function SortableList({
           const item = byId.get(id)
           const label = getLabel(item)
           const lifted = drag?.id === id
-          const handle = (
+          const handle = isFixed(item) ? null : (
             <button
               type="button"
               ref={(el) => (el ? handles.current.set(id, el) : handles.current.delete(id))}
@@ -441,13 +454,13 @@ export default function SortableList({
               title="Drag to reorder"
               // The grip is narrow to the eye; its ::after gives a finger 44px
               // each way, in px because the root size shrinks on a 320px phone.
-              className={`${grid ? tileHandleCls : rowHandleCls} touch-none select-none focus-visible:outline-none focus-visible:ring-2 disabled:opacity-30 ${
+              className={`${grid ? cardHandleCls : rowHandleCls} touch-none select-none focus-visible:outline-none focus-visible:ring-2 disabled:opacity-30 ${
                 lifted ? 'cursor-grabbing text-ink' : 'cursor-grab'
               }`}
             >
               {grid ? (
-                <span className="grid h-8 w-8 place-items-center rounded-lg bg-card/90 text-ink shadow-sm">
-                  <Grip />
+                <span className="grid h-7 w-7 place-items-center rounded-lg bg-card/90 text-ink shadow-sm">
+                  <Lines />
                 </span>
               ) : (
                 <Grip />
@@ -461,7 +474,7 @@ export default function SortableList({
               style={styleOf(id, index)}
               // The lifted row's shadow and ring fade in as it is picked up
               // and out as it settles, in step with the glide.
-              className={`${itemClassName} transition-shadow duration-200 ease-out ${lifted ? 'shadow-xl shadow-black/25 ring-1 ring-medical/50' : ''}`}
+              className={`${typeof itemClassName === 'function' ? itemClassName(item) : itemClassName} transition-shadow duration-200 ease-out ${lifted ? 'shadow-xl shadow-black/25 ring-1 ring-medical/50' : ''}`}
             >
               {renderItem(item, handle)}
             </li>

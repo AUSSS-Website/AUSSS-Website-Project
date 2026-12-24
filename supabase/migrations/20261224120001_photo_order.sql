@@ -1,5 +1,5 @@
--- Editors put the photos of an album in order by dragging them (portal, Gallery, an album,
--- "Reorder photos"). gallery_public() already reads the photos by sort_order.
+-- Editors put the photos of an album in order by dragging them (portal, Gallery, an
+-- album). gallery_public() already reads the photos by sort_order.
 --
 --   public.set_photo_order(album, photos)   writes one album's order in one go
 --   audit on gallery_photos                 a change of nothing but the place is no longer
