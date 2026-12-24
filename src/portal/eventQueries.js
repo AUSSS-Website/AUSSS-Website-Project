@@ -172,7 +172,7 @@ export async function uploadEventImage(eventId, file) {
   } catch {
     // The browser could not open the file as a picture. This sentence is the
     // site's own, so it is marked as one to show as written (errorText.js).
-    const refusal = new Error('That file could not be read as a picture. Choose a JPEG, a PNG or a WebP file.')
+    const refusal = new Error('That file could not be read as a picture. Choose a JPEG, PNG, WebP or HEIC file.')
     refusal.rejected = true
     throw refusal
   }

@@ -6,6 +6,7 @@ import PhotoFramer from './PhotoFramer.jsx'
 import { framedPhoto, loadPicture, originalPhoto } from './photoCanvas.js'
 import { CENTRED, frameFromPath, largerGooglePicture } from '../lib/photoFrame.js'
 import { ConfirmButton, ErrorText, SaveStatus, outlineBtnCls } from './portalUi.jsx'
+import { PHOTO_ACCEPT, isPhotoFile } from '../lib/decodeImage.js'
 import { errorText } from '../lib/errorText.js'
 
 // The signed-in person's own photo: the one picture of them the whole site
@@ -90,9 +91,9 @@ export default function ProfilePhoto({ hint, onChange }) {
     const file = e.target.files?.[0]
     e.target.value = ''
     if (!file) return
-    if (!/^image\/(jpeg|png|webp)$/.test(file.type)) {
+    if (!isPhotoFile(file)) {
       setDone('')
-      setError('Choose a JPEG, PNG or WebP image.')
+      setError('Choose a JPEG, PNG, WebP or HEIC image.')
       return
     }
     openFramer('file', () => loadPicture(file), { title: 'Frame your photo' })
@@ -163,7 +164,7 @@ export default function ProfilePhoto({ hint, onChange }) {
           <input
             ref={inputRef}
             type="file"
-            accept="image/jpeg,image/png,image/webp"
+            accept={PHOTO_ACCEPT}
             onChange={pick}
             className="sr-only"
             tabIndex={-1}

@@ -3,28 +3,7 @@
 // merch receipt screenshot so the upload stays small (the bucket caps files
 // at 2 MB) and needs no server-side processing.
 
-async function decodeImage(file) {
-  if (typeof createImageBitmap === 'function') {
-    try {
-      return await createImageBitmap(file, { imageOrientation: 'from-image' })
-    } catch {
-      /* fall through */
-    }
-  }
-  return new Promise((resolve, reject) => {
-    const url = URL.createObjectURL(file)
-    const img = new Image()
-    img.onload = () => {
-      URL.revokeObjectURL(url)
-      resolve(img)
-    }
-    img.onerror = () => {
-      URL.revokeObjectURL(url)
-      reject(new Error('That file could not be read as an image'))
-    }
-    img.src = url
-  })
-}
+import { decodeImage } from './decodeImage.js'
 
 export async function resizeImage(file, maxPx = 1600, quality = 0.85) {
   const source = await decodeImage(file)

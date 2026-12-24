@@ -6,6 +6,7 @@ import { pressCls, scrollBehavior } from '../../../lib/motion.js'
 import { uploadContentImage, uploadContentPdf } from '../../contentQueries.js'
 import { SLOW_PDF_BYTES, fileSize } from '../../../lib/documents.js'
 import { CheckField, ErrorText, UndoLine, inputCls, outlineBtnCls, panelTitleCls } from '../../portalUi.jsx'
+import { PHOTO_ACCEPT } from '../../../lib/decodeImage.js'
 
 // The one form every edited part of the site uses. It draws a control for each
 // field of a schema (src/content/schema.js lists the types). It keeps no
@@ -277,7 +278,7 @@ function ImageControl({ field, value, onChange, blockKey, id, path, disabled }) 
             ref={pick}
             id={id}
             type="file"
-            accept="image/jpeg,image/png,image/webp"
+            accept={PHOTO_ACCEPT}
             className="sr-only"
             tabIndex={-1}
             disabled={disabled || busy}

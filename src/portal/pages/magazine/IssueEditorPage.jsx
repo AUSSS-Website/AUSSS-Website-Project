@@ -415,7 +415,7 @@ function PagesPanel({ issue, onUploading }) {
         <input
           ref={imgRef}
           type="file"
-          accept="image/*"
+          accept="image/*,.heic,.heif"
           multiple
           className="sr-only"
           tabIndex={-1}

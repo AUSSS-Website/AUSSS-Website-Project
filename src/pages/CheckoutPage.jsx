@@ -15,6 +15,7 @@ import { useSiteSettings } from '../hooks/useSiteSettings.js'
 import { submitOrder } from '../lib/orders.js'
 import { paymentMethodsFrom } from '../data/merchConfig.js'
 import { pressCls, scrollBehavior } from '../lib/motion.js'
+import { isPhotoFile } from '../lib/decodeImage.js'
 
 // The faculty's years of study (five, then the two intern years; STUDY_YEARS
 // in src/portal/constants.js has the same in the portal's words), and two more
@@ -213,7 +214,7 @@ export default function CheckoutPage() {
       setScreenshot(null)
       return
     }
-    if (!file.type.startsWith('image/')) {
+    if (!file.type.startsWith('image/') && !isPhotoFile(file)) {
       setScreenshotError('Please upload an image file')
       e.target.value = ''
       return
@@ -692,7 +693,7 @@ function DigitalPaymentPanel({ method, total, screenshot, onChange, error }) {
           <input
             id="screenshot"
             type="file"
-            accept="image/*"
+            accept="image/*,.heic,.heif"
             required
             onChange={onChange}
             aria-invalid={error ? true : undefined}

@@ -141,7 +141,7 @@ export function useSaveCommitteePage(slug) {
 
 // Uploads a Blob/File and returns its public URL. Officers may only write
 // under their committee's folder (storage policy); the bucket allows images
-// up to 5 MB, so callers should downscale first (see resizeImageToBlob).
+// up to 5 MB, so callers should downscale first (see lib/resizeImage.js).
 export async function uploadCommitteePhoto(slug, blob, { hint = 'photo', ext = 'jpg' } = {}) {
   const safeHint = String(hint).replace(/[^a-z0-9_-]+/gi, '-').slice(0, 40) || 'photo'
   const path = `${slug}/${safeHint}-${Date.now()}.${ext}`
@@ -153,39 +153,6 @@ export async function uploadCommitteePhoto(slug, blob, { hint = 'photo', ext = '
   if (error) throw error
   const { data } = supabase.storage.from('committee-media').getPublicUrl(path)
   return data.publicUrl
-}
-
-// Downscale a picked image to a JPEG blob before upload (longest side `max`).
-export function resizeImageToBlob(file, max = 512, quality = 0.85) {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader()
-    reader.onerror = reject
-    reader.onload = () => {
-      const img = new Image()
-      img.onerror = reject
-      img.onload = () => {
-        let { width, height } = img
-        if (width >= height && width > max) {
-          height = Math.round((height * max) / width)
-          width = max
-        } else if (height > max) {
-          width = Math.round((width * max) / height)
-          height = max
-        }
-        const canvas = document.createElement('canvas')
-        canvas.width = width
-        canvas.height = height
-        canvas.getContext('2d').drawImage(img, 0, 0, width, height)
-        canvas.toBlob(
-          (blob) => (blob ? resolve(blob) : reject(new Error('Could not encode image'))),
-          'image/jpeg',
-          quality,
-        )
-      }
-      img.src = reader.result
-    }
-    reader.readAsDataURL(file)
-  })
 }
 
 // ---- calls (officer view) --------------------------------------------------

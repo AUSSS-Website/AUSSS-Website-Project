@@ -28,6 +28,7 @@ import {
 } from '../../portalUi.jsx'
 import { MerchGate } from './MerchPage.jsx'
 import { splitList } from '../../merchForm.js'
+import { PHOTO_ACCEPT } from '../../../lib/decodeImage.js'
 
 // /portal/merch/:id. One product: its card text, price, sizes and designs, its
 // picture and size chart, whether it is on sale, and removing it.
@@ -373,7 +374,7 @@ function PictureSlot({ product, column, label, hint, removable }) {
           <input
             ref={inputRef}
             type="file"
-            accept="image/jpeg,image/png,image/webp"
+            accept={PHOTO_ACCEPT}
             className="sr-only"
             tabIndex={-1}
             aria-hidden="true"
