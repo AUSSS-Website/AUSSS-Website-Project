@@ -8,7 +8,7 @@ This skill takes the current conversation context and codebase understanding and
 
 The issue tracker and triage label vocabulary should have been provided to you. If not, tell the user to run `/setup-matt-pocock-skills`.
 
-The push guard refuses GitHub writes until `/wrap-up`. On a GitHub tracker, write issues, comments, labels and closures to `issue-<name>-body.md` files in the session's scratchpad, show them to the user, and say they go up with `/wrap-up`. A local tracker is written straight away.
+On a GitHub tracker, first write issues, comments, labels and closures to `issue-<name>-body.md` files in the session's scratchpad, show them to the user, and post them once the user agrees. A local tracker is written straight away.
 
 ## Process
 

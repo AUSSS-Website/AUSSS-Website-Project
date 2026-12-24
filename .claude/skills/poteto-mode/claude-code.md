@@ -21,4 +21,4 @@ pstack was written for Cursor. In this project it runs in Claude Code, so read i
 
 ## This project's rules come first
 
-Nothing goes to GitHub during a session. The push guard (`.claude/hooks/guard-push.mjs`) refuses pushes, PR and issue writes and workflow reruns until the user types `/wrap-up`. Where a playbook opens, updates or lands a PR, commit locally, draft the text in the session's scratchpad as `pr-<name>-body.md`, and report that it waits for `/wrap-up`. The user merges PRs. Never create the guard's marker file to get past it.
+Push, write to PRs or issues, and rerun workflows only when the user asks, or at `/wrap-up`. Where a playbook opens, updates or lands a PR, commit locally, draft the text in the session's scratchpad as `pr-<name>-body.md`, and report that it is ready to go up. Merge a PR only on the user's word.

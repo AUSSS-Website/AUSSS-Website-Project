@@ -9,9 +9,8 @@ argument-hint: "[keep-server]"
 
 Arguments: $ARGUMENTS (`keep-server` leaves the dev server on localhost:5173 running)
 
-Two of the user's rules meet here. Nothing goes to GitHub during a session (the push guard,
-`.claude/hooks/guard-push.mjs`, refuses it), and the dev server on localhost:5173 stays up until
-the end (`.claude/hooks/guard-dev-server.mjs`). This skill is the end. Run the steps in order and
+Whatever has not gone to GitHub yet goes up here, and the dev server on localhost:5173, which
+stays up until the end (`.claude/hooks/guard-dev-server.mjs`), is stopped. This skill is the end. Run the steps in order and
 stop at the first one that fails: say what failed and leave the rest for the user to decide.
 
 ## 1. See what is there
@@ -33,9 +32,6 @@ Any failure: stop, report it, push nothing.
 ## 3. Push and post
 
 - Tell the user in one line what is about to go up (branch, number of commits, PR edits).
-- Lift the push guard for this run: create `.claude/.wrap-up` (an empty file; it expires after
-  three hours on its own) in a command of its own. The guard checks before a command runs, so
-  `touch .claude/.wrap-up && git push` in one command is still refused.
 - `git push`. In Git Bash put `export PATH="$PATH:/c/Program Files/GitHub CLI"` first for `gh`.
 - For each drafted PR text: refresh any figures in it that changed (test counts, the head
   commit), then `gh pr edit <number> --body-file <file>`. A new PR: `gh pr create` with the base
@@ -54,7 +50,6 @@ Any failure: stop, report it, push nothing.
 - Vercel: the Vercel MCP `list_deployments` with `projectId: prj_oC0vYsoO4wBCcQZfDBVRJ1WeBF5T`
   and no `teamId` or `slug` (naming the team makes it refuse). The newest deployment for the
   head commit should reach `READY`; on `ERROR`, read its build log and report.
-- Remove `.claude/.wrap-up` once nothing more is pushed.
 
 ## 5. Record the session
 
