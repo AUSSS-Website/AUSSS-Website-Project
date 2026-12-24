@@ -14,10 +14,11 @@
 #             this runner alone (scripts/exam-fake-provider.mjs).
 #
 # Docker is only available here, never on the maintainers' machines, so this is
-# where they run: on every pull request that changes the database, a script or
-# this file, and by hand before an exam (Actions > exam-rehearsal > Run
-# workflow), where the numbers can be changed and one of the three chosen. Each
-# run's summary page shows what happened and how long the calls took.
+# where they run: on a pull request that changes the exam (a migration or test
+# with "exam" in its name, one of the scripts, this file), and by hand before an
+# exam (Actions > exam-rehearsal > Run workflow), where the numbers can be
+# changed and one of the three chosen. Each run's summary page shows what
+# happened and how long the calls took.
 #
 # Nothing here reaches the hosted project. Each stack is the runner's own and
 # is thrown away when the job ends, the scripts refuse any API address that is
@@ -28,7 +29,10 @@ name: exam-rehearsal
 on:
   pull_request:
     paths:
-      - 'supabase/**'
+      # Not every database change: the stress job alone takes ten minutes. A
+      # migration that touches the exam needs "exam" in its name to be seen.
+      - 'supabase/migrations/*exam*'
+      - 'supabase/tests/*exam*'
       - 'scripts/exam-rehearsal.mjs'
       - 'scripts/exam-stress.mjs'
       - 'scripts/exam-fake-provider.mjs'

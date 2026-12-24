@@ -3425,8 +3425,9 @@ must be applied before the new pages are used; the reverse order is safe.
 
 **The scripted rehearsal.** `scripts/exam-rehearsal.mjs` plays 400 made-up students through a mock
 exam of 100 questions over HTTP, as phones would, and compares the database's marking with its
-own. It needs a whole local Supabase stack, so it runs on GitHub: on every pull request that
-touches `supabase/**`, the script or its workflow, and by hand before an exam at Actions >
+own. It needs a whole local Supabase stack, so it runs on GitHub: on a pull request that
+changes the exam (a migration or test with "exam" in its name, the script or its workflow; any
+other database change since 2026-12-24 does not start it), and by hand before an exam at Actions >
 exam-rehearsal > Run workflow, where the number of takers, of questions and of takers playing at
 a time can be changed, and a seed plays an earlier run's parts again. It refuses any API address
 that is not `127.0.0.1` or `localhost`, the job is given no secret, and it deletes what it made.
@@ -3501,9 +3502,8 @@ spike under 10 s at the 99th (the page gives a call up at 20 s). It ends with 0 
 matched, 1 when anything did not, 2 when it refused to run. The bars fail a run only with
 `STRICT=1`.
 
-On GitHub it is the job **stress** of the exam-rehearsal workflow, on every pull request that
-touches `supabase/**` or the scripts, and by hand (Actions > exam-rehearsal > Run workflow, "Which
-to run"). There the timings are a runner's, with the database beside the script.
+On GitHub it is the job **stress** of the exam-rehearsal workflow, on a pull request that changes
+the exam (as above), and by hand (Actions > exam-rehearsal > Run workflow, "Which to run"). There the timings are a runner's, with the database beside the script.
 
 **The stress test on the live site.** The only run that shows what the hosted project carries.
 It is never started by a workflow. From the webmaster's machine, at a quiet hour, after the
