@@ -9,11 +9,11 @@ import { watchTilt } from './tilt.js'
 const TILTS = '.hol-tilt, .hol-pin, #board .reveal > article, #board .reveal > a, #officials a.group'
 
 // What every public page gets while the theme is on: a mark on <html> that the
-// seasonal styles hang from (holiday.css). The snow falls on the home page only.
+// seasonal styles hang from (holiday.css), and the snow.
 export default function HolidayShell({ leaving }) {
   const home = useLocation().pathname === '/'
   // The snow's fall from the top happens once: not again when the page turns light
-  // or dark, nor on coming back to the home page, where it is already snowing.
+  // or dark, nor on going to another page, where it is already snowing.
   const snowed = useRef(false)
   useEffect(() => {
     const root = document.documentElement
@@ -23,5 +23,5 @@ export default function HolidayShell({ leaving }) {
     }
   }, [leaving])
   useEffect(() => watchTilt(TILTS), [])
-  return home ? <SnowCanvas arrived={snowed} /> : null
+  return <SnowCanvas key={home ? 'home' : 'inner'} home={home} arrived={snowed} />
 }
