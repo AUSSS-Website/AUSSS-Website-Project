@@ -1,4 +1,6 @@
+import { isHeic } from '../lib/heic.js'
 import { sourceRect } from '../lib/photoFrame.js'
+import { resizeImage } from '../lib/resizeImage.js'
 
 // Drawing a profile photo in the browser before it is sent: the framed square
 // every page shows, and the whole original kept for reframing later. Both are
@@ -6,6 +8,7 @@ import { sourceRect } from '../lib/photoFrame.js'
 
 const PHOTO_SIZE = 512
 const ORIGINAL_MAX = 1600
+const HEIC_MAX = 3000
 const LIMIT = 1_000_000
 
 // A picture from a chosen file, a downloaded original (both Blobs) or an
@@ -26,6 +29,11 @@ export async function loadPicture(source) {
     await img.decode()
   } catch (err) {
     if (url) URL.revokeObjectURL(url)
+    // An iPhone's HEIC, which this browser cannot show: framed from a JPEG of
+    // it, large enough to zoom into.
+    if (typeof source !== 'string' && (await isHeic(source))) {
+      return loadPicture(await resizeImage(source, HEIC_MAX, 0.92))
+    }
     throw err
   }
   return { img, done: () => url && URL.revokeObjectURL(url) }

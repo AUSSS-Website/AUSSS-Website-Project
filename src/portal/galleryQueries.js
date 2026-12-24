@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { supabase } from '../lib/supabase.js'
 import { errorText } from '../lib/errorText.js'
 import { photoUrl } from '../lib/gallery.js'
-import { decodeHeic, isHeic } from '../lib/heic.js'
+import { decodeImage } from '../lib/decodeImage.js'
 
 // Gallery editor reads and writes (PNSD officers and the EB). Same shape as
 // officerQueries.js: plain async functions first, react-query hooks under
@@ -439,40 +439,6 @@ export function usePhotoMutations(albumId) {
 
 // ---- upload ----------------------------------------------------------------
 
-// The picked file decoded with its EXIF orientation applied (phones store
-// portrait shots sideways plus a rotation flag). createImageBitmap does that
-// natively; the <img> route is the fallback for browsers without it. Most
-// browsers cannot open an iPhone's HEIC either way: lib/heic.js does it then.
-async function decodeImage(file) {
-  if (typeof createImageBitmap === 'function') {
-    try {
-      return await createImageBitmap(file, { imageOrientation: 'from-image' })
-    } catch {
-      /* fall through */
-    }
-  }
-  if (await isHeic(file)) {
-    try {
-      return await decodeHeic(file)
-    } catch {
-      throw refusal('This HEIC photo could not be read. Try again, or save it as a JPEG first.')
-    }
-  }
-  return new Promise((resolve, reject) => {
-    const url = URL.createObjectURL(file)
-    const img = new Image()
-    img.onload = () => {
-      URL.revokeObjectURL(url)
-      resolve(img)
-    }
-    img.onerror = () => {
-      URL.revokeObjectURL(url)
-      reject(refusal('That file could not be read as an image'))
-    }
-    img.src = url
-  })
-}
-
 function scaled(source, maxWidth, quality) {
   const sw = source.width || source.naturalWidth
   const sh = source.height || source.naturalHeight
@@ -548,12 +514,4 @@ export async function uploadPhoto(albumId, file, sortOrder) {
     await supabase.storage.from(BUCKET).remove(objectPaths(path))
     throw err
   }
-}
-
-export const ACCEPTED_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/heic', 'image/heif']
-
-export function isAcceptedImage(file) {
-  if (ACCEPTED_TYPES.includes(file.type)) return true
-  // Some browsers leave `type` blank for HEIC; go by the name.
-  return /\.(jpe?g|png|webp|heic|heif)$/i.test(file.name || '')
 }

@@ -52,6 +52,7 @@ import {
   primaryBtnCls,
 } from '../../portalUi.jsx'
 import { StatusChip, countOf, tapCls, tapReachCls } from './ExamsPage.jsx'
+import { PHOTO_ACCEPT } from '../../../lib/decodeImage.js'
 
 // The Questions part of /portal/exam/:id. The questions in the officers' order
 // with the right option marked, one form to add or change a question, removing
@@ -148,7 +149,7 @@ function PictureField({ examId, idBase, path, onChange, onUploaded, onBusy, disa
     <div>
       <p className={legendCls}>Picture</p>
       <p className="mb-3 mt-1 text-xs text-soft/50">
-        Optional. A diagram, a scan or a photo, shown under the {what}’s text. A JPEG, PNG or WebP; it is made smaller
+        Optional. A diagram, a scan or a photo, shown under the {what}’s text. A JPEG, PNG, WebP or HEIC; it is made smaller
         for phones.
       </p>
       {path && (
@@ -159,7 +160,7 @@ function PictureField({ examId, idBase, path, onChange, onUploaded, onBusy, disa
         />
       )}
       <div className="flex flex-wrap items-center gap-3">
-        <input id={`${idBase}-picture`} ref={fileRef} type="file" accept="image/jpeg,image/png,image/webp" onChange={onFile} className="hidden" />
+        <input id={`${idBase}-picture`} ref={fileRef} type="file" accept={PHOTO_ACCEPT} onChange={onFile} className="hidden" />
         <button type="button" className={`${outlineBtnCls} ${tapCls}`} disabled={disabled || busy} onClick={() => fileRef.current?.click()}>
           {busy ? 'Uploading…' : path ? 'Replace the picture' : 'Add a picture'}
         </button>

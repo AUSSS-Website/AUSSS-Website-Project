@@ -6,7 +6,6 @@ import { errorText } from '../../../lib/errorText.js'
 import { driveImg } from '../../../lib/img.js'
 import { pressCls } from '../../../lib/motion.js'
 import {
-  resizeImageToBlob,
   uploadCommitteePhoto,
   useSaveCommitteePage,
 } from '../../officerQueries.js'
@@ -21,6 +20,8 @@ import {
   outlineBtnCls,
   primaryBtnCls,
 } from '../../portalUi.jsx'
+import { PHOTO_ACCEPT } from '../../../lib/decodeImage.js'
+import { resizeImage } from '../../../lib/resizeImage.js'
 
 // The "Committee page" editor. The parent renders the page header and tabs;
 // this component owns only the form, the live preview and the sticky save bar.
@@ -175,7 +176,7 @@ export default function PageEditor({ committee, staticCommittee }) {
       // person can use, so reading and sending each have their own sentence.
       let blob
       try {
-        blob = await resizeImageToBlob(file, 512)
+        blob = await resizeImage(file, 512)
       } catch {
         throw Object.assign(new Error('That image couldn’t be read. Try a different file.'), {
           rejected: true,
@@ -545,7 +546,7 @@ function FileButton({ label, ariaLabel, onFile, small, busy, disabled }) {
       <input
         ref={inputRef}
         type="file"
-        accept="image/*"
+        accept={PHOTO_ACCEPT}
         className="sr-only"
         tabIndex={-1}
         aria-hidden="true"

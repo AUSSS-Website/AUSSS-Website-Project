@@ -34,6 +34,7 @@ import {
   primaryBtnCls,
 } from '../../portalUi.jsx'
 import { eventFromRow } from './EventsPanel.jsx'
+import { PHOTO_ACCEPT } from '../../../lib/decodeImage.js'
 
 // /portal/events/:id. One event: whether visitors see it, its words, times and
 // place, its sign-up link and link on the site, its picture, and removing it.
@@ -405,7 +406,7 @@ function PicturePanel({ row }) {
             <input
               ref={inputRef}
               type="file"
-              accept="image/jpeg,image/png,image/webp"
+              accept={PHOTO_ACCEPT}
               className="sr-only"
               tabIndex={-1}
               aria-hidden="true"

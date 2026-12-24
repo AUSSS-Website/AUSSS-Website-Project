@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { supabase } from '../lib/supabase.js'
+import { decodeImage, isPhotoFile } from '../lib/decodeImage.js'
 import { errorText } from '../lib/errorText.js'
 
 // Magazine editor reads and writes (CBSD officers and the EB). Same shape as
@@ -416,7 +417,7 @@ async function openPdf(task) {
 
 async function readImage(file) {
   try {
-    return await createImageBitmap(file)
+    return await decodeImage(file)
   } catch {
     throw refusal(`${file.name} couldn’t be read as an image.`)
   }
@@ -466,7 +467,7 @@ export async function uploadPdfPages(issue, file, onProgress, { signal } = {}) {
 // order. Otherwise as uploadPdfPages.
 export async function uploadPageImages(issue, files, onProgress, { signal } = {}) {
   const list = Array.from(files)
-    .filter((f) => /^image\//.test(f.type) || /\.(jpe?g|png|webp)$/i.test(f.name))
+    .filter((f) => /^image\//.test(f.type) || isPhotoFile(f))
     .sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }))
     .slice(0, MAX_PAGES)
   if (list.length === 0) throw refusal('No page images were picked.')

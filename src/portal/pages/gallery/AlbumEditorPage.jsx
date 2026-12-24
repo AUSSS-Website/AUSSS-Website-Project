@@ -2,10 +2,10 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import useLeaveWarning from '../../../hooks/useLeaveWarning.js'
 import usePageTitle from '../../../hooks/usePageTitle.js'
+import { PHOTO_ACCEPT, isPhotoFile } from '../../../lib/decodeImage.js'
 import { pressCls } from '../../../lib/motion.js'
 import {
   galleryError,
-  isAcceptedImage,
   purgeExpired,
   uploadPhoto,
   useAlbumMutations,
@@ -280,7 +280,7 @@ function useUploadQueue(albumId, nextSortOrder, onUploaded) {
       const fresh = []
       for (const file of files) {
         const key = `${file.name}-${file.size}-${file.lastModified}-${Math.random()}`
-        if (!isAcceptedImage(file)) {
+        if (!isPhotoFile(file)) {
           fresh.push({ key, name: file.name, state: 'failed', error: 'Not a photo (JPEG, PNG, WebP or HEIC)' })
           continue
         }
@@ -380,7 +380,7 @@ function DropZone({ onFiles, busy, chooseRef }) {
       <input
         ref={inputRef}
         type="file"
-        accept="image/*,.heic,.heif"
+        accept={PHOTO_ACCEPT}
         multiple
         className="sr-only"
         tabIndex={-1}

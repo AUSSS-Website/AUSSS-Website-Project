@@ -80,7 +80,7 @@ export async function uploadContentImage(key, file, maxPx = 1600) {
   try {
     blob = await resizeImage(file, maxPx)
   } catch {
-    const unreadable = new Error('That file could not be read as a picture. Choose a JPEG, PNG or WebP file.')
+    const unreadable = new Error('That file could not be read as a picture. Choose a JPEG, PNG, WebP or HEIC file.')
     unreadable.rejected = true
     throw unreadable
   }

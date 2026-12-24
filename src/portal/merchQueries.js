@@ -242,7 +242,7 @@ export async function uploadProductImage(productId, file) {
     blob = await resizeImage(file, IMAGE_PX, IMAGE_QUALITY)
   } catch {
     // Marked as a refusal so that errorText shows this sentence as written.
-    throw Object.assign(new Error('That file could not be read as a picture. Choose a JPEG, PNG or WebP.'), {
+    throw Object.assign(new Error('That file could not be read as a picture. Choose a JPEG, PNG, WebP or HEIC.'), {
       rejected: true,
     })
   }
