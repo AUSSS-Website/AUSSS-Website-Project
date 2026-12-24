@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { dropIndex, moveId, settleOffsets } from './SortableList.jsx'
+import { dropIndex, gridIndex, moveId, roomFor, settleOffsets } from './SortableList.jsx'
 
 // Four rows, 100 px tall with a 12 px gap: their middle lines.
 const centers = [50, 162, 274, 386]
@@ -25,6 +25,40 @@ describe('dropIndex', () => {
 
   it('copes with a list of one', () => {
     expect(dropIndex([50], 0, 900)).toBe(0)
+  })
+})
+
+// Five 100 px tiles, three to a row, 10 px apart: their middles.
+const tiles = [
+  { x: 50, y: 50 },
+  { x: 160, y: 50 },
+  { x: 270, y: 50 },
+  { x: 50, y: 160 },
+  { x: 160, y: 160 },
+]
+
+describe('gridIndex', () => {
+  it('finds the nearest place, across rows', () => {
+    expect(gridIndex(tiles, { x: 60, y: 40 })).toBe(0)
+    expect(gridIndex(tiles, { x: 150, y: 120 })).toBe(4)
+    expect(gridIndex(tiles, { x: 260, y: 60 })).toBe(2)
+  })
+
+  it('takes the last tile for the empty end of the last row', () => {
+    expect(gridIndex(tiles, { x: 270, y: 200 })).toBe(4)
+  })
+})
+
+describe('roomFor', () => {
+  // Every item's place while one is held must be where moveId then puts it.
+  it('agrees with moveId whichever way the item goes', () => {
+    const ids = [0, 1, 2, 3, 4]
+    for (const from of ids) {
+      for (const to of ids) {
+        const next = moveId(ids, from, to)
+        expect(ids.map((i) => roomFor(i, from, to))).toEqual(ids.map((i) => next.indexOf(i)))
+      }
+    }
   })
 })
 

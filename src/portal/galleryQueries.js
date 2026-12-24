@@ -390,6 +390,12 @@ function inDisplayOrder(photos) {
   )
 }
 
+// The places of an album's photos, first to last, saved in one go
+// (migration 20261224120001).
+async function reorderPhotos(albumId, ids) {
+  unwrap(await supabase.rpc('set_photo_order', { p_album: albumId, p_photos: ids }))
+}
+
 const photoChangeKey = (albumId) => [...galleryKeys.photos(albumId), 'update']
 
 // The database keeps one featured photo to an album (the single_featured_photo
@@ -425,6 +431,36 @@ export function usePhotoMutations(albumId) {
   const reload = useCallback(() => {
     if (qc.isMutating({ mutationKey: photoChangeKey(albumId) }) === 0) done()
   }, [qc, albumId, done])
+  // A new order: every photo that can be moved, first to last (the featured
+  // one always comes first and is not among them). It shows at once and goes
+  // back if the save fails. Its key is one of `update`'s, and it waits its
+  // turn with those changes: they are sent one at a time, and the album is
+  // read again after the last of them all.
+  const orderKey = [...photoChangeKey(albumId), 'order']
+  const reorder = useMutation({
+    mutationKey: orderKey,
+    scope: { id: photoChangeKey(albumId).join('/') },
+    mutationFn: (ids) => reorderPhotos(albumId, ids),
+    onMutate: async (ids) => {
+      const queryKey = galleryKeys.photos(albumId)
+      await qc.cancelQueries({ queryKey })
+      const rows = qc.getQueryData(queryKey)
+      if (!rows) return undefined
+      const place = (p) => ({ sort_order: p.sort_order })
+      const was = new Map(rows.map((p) => [p.id, place(p)]))
+      const now = new Map(ids.map((id, i) => [id, { sort_order: i }]))
+      qc.setQueryData(queryKey, inDisplayOrder(overlay(rows, now)))
+      return { was }
+    },
+    onError: (_err, _ids, context) => {
+      // A later order still on its way holds every photo's place, so it stands.
+      if (!context || qc.isMutating({ mutationKey: orderKey }) > 1) return
+      qc.setQueryData(galleryKeys.photos(albumId), (rows) => rows && inDisplayOrder(overlay(rows, context.was)))
+    },
+    onSettled: () => {
+      if (qc.isMutating({ mutationKey: photoChangeKey(albumId) }) === 1) done()
+    },
+  })
   // Deleting for good is not shown before it has happened. Once it has, the
   // photo leaves the list without waiting for the list to be read again.
   const purge = useMutation({
@@ -434,7 +470,7 @@ export function usePhotoMutations(albumId) {
       reload()
     },
   })
-  return { update, purge, reload }
+  return { update, reorder, purge, reload }
 }
 
 // ---- upload ----------------------------------------------------------------

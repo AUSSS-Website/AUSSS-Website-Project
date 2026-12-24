@@ -3,7 +3,7 @@
 -- assert the intended grant set directly rather than trusting the local stack's stricter
 -- defaults. Any new table must be added here alongside its grants.
 begin;
-select plan(192);
+select plan(193);
 
 -- anon: read-only reference data and settings, public columns of calls, nothing else
 select ok(has_table_privilege('anon', 'public.committees', 'select'), 'anon reads committees');
@@ -100,6 +100,7 @@ select ok(not has_column_privilege('authenticated', 'public.member_notes', 'comm
 select ok(not has_table_privilege('anon', 'public.albums', 'select'), 'anon cannot read albums');
 select ok(not has_table_privilege('anon', 'public.gallery_photos', 'select'), 'anon cannot read gallery_photos');
 select ok(has_function_privilege('anon', 'public.gallery_public()', 'execute'), 'anon can read the public gallery');
+select ok(not has_function_privilege('anon', 'public.set_photo_order(uuid, uuid[])', 'execute'), 'anon cannot order an album''s photos');
 select ok(not has_column_privilege('authenticated', 'public.gallery_photos', 'path', 'update'), 'a photo cannot be re-pathed');
 select ok(not has_column_privilege('authenticated', 'public.gallery_photos', 'created_by', 'insert'), 'authenticated cannot choose a photo''s author');
 select ok(has_column_privilege('authenticated', 'public.albums', 'archived_term_id', 'update'), 'an editor moves an album in or out of the archive');

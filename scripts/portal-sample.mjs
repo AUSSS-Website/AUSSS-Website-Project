@@ -856,6 +856,13 @@ const reached = [
 const rpcs = {
   // Only the constitution's documents are published; every other block shows its shipped copy.
   content_public: { blocks: { 'constitution.documents': sampleConstitution } },
+  // The new order holds for the rest of the walk's visit.
+  set_photo_order: ({ p_photos: ids }) => {
+    const at = (p) => (ids.includes(p.id) ? ids.indexOf(p.id) : -1)
+    for (const p of samplePhotos) if (at(p) >= 0) p.sort_order = at(p)
+    samplePhotos.sort((a, b) => Number(b.featured) - Number(a.featured) || a.sort_order - b.sort_order)
+    return null
+  },
   gallery_public: {
     albums: [
       galleryAlbum('al-1', 'national-general-assembly-aswan-2026', 'National General Assembly, Aswan 2026', 'Three days in Aswan.', null, 6),

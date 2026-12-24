@@ -25,6 +25,7 @@ import {
   outlineBtnCls,
   primaryBtnCls,
 } from '../../portalUi.jsx'
+import SortableList from '../../SortableList.jsx'
 import { GalleryGate } from './GalleryPage.jsx'
 import { ConfirmButton, ShareLinkButton, siteAlbumUrl, tapCls } from './galleryUi.jsx'
 
@@ -559,6 +560,40 @@ function PhotoCard({ p, n, of, isCover, onAction, error }) {
   )
 }
 
+// The photos as small tiles to drag into order, in place of the cards while
+// "Reorder photos" is on: more of the album is in view, and a tile has no
+// buttons to catch the pointer. Each move is saved as it is made.
+function PhotoSorter({ photos, coverId, onReorder }) {
+  const numbers = new Map(photos.map((p, i) => [p.id, i + 1]))
+  return (
+    <SortableList
+      grid
+      items={photos}
+      getId={(p) => p.id}
+      getLabel={(p) => `photo ${numbers.get(p.id)}`}
+      onReorder={onReorder}
+      className="mt-4 grid grid-cols-3 gap-2 sm:grid-cols-5 lg:grid-cols-7"
+      itemClassName="min-w-0 rounded-xl bg-page"
+      renderItem={(p, handle) => (
+        <div className="relative aspect-square overflow-hidden rounded-[inherit]">
+          <img
+            src={p.thumb}
+            alt=""
+            loading="lazy"
+            draggable={false}
+            className={`h-full w-full object-cover ${p.hidden ? 'opacity-40 grayscale' : ''}`}
+          />
+          <div className="absolute left-1.5 top-1.5 flex flex-wrap gap-1">
+            {p.id === coverId && <Badge>Cover</Badge>}
+            {p.hidden && <Badge tone="warn">Hidden</Badge>}
+          </div>
+          {handle}
+        </div>
+      )}
+    />
+  )
+}
+
 function Badge({ children, tone = 'ok' }) {
   return (
     <span
@@ -635,7 +670,7 @@ const CHANGES = {
 function AlbumEditor({ album, onDeleting }) {
   const navigate = useNavigate()
   const photosQ = useAlbumPhotos(album.id)
-  const { update: updatePhoto, purge, reload } = usePhotoMutations(album.id)
+  const { update: updatePhoto, reorder, purge, reload } = usePhotoMutations(album.id)
   const { set: setAlbum, remove: removeAlbum } = useAlbumMutations()
 
   // The bin empties itself: anything removed more than 30 days ago goes now.
@@ -650,6 +685,11 @@ function AlbumEditor({ album, onDeleting }) {
   const all = useMemo(() => photosQ.data || [], [photosQ.data])
   const live = all.filter((p) => !p.deleted_at)
   const binned = all.filter((p) => p.deleted_at)
+  // The photos that can be put in order: the featured one always comes first.
+  // The same array until the photos change, as SortableList asks.
+  const movable = useMemo(() => all.filter((p) => !p.deleted_at && !p.featured), [all])
+  const [ordering, setOrdering] = useState(false)
+  const sorting = ordering && movable.length > 1
   const nextSort = live.reduce((m, p) => Math.max(m, p.sort_order + 1), 0)
   const uploads = useUploadQueue(album.id, nextSort, reload)
   const uploading = uploads.items.some((x) => x.state === 'queued' || x.state === 'uploading')
@@ -830,23 +870,49 @@ function AlbumEditor({ album, onDeleting }) {
           </p>
         ) : (
           <>
-            <p className="mt-6 text-xs text-soft/55">
-              {live.length} {live.length === 1 ? 'photo' : 'photos'}. The cover is the album card on the gallery page; a
-              featured photo shows as a wide banner above the grid.
-            </p>
-            <ul className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
-              {live.map((p, i) => (
-                <PhotoCard
-                  key={p.id}
-                  p={p}
-                  n={i + 1}
-                  of={live.length}
-                  isCover={p.id === album.cover_photo_id}
-                  onAction={(kind, value) => act(p, kind, value)}
-                  error={errors[p.id]}
-                />
-              ))}
-            </ul>
+            <div className="mt-6 flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
+              <p className="min-w-[14rem] flex-1 text-xs text-soft/55">
+                {sorting ? (
+                  <>
+                    Drag the photos into the order you want. Each move is saved as you make it and shows on the site.
+                    {movable.length < live.length && ' The featured photo is not here: it always comes first.'}
+                    {!album.cover_photo_id && movable.length === live.length && ' The first photo that is not hidden is the cover until you set one.'}
+                  </>
+                ) : (
+                  <>
+                    {live.length} {live.length === 1 ? 'photo' : 'photos'}. The cover is the album card on the gallery
+                    page; a featured photo shows as a wide banner above the grid.
+                  </>
+                )}
+              </p>
+              {movable.length > 1 && (
+                <button type="button" className={`${outlineBtnCls} ${tapCls}`} onClick={() => setOrdering(!sorting)}>
+                  {sorting ? 'Done' : 'Reorder photos'}
+                </button>
+              )}
+            </div>
+            {reorder.error && (
+              <div className="mt-3">
+                <ErrorText>{galleryError(reorder.error, 'Couldn’t save the new order. The photos are back where they were.')}</ErrorText>
+              </div>
+            )}
+            {sorting ? (
+              <PhotoSorter photos={movable} coverId={album.cover_photo_id} onReorder={(ids) => reorder.mutate(ids)} />
+            ) : (
+              <ul className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+                {live.map((p, i) => (
+                  <PhotoCard
+                    key={p.id}
+                    p={p}
+                    n={i + 1}
+                    of={live.length}
+                    isCover={p.id === album.cover_photo_id}
+                    onAction={(kind, value) => act(p, kind, value)}
+                    error={errors[p.id]}
+                  />
+                ))}
+              </ul>
+            )}
           </>
         )}
       </Panel>

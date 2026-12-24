@@ -59,6 +59,8 @@ const ACTIONS = [
   ['DELETE', 'Removed'],
   // Written by rpc/exam_release_registration: an ID freed from its account.
   ['RELEASE', 'Released'],
+  // Written by rpc/set_photo_order: an album's photos put in a new order.
+  ['REORDER', 'Reordered'],
 ]
 const ACTION_LABEL = Object.fromEntries(ACTIONS)
 const ACTION_CLS = {
@@ -66,6 +68,7 @@ const ACTION_CLS = {
   UPDATE: 'bg-medical/20 text-accent',
   DELETE: 'bg-red-400/15 text-danger',
   RELEASE: 'bg-amber-400/15 text-warn',
+  REORDER: 'bg-medical/20 text-accent',
 }
 
 // Bookkeeping columns that change with every write and say nothing.
