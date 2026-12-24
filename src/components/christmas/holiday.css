@@ -30,8 +30,8 @@ html[data-holiday='leaving'] .hol-piece {
 /* --- Snow, behind the page ------------------------------------------------ */
 
 .hol-snow {
-  /* Part of the page: from its top down to the snowbank, which is how tall
-     SnowCanvas.jsx makes it. */
+  /* Part of the page: from its top down to the snowbank on the home page and to
+     the footer on the others, which is how tall SnowCanvas.jsx makes it. */
   position: absolute;
   left: 0;
   top: 0;
@@ -67,13 +67,15 @@ html[data-holiday] main {
 html.dark[data-holiday] main #home {
   --hol-halo: #000;
 }
-html[data-holiday] main :is(#home, .hol-band) {
+html[data-holiday] main :is(#home, .hol-band),
+html[data-holiday] main > .bg-page {
   text-shadow:
     0 0 2px var(--hol-halo),
     0 0 5px var(--hol-halo),
     0 0 10px var(--hol-halo);
 }
-html[data-holiday] main :is(#home, .hol-band) :is(button, a[class*='bg-'], [class*='btn'], article) {
+html[data-holiday] main :is(#home, .hol-band) :is(button, a[class*='bg-'], [class*='btn'], article),
+html[data-holiday] main > .bg-page :is([class^='bg-'], [class*=' bg-'], [style*='background'], button, .text-white):not(.bg-page, .bg-clip-text, [class*='bg-card/'], [class*='bg-sunk/']) {
   text-shadow: none;
 }
 

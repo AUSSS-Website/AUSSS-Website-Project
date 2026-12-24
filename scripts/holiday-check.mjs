@@ -764,6 +764,57 @@ if (what === 'drift') {
   await Promise.all([[375, 720, 'light'], [820, 1100, 'dark'], [1440, 900, 'light'], [1440, 900, 'light', true]].map(look))
 }
 
+// The snow on the pages without a bank: from the top of the page to its footer,
+// with no gap, still right after going from page to page without a reload.
+if (what === 'snow') {
+  const paths = ['/committees/scope', '/privacy', '/gallery', '/events', '/join', '/contact']
+  const look = async ([w, h, theme]) => {
+    const page = await open(w, h, { theme, holiday: true })
+    await page.addInitScript(() => {
+      const P = CanvasRenderingContext2D.prototype
+      const { drawImage, clearRect } = P
+      const snow = (g) => g.canvas.classList.contains('hol-snow')
+      globalThis.flakes = []
+      P.clearRect = function (...a) {
+        if (snow(this)) globalThis.flakes = []
+        return clearRect.apply(this, a)
+      }
+      P.drawImage = function (img, x, y, fw, fh) {
+        const m = this.getTransform()
+        if (snow(this)) globalThis.flakes.push(m.f / Math.hypot(m.a, m.b) + (m.b ? 0 : y + fh / 2))
+        return drawImage.apply(this, arguments)
+      }
+    })
+    await page.goto(BASE + '/events', { waitUntil: 'networkidle' })
+    await page.waitForSelector('.hol-snow')
+    await page.waitForTimeout(14000) // the first fall reaches the footer
+    for (const path of paths) {
+      await page.evaluate((to) => {
+        history.pushState({}, '', to)
+        dispatchEvent(new PopStateEvent('popstate', { state: {} }))
+      }, path)
+      await page.waitForTimeout(3000)
+      const at = await page.evaluate(() => {
+        const box = (q) => document.querySelector(q).getBoundingClientRect()
+        const tall = document.querySelector('.hol-snow').clientHeight
+        const parts = Array(6).fill(0)
+        for (const y of globalThis.flakes) if (y >= 0 && y < tall) parts[Math.floor((y / tall) * 6)]++
+        return { path: location.pathname, tall, gap: Math.round(box('.hol-snow').bottom - box('footer').top), parts, wide: document.documentElement.scrollWidth - innerWidth, canvases: document.querySelectorAll('.hol-snow').length }
+      })
+      const name = `snow ${path} ${theme} ${w}`
+      if (at.path !== path) problems.push(`${name}: went to ${at.path}`)
+      if (Math.abs(at.gap) > 2) problems.push(`${name}: the snow ends ${at.gap}px from the footer`)
+      if (at.canvases !== 1) problems.push(`${name}: ${at.canvases} canvases`)
+      if (at.wide > 0) problems.push(`${name}: the page is ${at.wide}px too wide`)
+      if (Math.min(...at.parts) < 5) problems.push(`${name}: snow is missing from a part of the page: ${at.parts}`)
+      console.log(`${name}: ${at.tall}px, flakes by sixths ${at.parts}`)
+      await page.screenshot({ path: `${OUT}/snow-${theme}-${w}-${path.slice(1).replace(/\//g, '-')}.png` })
+    }
+    await page.context().close()
+  }
+  await Promise.all([[375, 720, 'light'], [820, 1100, 'dark'], [1440, 900, 'light'], [1440, 900, 'dark']].map(look))
+}
+
 // What the portal's switch does to the public site: nothing of the theme is there
 // unless it is on offer today, whatever the visitor chose before.
 if (what === 'offer') {
