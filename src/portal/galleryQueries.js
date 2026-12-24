@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { supabase } from '../lib/supabase.js'
 import { errorText } from '../lib/errorText.js'
 import { photoUrl } from '../lib/gallery.js'
+import { decodeHeic, isHeic } from '../lib/heic.js'
 
 // Gallery editor reads and writes (PNSD officers and the EB). Same shape as
 // officerQueries.js: plain async functions first, react-query hooks under
@@ -440,13 +441,21 @@ export function usePhotoMutations(albumId) {
 
 // The picked file decoded with its EXIF orientation applied (phones store
 // portrait shots sideways plus a rotation flag). createImageBitmap does that
-// natively; the <img> route is the fallback for browsers without it.
+// natively; the <img> route is the fallback for browsers without it. Most
+// browsers cannot open an iPhone's HEIC either way: lib/heic.js does it then.
 async function decodeImage(file) {
   if (typeof createImageBitmap === 'function') {
     try {
       return await createImageBitmap(file, { imageOrientation: 'from-image' })
     } catch {
       /* fall through */
+    }
+  }
+  if (await isHeic(file)) {
+    try {
+      return await decodeHeic(file)
+    } catch {
+      throw refusal('This HEIC photo could not be read. Try again, or save it as a JPEG first.')
     }
   }
   return new Promise((resolve, reject) => {

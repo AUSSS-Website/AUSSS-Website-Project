@@ -4,6 +4,9 @@ import react from '@vitejs/plugin-react'
 
 export default defineConfig({
   plugins: [react()],
+  // Only the HEIC worker imports this, so the dev server would find it at the
+  // first HEIC photo and reload the page in the middle of the upload.
+  optimizeDeps: { include: ['libheif-js/libheif/libheif.js'] },
   // .claude/ holds third-party skills that ship their own Bun tests; they are
   // not this site's tests and do not run under Vitest.
   test: {
