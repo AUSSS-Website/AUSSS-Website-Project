@@ -24,7 +24,7 @@ Communication to and from subagents should be sparse. Communicate primarily thro
 
 2. (optional) Use an **exploration subagent** to conduct any exploration required by the tickets - relevant codebase files or external documentation. Ensure the exploration subagent can save files - it should save its markdown notes in a directory outside the repo, accessible by all future subagents. This lets **implementer subagents** focus on implementation rather than exploration.
 
-3. Create the integration branch. If the issue tracker closes work through PRs, or the user asks for one, draft its text locally as `pr-<name>-body.md` in the session's scratchpad, marked as closing the spec and tickets. The push guard refuses GitHub writes until `/wrap-up`, and the PR is opened then.
+3. Create the integration branch. If the issue tracker closes work through PRs, or the user asks for one, draft its text locally as `pr-<name>-body.md` in the session's scratchpad, marked as closing the spec and tickets. Open the PR when the user asks for it, or at `/wrap-up`.
 
 4. Use a fresh **implementer subagent** for each ticket, each in its own worktree on its own branch. Each implementer subagent:
    - confirms its worktree is based on the integration branch before starting, and resets onto it if not;

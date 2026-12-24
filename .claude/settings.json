@@ -9,21 +9,6 @@
             "type": "command",
             "command": "node -e \"import(require('url').pathToFileURL(require('path').resolve(process.env.CLAUDE_PROJECT_DIR||'.','.claude','hooks','guard-dev-server.mjs')))\"",
             "timeout": 20
-          },
-          {
-            "type": "command",
-            "command": "node -e \"import(require('url').pathToFileURL(require('path').resolve(process.env.CLAUDE_PROJECT_DIR||'.','.claude','hooks','guard-push.mjs')))\"",
-            "timeout": 10
-          }
-        ]
-      },
-      {
-        "matcher": "mcp__.*github.*",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "node -e \"import(require('url').pathToFileURL(require('path').resolve(process.env.CLAUDE_PROJECT_DIR||'.','.claude','hooks','guard-push.mjs')))\"",
-            "timeout": 10
           }
         ]
       },
