@@ -25,6 +25,7 @@ import {
   outlineBtnCls,
   primaryBtnCls,
 } from '../../portalUi.jsx'
+import SortableList from '../../SortableList.jsx'
 import { GalleryGate } from './GalleryPage.jsx'
 import { ConfirmButton, ShareLinkButton, siteAlbumUrl, tapCls } from './galleryUi.jsx'
 
@@ -475,7 +476,8 @@ function PhotoError({ children, className = '' }) {
 const tileFocusCls =
   "relative rounded-[inherit] focus:outline-none focus-visible:after:pointer-events-none focus-visible:after:absolute focus-visible:after:inset-0 focus-visible:after:rounded-[inherit] focus-visible:after:border-2 focus-visible:after:border-accent focus-visible:after:content-['']"
 
-function PhotoCard({ p, n, of, isCover, onAction, error }) {
+// `handle` is the grip the card is dragged by, or null.
+function PhotoCard({ p, n, of, isCover, onAction, error, handle }) {
   // What is typed in the label field and not saved yet; null while the field
   // shows the photo's own label. It is kept until its save has landed. A save
   // that fails puts the photo's old label back, and a field that only followed
@@ -501,61 +503,61 @@ function PhotoCard({ p, n, of, isCover, onAction, error }) {
     })
   }
 
+  // The photos have no descriptions, so the group says which one its buttons
+  // belong to.
   return (
-    <li className={`overflow-hidden rounded-2xl border bg-card ${p.hidden ? 'border-amber-400/40' : 'border-line/10'}`}>
-      {/* The photos have no descriptions, so the group says which one its
-          buttons belong to. */}
-      <div id={tileId(p.id)} role="group" aria-label={`Photo ${n} of ${of}`} tabIndex={-1} className={tileFocusCls}>
-        <div className="relative aspect-square bg-page">
-          <img
-            src={p.thumb}
-            alt=""
-            loading="lazy"
-            className={`h-full w-full object-cover ${p.hidden ? 'opacity-40 grayscale' : ''}`}
-          />
-          <div className="absolute left-2 top-2 flex flex-wrap gap-1">
-            {isCover && <Badge>Cover</Badge>}
-            {p.featured && <Badge>Featured</Badge>}
-            {p.hidden && <Badge tone="warn">Hidden</Badge>}
-          </div>
+    <div id={tileId(p.id)} role="group" aria-label={`Photo ${n} of ${of}`} tabIndex={-1} className={tileFocusCls}>
+      <div className="relative aspect-square bg-page">
+        <img
+          src={p.thumb}
+          alt=""
+          loading="lazy"
+          draggable={false}
+          className={`h-full w-full object-cover ${p.hidden ? 'opacity-40 grayscale' : ''}`}
+        />
+        <div className="absolute left-2 top-2 flex flex-wrap gap-1">
+          {isCover && <Badge>Cover</Badge>}
+          {p.featured && <Badge>Featured</Badge>}
+          {p.hidden && <Badge tone="warn">Hidden</Badge>}
         </div>
-        <div className="grid gap-2 p-3">
-          {p.featured && (
-            <input
-              className={`${inputCls} ${tapCls} text-xs`}
-              value={draft ?? p.label}
-              placeholder="Banner label, e.g. Delegation"
-              maxLength={80}
-              onChange={(e) => setDraft(e.target.value)}
-              onBlur={saveLabel}
-              // Enter saves, as leaving the field does, and the keyboard stays in
-              // the field. Not the Enter that ends a word being composed.
-              onKeyDown={(e) => e.key === 'Enter' && !e.nativeEvent.isComposing && saveLabel()}
-              aria-label="Banner label"
-            />
-          )}
-          <div className="flex flex-wrap gap-1.5">
-            {!isCover && !p.hidden && (
-              <button type="button" data-act="cover" className={smallBtn} onClick={() => onAction('cover')}>
-                Set as cover
-              </button>
-            )}
-            {!p.hidden && (
-              <button type="button" data-act="featured" className={smallBtn} onClick={() => onAction('featured', !p.featured)}>
-                {p.featured ? 'Unfeature' : 'Feature'}
-              </button>
-            )}
-            <button type="button" data-act="hidden" className={smallBtn} onClick={() => onAction('hidden', !p.hidden)}>
-              {p.hidden ? 'Show' : 'Hide'}
-            </button>
-            <button type="button" data-act="bin" className={smallBtn} onClick={() => onAction('bin')}>
-              Remove
-            </button>
-          </div>
-          <PhotoError>{error}</PhotoError>
-        </div>
+        {handle}
       </div>
-    </li>
+      <div className="grid gap-2 p-3">
+        {p.featured && (
+          <input
+            className={`${inputCls} ${tapCls} text-xs`}
+            value={draft ?? p.label}
+            placeholder="Banner label, e.g. Delegation"
+            maxLength={80}
+            onChange={(e) => setDraft(e.target.value)}
+            onBlur={saveLabel}
+            // Enter saves, as leaving the field does, and the keyboard stays in
+            // the field. Not the Enter that ends a word being composed.
+            onKeyDown={(e) => e.key === 'Enter' && !e.nativeEvent.isComposing && saveLabel()}
+            aria-label="Banner label"
+          />
+        )}
+        <div className="flex flex-wrap gap-1.5">
+          {!isCover && !p.hidden && (
+            <button type="button" data-act="cover" className={smallBtn} onClick={() => onAction('cover')}>
+              Set as cover
+            </button>
+          )}
+          {!p.hidden && (
+            <button type="button" data-act="featured" className={smallBtn} onClick={() => onAction('featured', !p.featured)}>
+              {p.featured ? 'Unfeature' : 'Feature'}
+            </button>
+          )}
+          <button type="button" data-act="hidden" className={smallBtn} onClick={() => onAction('hidden', !p.hidden)}>
+            {p.hidden ? 'Show' : 'Hide'}
+          </button>
+          <button type="button" data-act="bin" className={smallBtn} onClick={() => onAction('bin')}>
+            Remove
+          </button>
+        </div>
+        <PhotoError>{error}</PhotoError>
+      </div>
+    </div>
   )
 }
 
@@ -635,7 +637,7 @@ const CHANGES = {
 function AlbumEditor({ album, onDeleting }) {
   const navigate = useNavigate()
   const photosQ = useAlbumPhotos(album.id)
-  const { update: updatePhoto, purge, reload } = usePhotoMutations(album.id)
+  const { update: updatePhoto, reorder, purge, reload } = usePhotoMutations(album.id)
   const { set: setAlbum, remove: removeAlbum } = useAlbumMutations()
 
   // The bin empties itself: anything removed more than 30 days ago goes now.
@@ -648,8 +650,13 @@ function AlbumEditor({ album, onDeleting }) {
   }, [album.id, reload])
 
   const all = useMemo(() => photosQ.data || [], [photosQ.data])
-  const live = all.filter((p) => !p.deleted_at)
+  // The same array until the photos change, as SortableList asks.
+  const live = useMemo(() => all.filter((p) => !p.deleted_at), [all])
   const binned = all.filter((p) => p.deleted_at)
+  const numbers = new Map(live.map((p, i) => [p.id, i + 1]))
+  // The featured photo always comes first; the rest can be put in order.
+  const featuredId = live.find((p) => p.featured)?.id
+  const canOrder = live.length - (featuredId ? 1 : 0) > 1
   const nextSort = live.reduce((m, p) => Math.max(m, p.sort_order + 1), 0)
   const uploads = useUploadQueue(album.id, nextSort, reload)
   const uploading = uploads.items.some((x) => x.state === 'queued' || x.state === 'uploading')
@@ -832,21 +839,37 @@ function AlbumEditor({ album, onDeleting }) {
           <>
             <p className="mt-6 text-xs text-soft/55">
               {live.length} {live.length === 1 ? 'photo' : 'photos'}. The cover is the album card on the gallery page; a
-              featured photo shows as a wide banner above the grid.
+              featured photo shows as a wide banner above the grid and always comes first.
+              {canOrder && ' Drag a photo by the lines in its corner to change the order.'}
             </p>
-            <ul className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
-              {live.map((p, i) => (
+            {reorder.error && (
+              <div className="mt-3">
+                <ErrorText>{galleryError(reorder.error, 'Couldn’t save the new order. The photos are back where they were.')}</ErrorText>
+              </div>
+            )}
+            <SortableList
+              grid
+              items={live}
+              getId={(p) => p.id}
+              getLabel={(p) => `photo ${numbers.get(p.id)}`}
+              isFixed={(p) => p.featured}
+              onReorder={(ids) => reorder.mutate(ids.filter((id) => id !== featuredId))}
+              className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4"
+              itemClassName={(p) =>
+                `min-w-0 overflow-hidden rounded-2xl border bg-card ${p.hidden ? 'border-amber-400/40' : 'border-line/10'}`
+              }
+              renderItem={(p, handle) => (
                 <PhotoCard
-                  key={p.id}
                   p={p}
-                  n={i + 1}
+                  n={numbers.get(p.id)}
                   of={live.length}
                   isCover={p.id === album.cover_photo_id}
                   onAction={(kind, value) => act(p, kind, value)}
                   error={errors[p.id]}
+                  handle={canOrder ? handle : null}
                 />
-              ))}
-            </ul>
+              )}
+            />
           </>
         )}
       </Panel>

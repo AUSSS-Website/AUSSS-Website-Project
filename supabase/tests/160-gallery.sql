@@ -4,7 +4,7 @@
 -- as an alias. Hidden and binned photos never reach the public document; an album with no
 -- visible photo is not listed.
 begin;
-select plan(25);
+select plan(33);
 
 update public.terms set is_current = false where is_current;
 insert into public.terms (label, starts_on, ends_on, is_current)
@@ -180,6 +180,68 @@ select is((select published from public.albums where slug = 'aswan-2026'), false
 select tests.clear_auth();
 select tests.authenticate_as_anon();
 select is(public.gallery_public() -> 'albums', '[]'::jsonb, 'an unpublished album is not listed');
+
+-- the order of the photos: editors only, one album's own photos, one line in the audit log
+select throws_ok(
+  $$ select public.set_photo_order(gen_random_uuid(), '{}'::uuid[]) $$,
+  '42501', null,
+  'a visitor cannot order photos'
+);
+select tests.clear_auth();
+select tests.authenticate_as('leo@pgtap.test');
+select throws_ok(
+  $$ select public.set_photo_order(gen_random_uuid(), '{}'::uuid[]) $$,
+  '42501', null,
+  'an officer of another committee cannot order photos'
+);
+select tests.clear_auth();
+update public.gallery_photos set featured = false, sort_order = 5;
+delete from public.audit_log where table_name in ('gallery_photos', 'albums');
+insert into public.gallery_photos (id, album_id, path, width, height, sort_order)
+select '44444444-4444-4444-4444-444444444444', a.id, a.id::text || '/44444444-4444-4444-4444-444444444444', 800, 600, 9
+from public.albums a where a.slug = 'aswan-nga-2026-2';
+select tests.authenticate_as('pnsd@pgtap.test');
+select throws_ok(
+  $$ select public.set_photo_order(gen_random_uuid(), '{}'::uuid[]) $$,
+  '22023', null,
+  'an album that is not there is refused'
+);
+select lives_ok(
+  $$ select public.set_photo_order(
+       (select id from public.albums where slug = 'aswan-2026'),
+       array['33333333-3333-3333-3333-333333333333', '44444444-4444-4444-4444-444444444444',
+             '22222222-2222-2222-2222-222222222222']::uuid[]) $$,
+  'a PNSD officer puts the photos in order'
+);
+select is(
+  (select array_agg(sort_order order by id) from public.gallery_photos),
+  array[5, 2, 0, 9],
+  'the named photos take their places; one not named and one of another album keep theirs'
+);
+select tests.clear_auth();
+select is(
+  (select array_agg(action || ' ' || table_name order by id) from public.audit_log
+   where table_name in ('gallery_photos', 'albums')),
+  array['INSERT gallery_photos', 'REORDER albums'],
+  'a new order is one line in the audit log'
+);
+select tests.authenticate_as('pnsd@pgtap.test');
+select public.set_photo_order(
+  (select id from public.albums where slug = 'aswan-2026'),
+  array['33333333-3333-3333-3333-333333333333', '44444444-4444-4444-4444-444444444444',
+        '22222222-2222-2222-2222-222222222222']::uuid[]);
+update public.gallery_photos set label = 'Plenary' where id = '22222222-2222-2222-2222-222222222222';
+select tests.clear_auth();
+select is(
+  (select count(*) from public.audit_log where action = 'REORDER'),
+  1::bigint,
+  'the same order again changes nothing and is not logged'
+);
+select is(
+  (select count(*) from public.audit_log where table_name = 'gallery_photos' and action = 'UPDATE'),
+  1::bigint,
+  'any other change to a photo is still logged'
+);
 
 -- storage: the bucket exists and only editors may write to it
 select tests.clear_auth();

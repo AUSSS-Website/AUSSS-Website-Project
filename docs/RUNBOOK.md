@@ -1302,6 +1302,15 @@ during a drag puts it back and saves nothing. The list is `src/portal/SortableLi
 written to be reused wherever a list is put in order by hand: the magazine shelf, the
 merch products and payment methods and the exam's questions use it too.
 
+**The order of the photos.** In an album each photo has a small handle (three lines) in the
+corner of its picture. Drag it to its new place with a mouse or a finger, or focus it and
+press an arrow key: left and right move the photo one place, up and down one row. Escape
+during a drag puts it back. Each move is saved at once by `rpc/set_photo_order` (migration
+`20261224120001_photo_order`), which writes the album's `sort_order` in one go, and goes
+back with an error if the save fails. The featured photo always comes first, so it has no
+handle. A new order is one *Reordered* line on the album in the audit log, not one per
+photo.
+
 **Hide, remove, bin.** *Hide* keeps the photo in the album but off the site (the old
 takedown list). *Remove* sets `deleted_at`: the photo shows in the album's bin with
 Restore and Delete for good; anything older than 30 days is purged (files then row) the

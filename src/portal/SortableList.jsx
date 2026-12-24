@@ -23,6 +23,13 @@ import { prefersReducedMotion } from '../lib/motion.js'
 // motion gets the jump, and the rows that make room during a drag do so at
 // once.
 //
+// With `grid` the items are cards laid out in rows (`className` says how many to
+// a row): a card is dragged any way, lands in the place it is nearest to, and
+// the left and right arrow keys move it one place, up and down a row. Its handle
+// sits in the bottom right corner of the nearest positioned box. `isFixed` names
+// the items that always come first: they get no handle, and nothing is dropped
+// ahead of them.
+//
 // The list shows the new order at once and keeps it until the parent passes a
 // new `items` array (the saved order, or the old one if saving failed), so the
 // parent should update its data when it saves.
@@ -45,6 +52,30 @@ export function dropIndex(centers, from, at) {
     }
   }
   return to
+}
+
+// The same for a grid: the place whose middle is nearest to `at`. Middles are
+// { x, y }.
+export function gridIndex(centers, at) {
+  let best = 0
+  let least = Infinity
+  centers.forEach((c, i) => {
+    const far = (c.x - at.x) ** 2 + (c.y - at.y) ** 2
+    if (far < least) {
+      least = far
+      best = i
+    }
+  })
+  return best
+}
+
+// The place the item at `index` makes room by moving to, while the one at
+// `from` hangs over `to`.
+export function roomFor(index, from, to) {
+  if (index === from) return to
+  if (to < from && index >= to && index < from) return index + 1
+  if (to > from && index > from && index <= to) return index - 1
+  return index
 }
 
 // `ids` with the entry at `from` moved to `to`.
@@ -94,6 +125,19 @@ function Grip() {
   )
 }
 
+const rowHandleCls =
+  "relative grid h-10 w-8 shrink-0 place-items-center rounded-lg text-soft/45 transition-colors after:absolute after:left-1/2 after:top-1/2 after:h-[44px] after:w-[44px] after:-translate-x-1/2 after:-translate-y-1/2 after:content-[''] hover:bg-veil/10 hover:text-ink focus-visible:ring-medical/60"
+const cardHandleCls =
+  'absolute bottom-0 right-0 grid h-[44px] w-[44px] place-items-center rounded-xl focus-visible:ring-inset focus-visible:ring-accent'
+
+function Lines() {
+  return (
+    <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true">
+      <path d="M5 7h14M5 12h14M5 17h14" />
+    </svg>
+  )
+}
+
 export default function SortableList({
   items,
   getId,
@@ -101,13 +145,15 @@ export default function SortableList({
   onReorder,
   renderItem,
   disabled = false,
+  grid = false,
+  isFixed = () => false,
   className = '',
   itemClassName = '',
 }) {
   // The order shown while a save is on its way: ids, or null to follow `items`.
   const [pending, setPending] = useState(null)
-  // The row in the air: { id, from, to, dy, shift, calm }. `calm` is true for
-  // a reader who has asked for less motion.
+  // The row in the air: { id, from, to, dx, dy, shift, centers, calm }. `calm`
+  // is true for a reader who has asked for less motion; dx stays 0 in a list.
   const [drag, setDrag] = useState(null)
   const [said, setSaid] = useState('')
   const list = useRef(null)
@@ -116,7 +162,7 @@ export default function SortableList({
   const live = useRef(null) // measurements of the drag in progress
   const refocus = useRef(null)
   // For the glide into place: { at, lifted }, where each row was drawn just
-  // before the order changed (see `tops`) and the id of the row that was moved,
+  // before the order changed (see `places`) and the id of the row that was moved,
   // which stays above the rows it passes. Null when no glide is due.
   const drawn = useRef(null)
   const glides = useRef([]) // the glides still running
@@ -126,6 +172,9 @@ export default function SortableList({
 
   const byId = new Map(items.map((item) => [getId(item), item]))
   const ids = pending && pending.length === items.length && pending.every((id) => byId.has(id)) ? pending : items.map(getId)
+
+  // How many items, from the front, stay where they are.
+  const fixed = ids.filter((id) => isFixed(byId.get(id))).length
 
   // Moving a row in the document can drop the keyboard focus; put it back.
   useLayoutEffect(() => {
@@ -139,14 +188,18 @@ export default function SortableList({
     glides.current = []
   }
 
-  // Each row's top edge as it is drawn at this moment: in the air, moved
+  // Each row's top and left edge as it is drawn at this moment: in the air, moved
   // aside to make room, or part-way through a glide. Measured from the top of
   // the list itself, so nothing that scrolls in between changes it (giving a
   // handle the keyboard can scroll the page).
-  const tops = () => {
-    const from = list.current?.getBoundingClientRect().top ?? 0
-    const at = new Map()
-    for (const [id, el] of rows.current) at.set(id, el.getBoundingClientRect().top - from)
+  const places = () => {
+    const from = list.current?.getBoundingClientRect() ?? { top: 0, left: 0 }
+    const at = { top: new Map(), left: new Map() }
+    for (const [id, el] of rows.current) {
+      const r = el.getBoundingClientRect()
+      at.top.set(id, r.top - from.top)
+      at.left.set(id, r.left - from.left)
+    }
     return at
   }
 
@@ -162,11 +215,14 @@ export default function SortableList({
     drawn.current = null
     stopGlides()
     if (prefersReducedMotion()) return
-    for (const [id, dy] of settleOffsets(before.at, tops())) {
+    const now = places()
+    const down = new Map(settleOffsets(before.at.top, now.top))
+    const across = new Map(settleOffsets(before.at.left, now.left))
+    for (const id of new Set([...down.keys(), ...across.keys()])) {
       const el = rows.current.get(id)
       if (typeof el?.animate !== 'function') continue
       glides.current.push(
-        el.animate([{ transform: `translateY(${dy}px)` }, { transform: 'translateY(0)' }], {
+        el.animate([{ transform: `translate(${across.get(id) || 0}px, ${down.get(id) || 0}px)` }, { transform: 'translate(0, 0)' }], {
           duration: SETTLE_MS,
           easing: SETTLE_EASING,
         }),
@@ -196,12 +252,22 @@ export default function SortableList({
     onReorder(next)
   }
 
+  // How far the row in the air has been carried, and the place it is over.
+  const carried = (m) => {
+    const dx = grid ? m.clientX - m.startX : 0
+    const dy = m.clientY + window.scrollY - m.startPageY
+    return { dx, dy, to: placeAt(m.centers, m.from, dx, dy) }
+  }
+  const placeAt = (centers, from, dx, dy) =>
+    grid
+      ? Math.max(fixed, gridIndex(centers, { x: centers[from].x + dx, y: centers[from].y + dy }))
+      : dropIndex(centers, from, centers[from] + dy)
+
   const update = () => {
     const m = live.current
     if (!m) return
-    const dy = m.clientY + window.scrollY - m.startPageY
-    const to = dropIndex(m.centers, m.from, m.centers[m.from] + dy)
-    setDrag((d) => (d && (d.dy !== dy || d.to !== to) ? { ...d, dy, to } : d))
+    const at = carried(m)
+    setDrag((d) => (d && (d.dx !== at.dx || d.dy !== at.dy || d.to !== at.to) ? { ...d, ...at } : d))
   }
 
   // While the pointer rests near the top or bottom edge, scroll the page so a
@@ -228,22 +294,27 @@ export default function SortableList({
     // not where it was heading: `rest` is how far it still had to go, and the
     // drag begins that far from the row's place so nothing jumps under the
     // pointer.
-    const caught = rows.current.get(id)?.getBoundingClientRect().top
+    const caught = rows.current.get(id)?.getBoundingClientRect()
     stopGlides()
     const rects = ids.map((x) => rows.current.get(x)?.getBoundingClientRect())
     if (from === -1 || rects.some((r) => !r)) return
     e.preventDefault()
     e.currentTarget.setPointerCapture?.(e.pointerId)
     const gap = rects.length > 1 ? Math.max(0, rects[1].top - rects[0].bottom) : 0
-    const rest = caught - rects[from].top
-    const centers = rects.map((r) => r.top + window.scrollY + r.height / 2)
+    const rest = { dx: grid ? caught.left - rects[from].left : 0, dy: caught.top - rects[from].top }
+    const centers = rects.map((r) => {
+      const y = r.top + window.scrollY + r.height / 2
+      return grid ? { x: r.left + r.width / 2, y, top: r.top + window.scrollY } : y
+    })
     live.current = {
       pointer: e.pointerId,
       handle: e.currentTarget,
       id,
       from,
       label: getLabel(byId.get(id)),
-      startPageY: e.clientY + window.scrollY - rest,
+      startX: e.clientX - rest.dx,
+      startPageY: e.clientY + window.scrollY - rest.dy,
+      clientX: e.clientX,
       clientY: e.clientY,
       centers,
       frame: requestAnimationFrame(tick),
@@ -251,9 +322,10 @@ export default function SortableList({
     setDrag({
       id,
       from,
-      to: dropIndex(centers, from, centers[from] + rest),
-      dy: rest,
+      to: placeAt(centers, from, rest.dx, rest.dy),
+      ...rest,
       shift: rects[from].height + gap,
+      centers,
       calm: prefersReducedMotion(),
     })
   }
@@ -261,6 +333,7 @@ export default function SortableList({
   const move = (e) => {
     const m = live.current
     if (!m || e.pointerId !== m.pointer) return
+    m.clientX = e.clientX
     m.clientY = e.clientY
     update()
   }
@@ -272,7 +345,7 @@ export default function SortableList({
     const m = live.current
     cancelAnimationFrame(m.frame)
     live.current = null
-    drawn.current = { at: tops(), lifted: m.id }
+    drawn.current = { at: places(), lifted: m.id }
     setDrag(null)
     return m
   }
@@ -283,10 +356,13 @@ export default function SortableList({
     land()
     if (cancelled) return
     // Worked out from the pointer itself, not from the last drawn frame.
-    const dy = e.clientY + window.scrollY - m.startPageY
-    const to = dropIndex(m.centers, m.from, m.centers[m.from] + dy)
-    if (to === m.from) return
-    commit(moveId(ids, m.from, to), getLabel(byId.get(m.id)), to)
+    m.clientX = e.clientX
+    m.clientY = e.clientY
+    const { to } = carried(m)
+    // Looked up again: the list may have been read anew with the row in the air.
+    const from = ids.indexOf(m.id)
+    if (from === -1 || to === from) return
+    commit(moveId(ids, from, to), m.label, to)
   }
 
   // Escape while a row is in the air puts it back and changes nothing. The key
@@ -319,27 +395,42 @@ export default function SortableList({
 
   const key = (id, e) => {
     if (disabled || drag) return
-    const step = e.key === 'ArrowUp' ? -1 : e.key === 'ArrowDown' ? 1 : 0
+    // Up and down move a row of tiles in a grid: as many places as there are
+    // tiles level with the first.
+    const across = grid
+      ? ids.filter((x) => rows.current.get(x)?.offsetTop === rows.current.get(ids[0])?.offsetTop).length
+      : 1
+    const steps = { ArrowUp: -across, ArrowDown: across, ...(grid && { ArrowLeft: -1, ArrowRight: 1 }) }
+    const step = steps[e.key] || 0
     if (step === 0) return
     e.preventDefault()
     const from = ids.indexOf(id)
     const to = from + step
-    if (to < 0 || to >= ids.length) return
+    if (to < fixed || to >= ids.length) return
     refocus.current = id
-    drawn.current = { at: tops(), lifted: id }
+    drawn.current = { at: places(), lifted: id }
     commit(moveId(ids, from, to), getLabel(byId.get(id)), to)
   }
 
   const styleOf = (id, index) => {
     if (!drag) return undefined
     if (id === drag.id) {
-      return { transform: `translateY(${drag.dy}px)`, zIndex: 20, position: 'relative' }
+      return { transform: `translate(${drag.dx}px, ${drag.dy}px)`, zIndex: 20, position: 'relative' }
     }
+    let x = 0
     let y = 0
-    if (drag.to < drag.from && index >= drag.to && index < drag.from) y = drag.shift
-    if (drag.to > drag.from && index > drag.from && index <= drag.to) y = -drag.shift
+    if (grid) {
+      const home = drag.centers[index]
+      const room = drag.centers[roomFor(index, drag.from, drag.to)]
+      if (home && room) {
+        x = room.x - home.x
+        // Rows can differ in height: the cards line up by their top edges.
+        y = room.top - home.top
+      }
+    } else if (drag.to < drag.from && index >= drag.to && index < drag.from) y = drag.shift
+    else if (drag.to > drag.from && index > drag.from && index <= drag.to) y = -drag.shift
     // The rows make room with a short slide, or at once when `calm`.
-    return { transform: `translateY(${y}px)`, transition: drag.calm ? undefined : 'transform 160ms ease' }
+    return { transform: `translate(${x}px, ${y}px)`, transition: drag.calm ? undefined : 'transform 160ms ease' }
   }
 
   return (
@@ -349,7 +440,7 @@ export default function SortableList({
           const item = byId.get(id)
           const label = getLabel(item)
           const lifted = drag?.id === id
-          const handle = (
+          const handle = isFixed(item) ? null : (
             <button
               type="button"
               ref={(el) => (el ? handles.current.set(id, el) : handles.current.delete(id))}
@@ -359,15 +450,21 @@ export default function SortableList({
               onPointerUp={(e) => end(e, false)}
               onPointerCancel={(e) => end(e, true)}
               onKeyDown={(e) => key(id, e)}
-              aria-label={`Reorder ${label}: position ${index + 1} of ${ids.length}. Drag it, or press the up or down arrow key.`}
+              aria-label={`Reorder ${label}: position ${index + 1} of ${ids.length}. Drag it, or press ${grid ? 'an' : 'the up or down'} arrow key.`}
               title="Drag to reorder"
               // The grip is narrow to the eye; its ::after gives a finger 44px
               // each way, in px because the root size shrinks on a 320px phone.
-              className={`relative grid h-10 w-8 shrink-0 touch-none select-none place-items-center rounded-lg text-soft/45 transition-colors after:absolute after:left-1/2 after:top-1/2 after:h-[44px] after:w-[44px] after:-translate-x-1/2 after:-translate-y-1/2 after:content-[''] hover:bg-veil/10 hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-medical/60 disabled:opacity-30 ${
+              className={`${grid ? cardHandleCls : rowHandleCls} touch-none select-none focus-visible:outline-none focus-visible:ring-2 disabled:opacity-30 ${
                 lifted ? 'cursor-grabbing text-ink' : 'cursor-grab'
               }`}
             >
-              <Grip />
+              {grid ? (
+                <span className="grid h-7 w-7 place-items-center rounded-lg bg-card/90 text-ink shadow-sm">
+                  <Lines />
+                </span>
+              ) : (
+                <Grip />
+              )}
             </button>
           )
           return (
@@ -377,7 +474,7 @@ export default function SortableList({
               style={styleOf(id, index)}
               // The lifted row's shadow and ring fade in as it is picked up
               // and out as it settles, in step with the glide.
-              className={`${itemClassName} transition-shadow duration-200 ease-out ${lifted ? 'shadow-xl shadow-black/25 ring-1 ring-medical/50' : ''}`}
+              className={`${typeof itemClassName === 'function' ? itemClassName(item) : itemClassName} transition-shadow duration-200 ease-out ${lifted ? 'shadow-xl shadow-black/25 ring-1 ring-medical/50' : ''}`}
             >
               {renderItem(item, handle)}
             </li>
