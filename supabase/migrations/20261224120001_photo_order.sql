@@ -64,6 +64,10 @@ alter function public.set_photo_order(uuid, uuid[]) owner to postgres;
 revoke execute on function public.set_photo_order(uuid, uuid[]) from public, anon;
 grant execute on function public.set_photo_order(uuid, uuid[]) to authenticated;
 
+-- The function is the only way to change a place, so that no new order goes unlogged. (A new
+-- photo is still given its place when it is inserted.)
+revoke update (sort_order) on public.gallery_photos from authenticated;
+
 drop trigger if exists audit on public.gallery_photos;
 create trigger audit after insert or delete on public.gallery_photos
   for each row execute function app.audit();
